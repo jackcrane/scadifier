@@ -91,6 +91,128 @@ struct LineCommandTests {
     }
 }
 
+@Suite(.quick(.seconds(3)), .serialized)
+@MainActor
+struct MoveLineTests {
+    private func select(_ harness: EditorHarness, _ location: Int, _ length: Int) {
+        harness.editor.textView.setSelectedRange(NSRange(location: location, length: length))
+    }
+
+    @Test func movesTheCaretLineAndTheCaretWithIt() {
+        let harness = EditorHarness("aa\nbb\ncc\n")
+        harness.place(4)
+        harness.editor.textView.moveSelectedLinesUp(nil)
+        #expect(harness.text == "bb\naa\ncc\n")
+        #expect(harness.caret == 1)
+        harness.editor.textView.moveSelectedLinesDown(nil)
+        #expect(harness.text == "aa\nbb\ncc\n")
+        #expect(harness.caret == 4)
+    }
+
+    @Test func movesEverySelectedLineAndKeepsTheSelection() {
+        let harness = EditorHarness("a\nbb\ncc\nd\n")
+        select(harness, 3, 3)
+        harness.editor.textView.moveSelectedLinesDown(nil)
+        #expect(harness.text == "a\nd\nbb\ncc\n")
+        #expect(harness.editor.textView.selectedRange() == NSRange(location: 5, length: 3))
+        harness.editor.textView.moveSelectedLinesUp(nil)
+        #expect(harness.text == "a\nbb\ncc\nd\n")
+        #expect(harness.editor.textView.selectedRange() == NSRange(location: 3, length: 3))
+    }
+
+    /// A selection that stops at the start of a line does not take that line.
+    @Test func leavesOutALineTheSelectionOnlyReaches() {
+        let harness = EditorHarness("a\nb\nc\n")
+        select(harness, 0, 2)
+        harness.editor.textView.moveSelectedLinesDown(nil)
+        #expect(harness.text == "b\na\nc\n")
+        #expect(harness.editor.textView.selectedRange() == NSRange(location: 2, length: 2))
+    }
+
+    @Test func stopsAtTheFirstAndLastLines() {
+        let harness = EditorHarness("a\nb")
+        harness.place(0)
+        harness.editor.textView.moveSelectedLinesUp(nil)
+        harness.place(3)
+        harness.editor.textView.moveSelectedLinesDown(nil)
+        #expect(harness.text == "a\nb")
+        #expect(harness.editor.textView.undoManager?.canUndo == false)
+    }
+
+    @Test func keepsTheNewlinesWhenTheLastLineHasNone() {
+        let harness = EditorHarness("a\nb")
+        harness.place(3)
+        harness.editor.textView.moveSelectedLinesUp(nil)
+        #expect(harness.text == "b\na")
+        #expect(harness.caret == 1)
+        harness.editor.textView.moveSelectedLinesDown(nil)
+        #expect(harness.text == "a\nb")
+        #expect(harness.caret == 3)
+    }
+
+    @Test func eachMoveIsUndoneOnItsOwn() {
+        let harness = EditorHarness("a\nb\nc\n")
+        harness.place(0)
+        // Without key events, group each move as one key press would.
+        let undoManager = harness.editor.textView.undoManager
+        undoManager?.groupsByEvent = false
+        for _ in 1...2 {
+            undoManager?.beginUndoGrouping()
+            harness.editor.textView.moveSelectedLinesDown(nil)
+            undoManager?.endUndoGrouping()
+        }
+        #expect(harness.text == "b\nc\na\n")
+        harness.editor.textView.undoManager?.undo()
+        #expect(harness.text == "b\na\nc\n")
+        harness.editor.textView.undoManager?.undo()
+        #expect(harness.text == "a\nb\nc\n")
+        #expect(harness.editor.lines == LineIndex(harness.text.utf16))
+    }
+
+    private static let folded = "x();\n{\n    b();\n}\ny();\n"
+    private static let swapped = "x();\ny();\n{\n    b();\n}\n"
+
+    private func fold(_ text: String, line: Int) async throws -> EditorHarness {
+        let harness = EditorHarness(text)
+        try await harness.wait(2) { harness.editor.fold(onLine: line) != nil }
+        harness.editor.toggleFold(onLine: line)
+        try #require(harness.editor.folding.collapsed.count == 1)
+        return harness
+    }
+
+    /// The caret may be on either side of the placeholder.
+    @Test(arguments: ["{", "}"])
+    func aCollapsedFoldMovesWithItsLine(_ brace: String) async throws {
+        let harness = try await fold(Self.folded, line: 1)
+        harness.place((Self.folded as NSString).range(of: brace).location)
+        harness.editor.textView.moveSelectedLinesDown(nil)
+        #expect(harness.text == Self.swapped)
+        #expect(harness.caret == (Self.swapped as NSString).range(of: brace).location)
+        #expect(harness.editor.folding.collapsed.count == 1)
+        #expect(harness.editor.visibleLines().map(\.line) == [0, 1, 2, 5])
+    }
+
+    @Test func aLineJumpsOverACollapsedFold() async throws {
+        let harness = try await fold(Self.folded, line: 1)
+        harness.place((Self.folded as NSString).range(of: "y").location)
+        harness.editor.textView.moveSelectedLinesUp(nil)
+        #expect(harness.text == Self.swapped)
+        #expect(harness.caret == 5)
+        #expect(harness.editor.folding.collapsed.count == 1)
+        #expect(harness.editor.visibleLines().map(\.line) == [0, 1, 2, 5])
+    }
+
+    @Test func aSelectionAroundAFoldSurvivesTheMove() async throws {
+        let harness = try await fold(Self.folded, line: 1)
+        // From `x` through the closing brace.
+        select(harness, 0, 17)
+        harness.editor.textView.moveSelectedLinesDown(nil)
+        #expect(harness.text == "y();\nx();\n{\n    b();\n}\n")
+        #expect(harness.editor.textView.selectedRange() == NSRange(location: 5, length: 17))
+        #expect(harness.editor.folding.collapsed.count == 1)
+    }
+}
+
 @Suite(.quick(.seconds(2)))
 @MainActor
 struct MinimapTests {

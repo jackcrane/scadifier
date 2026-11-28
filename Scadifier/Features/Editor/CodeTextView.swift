@@ -230,10 +230,14 @@ final class CodeTextView: NSTextView {
     private func wholeLines(_ range: NSRange, folds: [NSRange]) -> NSRange {
         let text = textStorage!.mutableString
         var lines = text.lineRange(for: range)
-        while let fold = folds.first(where: {
+        // A fold shares its row with the character after it, usually the closing brace.
+        let rows = folds.map { fold in
+            NSRange(location: fold.location, length: min(fold.length + 1, text.length - fold.location))
+        }
+        while let row = rows.first(where: {
             NSIntersectionRange($0, lines).length > 0 && NSUnionRange($0, lines) != lines
         }) {
-            lines = text.lineRange(for: NSUnionRange(lines, fold))
+            lines = text.lineRange(for: NSUnionRange(lines, row))
         }
         return lines
     }
