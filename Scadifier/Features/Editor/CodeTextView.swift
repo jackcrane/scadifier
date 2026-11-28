@@ -169,6 +169,75 @@ final class CodeTextView: NSTextView {
         rewriteSelectedLines(LineCommenter.toggle)
     }
 
+    @objc func moveSelectedLinesUp(_ sender: Any?) {
+        moveSelectedLines(down: false)
+    }
+
+    @objc func moveSelectedLinesDown(_ sender: Any?) {
+        moveSelectedLines(down: true)
+    }
+
+    /// Swaps the lines the selection touches with the line above or below, as one
+    /// undoable edit. A collapsed fold counts as part of its line and stays collapsed.
+    private func moveSelectedLines(down: Bool) {
+        guard let editor, !hasMarkedText() else { return }
+        let text = textStorage!.mutableString
+        let selection = selectedRange()
+        let folds = editor.folding.collapsed
+        let block = wholeLines(selection, folds: folds)
+        let endsWithNewline = { (range: NSRange) in
+            range.length > 0 && text.character(at: NSMaxRange(range) - 1) == 0x0A
+        }
+        // The last line has none below it unless the text ends with a newline.
+        if down ? NSMaxRange(block) == text.length && !endsWithNewline(block) : block.location == 0 {
+            return
+        }
+        let probe = NSRange(location: down ? NSMaxRange(block) : block.location - 1, length: 0)
+        let neighbor = wholeLines(probe, folds: folds)
+
+        let upper = down ? block : neighbor
+        let lower = down ? neighbor : block
+        let combined = NSUnionRange(upper, lower)
+        var first = text.substring(with: lower)
+        var second = text.substring(with: upper)
+        // The newline stays between the two when the lower one is the last line.
+        if !endsWithNewline(lower) {
+            first += "\n"
+            second = (second as NSString).substring(to: upper.length - 1)
+        }
+
+        let upperStart = combined.location + first.utf16.count
+        let blockStart = down ? upperStart : combined.location
+        let neighborStart = down ? combined.location : upperStart
+        let moved = folds.filter { NSIntersectionRange($0, combined).length > 0 }.map { fold in
+            let delta =
+                NSLocationInRange(fold.location, block)
+                ? blockStart - block.location : neighborStart - neighbor.location
+            return NSRange(location: fold.location + delta, length: fold.length)
+        }
+
+        breakUndoCoalescing()
+        super.insertText(first + second, replacementRange: combined)
+        let location = blockStart + selection.location - block.location
+        let length = min(selection.length, textStorage!.length - location)
+        // Collapsing moves a selection that covers the fold, so select afterwards.
+        moved.forEach(editor.collapse)
+        setSelectedRange(NSRange(location: location, length: length))
+        scrollRangeToVisible(selectedRange())
+    }
+
+    /// The lines `range` touches, extended over any collapsed fold they show.
+    private func wholeLines(_ range: NSRange, folds: [NSRange]) -> NSRange {
+        let text = textStorage!.mutableString
+        var lines = text.lineRange(for: range)
+        while let fold = folds.first(where: {
+            NSIntersectionRange($0, lines).length > 0 && NSUnionRange($0, lines) != lines
+        }) {
+            lines = text.lineRange(for: NSUnionRange(lines, fold))
+        }
+        return lines
+    }
+
     private func shiftSelectedLines(outdent: Bool) {
         let width = (editor?.tabSize ?? TabSize.standard)
         rewriteSelectedLines { lines in

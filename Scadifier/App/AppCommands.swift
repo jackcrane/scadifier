@@ -14,6 +14,10 @@ struct AppCommands: Commands {
                 .keyboardShortcut("]")
             Button("Shift Left") { send(#selector(CodeTextView.shiftLinesLeft)) }
                 .keyboardShortcut("[")
+            Button("Move Line Up") { send(#selector(CodeTextView.moveSelectedLinesUp)) }
+                .keyboardShortcut(.upArrow, modifiers: .option)
+            Button("Move Line Down") { send(#selector(CodeTextView.moveSelectedLinesDown)) }
+                .keyboardShortcut(.downArrow, modifiers: .option)
             Divider()
             Button("Toggle Comment") { send(#selector(CodeTextView.toggleLineComment)) }
                 .keyboardShortcut("/")
