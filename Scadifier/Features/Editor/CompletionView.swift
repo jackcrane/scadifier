@@ -19,8 +19,12 @@ struct CompletionView: View {
                     .frame(width: 1)
             }
             if let symbol = model.selected {
-                DocumentationView(symbol: symbol, theme: theme)
-                    .frame(maxHeight: .infinity, alignment: .top)
+                DocumentationView(
+                    symbol: symbol,
+                    theme: theme,
+                    showsPreview: model.showsPreview
+                )
+                .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 Spacer()
             }

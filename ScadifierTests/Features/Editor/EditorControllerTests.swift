@@ -89,7 +89,7 @@ nonisolated private struct StubCompiler: CompilerBackend {
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.quick(.seconds(5)), .serialized)
 struct EditorControllerTests {
     @Test func typingBuildsPairedAndIndentedCode() {
         let harness = EditorHarness()

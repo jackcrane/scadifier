@@ -1,6 +1,8 @@
 PROJECT := Scadifier.xcodeproj
 SCHEME := Scadifier
-DERIVED := build
+# Outside the repository: an app built under ~/Documents makes macOS ask for
+# access to that folder whenever it runs.
+DERIVED := $(HOME)/Library/Developer/Xcode/DerivedData/Scadifier-cli
 XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=macOS,arch=$(shell uname -m)' -derivedDataPath $(DERIVED)
 APP := $(DERIVED)/Build/Products/Debug/Scadifier.app
 SOURCES := Scadifier ScadifierTests
@@ -19,7 +21,7 @@ run: build
 	open $(APP)
 
 test: compiler
-	$(XCODEBUILD) test -quiet
+	$(XCODEBUILD) test -quiet -parallel-testing-enabled NO
 
 release: compiler
 	$(XCODEBUILD) -configuration Release build -quiet

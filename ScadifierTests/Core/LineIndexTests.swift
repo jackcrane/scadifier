@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct LineIndexTests {
     @Test func incrementalEditsMatchARebuild() {
         var text = "a\nbb\n\ncccc\n"

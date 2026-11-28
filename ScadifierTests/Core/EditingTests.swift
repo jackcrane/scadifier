@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct IndenterTests {
     /// `|` marks the caret; returns the text after pressing Return there.
     private func pressReturn(_ marked: String) -> String {
@@ -62,6 +63,7 @@ struct IndenterTests {
     }
 }
 
+@Suite(.quick)
 struct AutoPairTests {
     private func action(_ typed: String, _ marked: String, closers: Set<Int> = [], inside: Bool = false)
         -> AutoPair.Action

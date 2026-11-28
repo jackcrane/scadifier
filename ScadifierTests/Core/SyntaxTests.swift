@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct SyntaxTests {
     private func spans(_ source: String) throws -> [(String, TokenKind)] {
         let query = try #require(HighlightQuery.shared)
@@ -114,7 +115,7 @@ struct SyntaxTests {
         #expect(!inside(25))
     }
 
-    @Test @MainActor func incrementalServiceMatchesAFullParse() async throws {
+    @Test(.quick(.seconds(5))) @MainActor func incrementalServiceMatchesAFullParse() async throws {
         final class Received {
             var latest: [SyntaxIssue] = []
             var version = 0

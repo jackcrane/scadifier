@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct CompletionTests {
     private func prefix(_ marked: String) -> String? {
         let caret = (marked as NSString).range(of: "|").location

@@ -26,6 +26,7 @@ private final class Text {
     var value = "one"
 }
 
+@Suite(.quick(.seconds(3)))
 @MainActor
 struct ViewerModelTests {
     private let stub = StubModels()
@@ -96,6 +97,7 @@ struct ViewerModelTests {
     }
 }
 
+@Suite(.quick)
 struct OrbitCameraTests {
     /// Where a point lands, in clip space divided out.
     private func project(_ point: SIMD3<Float>, _ camera: OrbitCamera) -> SIMD3<Float> {
@@ -142,6 +144,7 @@ struct OrbitCameraTests {
 
 /// Draws real renders off screen. Images are kept with
 /// TEST_RUNNER_SCADIFIER_SNAPSHOTS=name.
+@Suite(.quick(.seconds(5)))
 @MainActor
 struct SceneRendererTests {
     @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
@@ -191,6 +194,7 @@ struct SceneRendererTests {
 }
 
 /// Feeds the 3D view real events.
+@Suite(.quick(.seconds(3)))
 @MainActor
 struct ModelViewTests {
     private func event(

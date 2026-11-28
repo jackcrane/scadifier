@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct OutlineTests {
     private func outline(_ source: String) -> [OutlineItem] {
         SyntaxOutline.outline(of: SyntaxTree.parse(source), text: Array(source.utf16))
@@ -124,6 +125,7 @@ struct OutlineTests {
     }
 }
 
+@Suite(.quick(.seconds(3)))
 @MainActor
 struct OutlineModelTests {
     private let source = "module a() {\n  cube();\n}\na();\n"

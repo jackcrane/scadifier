@@ -5,7 +5,11 @@ import Testing
 
 /// Times the main thread on large files. Set SCADIFIER_PROFILE to run.
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["SCADIFIER_PROFILE"] != nil))
+@Suite(
+    .quick(.seconds(120)),
+    .serialized,
+    .enabled(if: ProcessInfo.processInfo.environment["SCADIFIER_PROFILE"] != nil)
+)
 struct PerformanceTests {
     private func source(lines: Int) -> String {
         (0..<lines / 10).map { index in

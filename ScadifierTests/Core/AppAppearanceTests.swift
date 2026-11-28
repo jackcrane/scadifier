@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct AppAppearanceTests {
     @Test func systemFollowsTheOperatingSystem() {
         #expect(AppAppearance.system.nsAppearance == nil)

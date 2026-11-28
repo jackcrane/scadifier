@@ -11,6 +11,8 @@ A macOS app built with SwiftUI.
 
 Open `Scadifier.xcodeproj` in Xcode and press ⌘R, or use the command line:
 
+Command line builds go to `~/Library/Developer/Xcode/DerivedData/Scadifier-cli`.
+
 | Command        | What it does                          |
 | -------------- | ------------------------------------- |
 | `make run`     | Build the Debug app and launch it     |
@@ -19,7 +21,7 @@ Open `Scadifier.xcodeproj` in Xcode and press ⌘R, or use the command line:
 | `make release` | Build the Release configuration       |
 | `make format`  | Format sources with `swift-format`    |
 | `make lint`    | Check formatting without changing it  |
-| `make clean`   | Delete the local `build/` directory   |
+| `make clean`   | Delete the command line build output  |
 
 ## Layout
 
@@ -57,6 +59,12 @@ headings. `Core/Syntax/SyntaxOutline.swift` builds it in the background.
 Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;
 before building from Xcode on a fresh clone, run `make compiler` once. See
 `Vendor/OpenSCAD/README.md` for the pinned version and how to replace it.
+
+### Test time limit
+
+Every test suite is marked `.quick`: a test running past half a second ends its
+process and fails rather than hanging. A test that needs longer says so with
+`.quick(.seconds(…))`. Tests run one at a time.
 
 ### Optional tests
 

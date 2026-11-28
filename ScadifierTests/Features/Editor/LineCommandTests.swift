@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct LineCommenterTests {
     @Test func commentsInOneColumnAndSkipsBlankLines() {
         #expect(
@@ -27,6 +28,7 @@ struct LineCommenterTests {
     }
 }
 
+@Suite(.quick(.seconds(2)))
 @MainActor
 struct LineCommandTests {
     @Test func followsTheTabSize() {
@@ -89,6 +91,7 @@ struct LineCommandTests {
     }
 }
 
+@Suite(.quick(.seconds(2)))
 @MainActor
 struct MinimapTests {
     @Test func thePointerGoesThroughToTheText() throws {
@@ -106,6 +109,7 @@ struct MinimapTests {
     }
 }
 
+@Suite(.quick)
 struct HoverTargetTests {
     private let source = "#translate([1, 0, 0]) cube(a * 2 % 3); // cube\n%sphere($fn = 8); *x();"
 
@@ -133,6 +137,7 @@ struct HoverTargetTests {
     }
 }
 
+@Suite(.quick(.seconds(3)))
 @MainActor
 struct HoverDocumentationTests {
     @Test func appearsAfterThePointerRestsAndFitsItsText() async throws {

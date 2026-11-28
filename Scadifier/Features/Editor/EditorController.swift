@@ -849,7 +849,13 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         case .list(let items):
             completionPanel.show(items: items, anchor: anchor, parent: window, theme: theme)
         case .help(let symbol):
-            completionPanel.showHelp(symbol, anchor: anchor, parent: window, theme: theme)
+            completionPanel.showHelp(
+                symbol,
+                anchor: anchor,
+                parent: window,
+                theme: theme,
+                showsPreview: false
+            )
         }
     }
 

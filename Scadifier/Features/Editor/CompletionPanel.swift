@@ -11,6 +11,8 @@ final class CompletionModel {
     var theme = EditorTheme.scadifier
     /// Documentation alone, shown while typing a call's arguments.
     var isHelpOnly = false
+    /// Off for help shown while typing, which should cover as little code as it can.
+    var showsPreview = true
 
     var selected: Symbol? {
         items.indices.contains(selection) ? items[selection] : nil
@@ -50,16 +52,21 @@ final class CompletionPanel {
     /// Tall enough that the documentation never needs scrolling.
     private var currentSize: NSSize {
         let documentation = model.selected.map { symbol in
-            let view = DocumentationView(symbol: symbol, theme: model.theme)
-            let fitting = NSSize(width: Self.documentationWidth, height: 10_000)
-            return NSHostingController(rootView: view).sizeThatFits(in: fitting).height.rounded(.up)
+            let view = DocumentationView(
+                symbol: symbol,
+                theme: model.theme,
+                showsPreview: model.showsPreview
+            )
+            let width = DocumentationView.width(for: symbol, showsPreview: model.showsPreview)
+            let fitting = NSSize(width: width, height: 10_000)
+            let height = NSHostingController(rootView: view).sizeThatFits(in: fitting).height
+            return NSSize(width: width, height: height.rounded(.up))
         }
-        if model.isHelpOnly {
-            return NSSize(width: Self.documentationWidth, height: documentation ?? 0)
-        }
+        let size = documentation ?? NSSize(width: Self.documentationWidth, height: 0)
+        if model.isHelpOnly { return size }
         return NSSize(
-            width: Self.listWidth + Self.documentationWidth + 1,
-            height: max(Self.listHeight, documentation ?? 0)
+            width: Self.listWidth + 1 + size.width,
+            height: max(Self.listHeight, size.height)
         )
     }
 
@@ -68,13 +75,21 @@ final class CompletionPanel {
         let keep = model.selected?.id
         model.theme = theme
         model.isHelpOnly = false
+        model.showsPreview = true
         model.items = items
         model.selection = items.firstIndex { $0.id == keep } ?? 0
         present(anchor: anchor, parent: parent)
     }
 
-    /// Documentation for the call being written. - Parameter anchor: its name.
-    func showHelp(_ symbol: Symbol, anchor: NSRect, parent: NSWindow, theme: EditorTheme) {
+    /// Documentation alone. - Parameter anchor: the name it is about.
+    func showHelp(
+        _ symbol: Symbol,
+        anchor: NSRect,
+        parent: NSWindow,
+        theme: EditorTheme,
+        showsPreview: Bool = true
+    ) {
+        model.showsPreview = showsPreview
         model.theme = theme
         model.isHelpOnly = true
         model.items = [symbol]

@@ -3,6 +3,7 @@ import Testing
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct DiagnosticsTests {
     // Captured from OpenSCAD 2026.11.27.
     private let output = """
@@ -55,6 +56,7 @@ struct DiagnosticsTests {
 }
 
 /// Runs the real compiler bundled with the app.
+@Suite(.quick(.seconds(5)))
 struct OpenSCADBackendTests {
     private var backend: OpenSCADBackend {
         OpenSCADBackend(executable: CompilerLocator.locate(preferred: nil, environment: [:])!)

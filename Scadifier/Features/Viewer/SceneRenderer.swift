@@ -235,7 +235,7 @@ final class SceneRenderer {
         return result
     }
 
-    /// Draws one frame off screen, for tests.
+    /// Draws one frame off screen, for still pictures.
     func image(
         size: CGSize,
         camera: OrbitCamera,

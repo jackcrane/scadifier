@@ -4,6 +4,7 @@ import simd
 
 @testable import Scadifier
 
+@Suite(.quick)
 struct OFFParserTests {
     @Test func readsFacesAndTheirColors() throws {
         let off = """
@@ -42,6 +43,7 @@ struct OFFParserTests {
     }
 }
 
+@Suite(.quick)
 struct TriangulatorTests {
     private func area(_ corners: [SIMD3<Float>]) -> Float {
         Triangulator.triangles(of: corners).reduce(0) { total, t in
@@ -62,6 +64,7 @@ struct TriangulatorTests {
 }
 
 /// Renders with the real compiler bundled with the app.
+@Suite(.quick(.seconds(5)))
 struct ModelRenderTests {
     private var backend: OpenSCADBackend {
         OpenSCADBackend(executable: CompilerLocator.locate(preferred: nil, environment: [:])!)
@@ -115,6 +118,7 @@ struct ModelRenderTests {
     }
 }
 
+@Suite(.quick(.seconds(5)))
 struct HighlightTests {
     private var backend: OpenSCADBackend {
         OpenSCADBackend(executable: CompilerLocator.locate(preferred: nil, environment: [:])!)
