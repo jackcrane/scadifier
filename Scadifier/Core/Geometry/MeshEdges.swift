@@ -12,6 +12,8 @@ nonisolated enum MeshEdges {
         /// 1 if always an edge. 0 if only where it outlines the shape, which depends
         /// on where it is seen from, as along the side of a cylinder.
         var isSharp: UInt32
+        /// The face's color, as in `Mesh.Vertex`. Where two colors meet, one of them.
+        var color: UInt32
     }
 
     /// Faces turning by more than this many degrees meet in a sharp edge.
@@ -83,7 +85,8 @@ nonisolated enum MeshEdges {
                 nx: n.x,
                 ny: n.y,
                 nz: n.z,
-                isSharp: isSharp ? 1 : 0
+                isSharp: isSharp ? 1 : 0,
+                color: side.color
             )
         }
     }

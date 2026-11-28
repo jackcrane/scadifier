@@ -8,7 +8,7 @@ nonisolated struct ViewerTheme: Sendable, Equatable {
     var axisX: ThemeColor
     var axisY: ThemeColor
     var axisZ: ThemeColor
-    /// Lines of a model drawn without its surfaces.
+    /// Lines seen through see-through surfaces.
     var edge: ThemeColor
     /// Lines on top of lit surfaces.
     var surfaceEdge: ThemeColor

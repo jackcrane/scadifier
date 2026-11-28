@@ -33,6 +33,7 @@ nonisolated enum ViewerShaders {
             float4 color;
             float4 mark;
             // 0: own color, lit. 1: `color`, flat. 2: overhangs. 3: own color, see-through.
+            // 4: own color, flat.
             uint mode;
         };
 
@@ -66,6 +67,9 @@ nonisolated enum ViewerShaders {
                 out.color = normal.z < -0.7075 && !resting ? surface.mark : surface.color;
             } else if (surface.mode == 3) {
                 out.color.a *= 0.22;
+            } else if (surface.mode == 4) {
+                out.color.a = 1;
+                out.lit = 0;
             }
             return out;
         }
@@ -87,17 +91,24 @@ nonisolated enum ViewerShaders {
             packed_float3 m;
             packed_float3 n;
             uint isSharp;
+            uint color;
         };
 
         struct Stroke {
+            // Used unless the line takes its body's color.
             float4 color;
+            float4 background;
             // Length of each dash and gap in pixels; 0 for a solid line.
             float dash;
+            // How much of the line's color is left over the background.
+            float strength;
+            uint usesBodyColor;
         };
 
         struct EdgeFragment {
             float4 position [[position]];
             float along [[center_no_perspective]];
+            float3 body [[flat]];
         };
 
         // One instance per edge: two triangles making a line of a chosen width.
@@ -114,6 +125,7 @@ nonisolated enum ViewerShaders {
             EdgeFragment out;
             out.position = float4(0);
             out.along = 0;
+            out.body = unpack_unorm4x8_to_float(e.color).rgb;
 
             // A soft edge shows only where one of its faces turns away.
             if (e.isSharp == 0) {
@@ -157,7 +169,10 @@ nonisolated enum ViewerShaders {
             constant Stroke &stroke [[buffer(0)]]
         ) {
             if (stroke.dash > 0 && fmod(in.along, stroke.dash * 2) > stroke.dash) discard_fragment();
-            return stroke.color;
+            float3 color = stroke.usesBodyColor != 0 ? in.body : stroke.color.rgb;
+            // Faded by mixing, not by transparency, which would show beads where
+            // segments overlap.
+            return float4(mix(stroke.background.rgb, color, stroke.strength), 1);
         }
 
         vertex Fragment lineVertex(

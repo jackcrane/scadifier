@@ -21,7 +21,7 @@ final class SceneRenderer {
     /// How the mesh's triangles are colored; the modes match the shader's.
     private struct Surface {
         enum Mode: UInt32 {
-            case lit, flat, overhangs, seeThrough
+            case lit, flat, overhangs, seeThrough, unlit
         }
 
         var color = SIMD4<Float>()
@@ -36,8 +36,11 @@ final class SceneRenderer {
     }
 
     private struct Stroke {
-        var color: SIMD4<Float>
+        var color = SIMD4<Float>()
+        var background = SIMD4<Float>()
         var dash: Float = 0
+        var strength: Float = 1
+        var usesBodyColor: UInt32 = 0
     }
 
     /// The theme's colors, resolved for one appearance.
@@ -256,10 +259,15 @@ final class SceneRenderer {
         let translucentRange = mesh.opaqueVertexCount..<mesh.vertices.count
         let everything = 0..<mesh.vertices.count
 
-        // Lines are made fainter by mixing, not by transparency, which would show
-        // beads where their segments overlap.
-        func faded(_ amount: Float) -> SIMD4<Float> {
-            simd_mix(palette.background, palette.edge, SIMD4(repeating: amount))
+        /// A line in `color`, or without one, in the color of the body it belongs to.
+        func line(_ color: SIMD4<Float>? = nil, strength: Float = 1, dash: Float = 0) -> Stroke {
+            Stroke(
+                color: color ?? .zero,
+                background: palette.background,
+                dash: dash,
+                strength: strength,
+                usesBodyColor: color == nil ? 1 : 0
+            )
         }
 
         // Surfaces that write depth come first.
@@ -300,21 +308,19 @@ final class SceneRenderer {
             triangles(translucentRange, Surface(.lit), translucent, readDepth)
         case .shadedWithEdges:
             triangles(translucentRange, Surface(.lit), translucent, readDepth)
-            strokeEdges(Stroke(color: palette.surfaceEdge), readDepth)
+            strokeEdges(line(palette.surfaceEdge), readDepth)
         case .outline:
-            strokeEdges(Stroke(color: palette.edge), readDepth)
+            strokeEdges(line(), readDepth)
         case .hiddenLines:
-            strokeEdges(Stroke(color: faded(0.4), dash: 4 * Float(scale)), behind)
-            strokeEdges(Stroke(color: palette.edge), readDepth)
+            strokeEdges(line(strength: 0.65, dash: 4 * Float(scale)), behind)
+            strokeEdges(line(), readDepth)
         case .wireframe:
-            var color = palette.edge
-            color.w *= 0.7
             encoder.setTriangleFillMode(.lines)
-            triangles(everything, Surface(.flat, color: color), translucent, ignoreDepth)
+            triangles(everything, Surface(.unlit), translucent, ignoreDepth)
             encoder.setTriangleFillMode(.fill)
         case .xray:
             triangles(everything, Surface(.seeThrough), translucent, ignoreDepth)
-            strokeEdges(Stroke(color: faded(0.55)), ignoreDepth)
+            strokeEdges(line(palette.edge, strength: 0.55), ignoreDepth)
         case .overhangs:
             break
         }
