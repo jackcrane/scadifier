@@ -76,9 +76,11 @@ final class SceneRenderer {
     func show(_ mesh: Mesh) {
         self.mesh = mesh
         meshBuffer = mesh.vertices.withUnsafeBytes { bytes in
-            bytes.baseAddress.flatMap {
-                device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
-            }
+            // A program that draws nothing gives an empty mesh, and Metal asserts on
+            // a zero-length buffer. An empty array still has a base address.
+            guard let base = bytes.baseAddress, bytes.count > 0, bytes.count <= device.maxBufferLength
+            else { return nil }
+            return device.makeBuffer(bytes: base, length: bytes.count, options: .storageModeShared)
         }
     }
 

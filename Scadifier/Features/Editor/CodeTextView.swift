@@ -153,30 +153,61 @@ final class CodeTextView: NSTextView {
         shiftSelectedLines(outdent: true)
     }
 
+    // MARK: Line commands
+
+    // Sent along the responder chain by the Editor menu.
+
+    @objc func shiftLinesRight(_ sender: Any?) {
+        shiftSelectedLines(outdent: false)
+    }
+
+    @objc func shiftLinesLeft(_ sender: Any?) {
+        shiftSelectedLines(outdent: true)
+    }
+
+    @objc func toggleLineComment(_ sender: Any?) {
+        rewriteSelectedLines(LineCommenter.toggle)
+    }
+
     private func shiftSelectedLines(outdent: Bool) {
+        let width = Indenter.unit.count
+        rewriteSelectedLines { lines in
+            lines.map { line in
+                if outdent {
+                    if line.hasPrefix("\t") { return String(line.dropFirst()) }
+                    return String(line.dropFirst(min(width, line.prefix { $0 == " " }.count)))
+                }
+                // A blank line among others stays blank; on its own it is indented.
+                return line.isEmpty && lines.count > 1 ? line : Indenter.unit + line
+            }
+        }
+    }
+
+    /// Replaces the lines the selection touches, as one undoable edit. A caret
+    /// stays by the same text; a selection grows to cover the rewritten lines.
+    private func rewriteSelectedLines(_ rewrite: ([String]) -> [String]) {
+        guard !hasMarkedText() else { return }
         let text = textStorage!.mutableString
         let selection = selectedRange()
         let range = text.lineRange(for: selection)
-        var lines = text.substring(with: range).components(separatedBy: "\n")
-        let trailing = lines.last == "" ? lines.removeLast() : nil
-        let width = Indenter.unit.count
-        let shifted = lines.map { line in
-            if outdent {
-                if line.hasPrefix("\t") { return String(line.dropFirst()) }
-                return String(line.dropFirst(min(width, line.prefix { $0 == " " }.count)))
-            }
-            return line.isEmpty ? line : Indenter.unit + line
-        }
-        let result = shifted.joined(separator: "\n") + (trailing == nil ? "" : "\n")
-        guard result != text.substring(with: range) else { return }
-        let firstDelta = shifted[0].utf16.count - lines[0].utf16.count
+        let original = text.substring(with: range)
+        let endsWithNewline = original.hasSuffix("\n")
+        var lines = original.components(separatedBy: "\n")
+        if endsWithNewline { lines.removeLast() }
+
+        let rewritten = rewrite(lines)
+        let result = rewritten.joined(separator: "\n") + (endsWithNewline ? "\n" : "")
+        guard result != original else { return }
+        // Read before the edit: `text` is the live buffer.
+        let firstDelta = rewritten[0].utf16.count - lines[0].utf16.count
         super.insertText(result, replacementRange: range)
+
         if selection.length == 0 {
-            setSelectedRange(
-                NSRange(location: max(range.location, selection.location + firstDelta), length: 0)
-            )
+            let end = range.location + rewritten[0].utf16.count
+            let caret = min(end, max(range.location, selection.location + firstDelta))
+            setSelectedRange(NSRange(location: caret, length: 0))
         } else {
-            let length = result.utf16.count - (trailing == nil ? 0 : 1)
+            let length = result.utf16.count - (endsWithNewline ? 1 : 0)
             setSelectedRange(NSRange(location: range.location, length: length))
         }
     }
@@ -186,6 +217,26 @@ final class CodeTextView: NSTextView {
     /// Esc and Option-Esc ask AppKit to complete; show our list instead of its own.
     override func complete(_ sender: Any?) {
         editor?.requestCompletions(explicitly: true)
+    }
+
+    /// ⌘{ and ⌘}. A menu item matches only one chord, and its shifted form is not
+    /// matched reliably, so the shifted brackets are caught here.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if window?.firstResponder === self, flags == [.command, .shift] {
+            // With Command held, a key may report either the brace or the bracket.
+            switch event.charactersIgnoringModifiers {
+            case "{", "[":
+                shiftLinesLeft(nil)
+                return true
+            case "}", "]":
+                shiftLinesRight(nil)
+                return true
+            default:
+                break
+            }
+        }
+        return super.performKeyEquivalent(with: event)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -216,14 +267,6 @@ final class CodeTextView: NSTextView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        // The minimap floats over the text; the pointer there is not a text cursor.
-        if let minimap = editor?.minimap, !minimap.isHidden,
-            minimap.bounds.contains(minimap.convert(event.locationInWindow, from: nil))
-        {
-            NSCursor.arrow.set()
-            editor?.hover(at: nil)
-            return
-        }
         super.mouseMoved(with: event)
         editor?.hover(at: convert(event.locationInWindow, from: nil))
     }

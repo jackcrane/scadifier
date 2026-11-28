@@ -1,6 +1,7 @@
 import AppKit
 
-/// A scaled overview of the whole file. Click or drag to move through it.
+/// A scaled overview of the whole file. It is only a picture: the pointer goes
+/// straight through to the text underneath.
 final class MinimapView: NSView {
     static let width: CGFloat = 80
 
@@ -13,7 +14,6 @@ final class MinimapView: NSView {
     private var content: [[OverviewRun]] = []
     /// Document lines that are on screen when scrolled to, i.e. not folded away.
     private var rows: [Int]?
-    private var dragOffset: CGFloat = 0
 
     override var isFlipped: Bool { true }
 
@@ -114,41 +114,8 @@ final class MinimapView: NSView {
         }
     }
 
-    override func mouseDown(with event: NSEvent) {
-        let y = convert(event.locationInWindow, from: nil).y
-        let rows = visibleRows()
-        let viewport = viewportRect(rows: rows, offset: scrollOffset(rowCount: rows.count))
-        editor?.dismissPopups()
-        if y >= viewport.minY, y <= viewport.maxY {
-            dragOffset = y - viewport.midY  // grab the box where it was clicked
-        } else {
-            dragOffset = 0
-            scroll(toY: y, rows: rows)
-        }
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        scroll(toY: convert(event.locationInWindow, from: nil).y - dragOffset, rows: visibleRows())
-    }
-
-    /// Centers the editor on the line under `y`.
-    private func scroll(toY y: CGFloat, rows: [Int]) {
-        guard let editor, !rows.isEmpty else { return }
-        let total = CGFloat(rows.count) * Self.rowHeight
-        let index: Int
-        if total > bounds.height {
-            // The overview scrolls with the document, so map the pointer proportionally.
-            let fraction = min(1, max(0, y / bounds.height))
-            index = Int(fraction * CGFloat(rows.count - 1))
-        } else {
-            index = max(0, min(rows.count - 1, Int(y / Self.rowHeight)))
-        }
-        editor.center(line: rows[index])
-    }
-
-    override func scrollWheel(with event: NSEvent) {
-        editor?.scrollView.scrollWheel(with: event)
-    }
+    /// Never the target of a click, a scroll or the cursor.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func viewDidChangeEffectiveAppearance() {
         needsDisplay = true

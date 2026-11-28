@@ -7,6 +7,17 @@ struct AppCommands: Commands {
     var body: some Commands {
         SidebarCommands()
         ToolbarCommands()
+        CommandMenu("Editor") {
+            // These go to whatever has focus, so they act only in the code editor.
+            // The text view also takes these with Shift held, as ⌘{ and ⌘}.
+            Button("Shift Right") { send(#selector(CodeTextView.shiftLinesRight)) }
+                .keyboardShortcut("]")
+            Button("Shift Left") { send(#selector(CodeTextView.shiftLinesLeft)) }
+                .keyboardShortcut("[")
+            Divider()
+            Button("Toggle Comment") { send(#selector(CodeTextView.toggleLineComment)) }
+                .keyboardShortcut("/")
+        }
         CommandMenu("Model") {
             Button("Render") { viewer?.render() }
                 .keyboardShortcut("r")
@@ -14,7 +25,18 @@ struct AppCommands: Commands {
             Button("Zoom to Fit") { viewer?.zoomToFit() }
                 .keyboardShortcut("0")
                 .disabled(viewer == nil)
+            Divider()
+            // ⌘1 to ⌘7, in the order the viewer's own menu lists them.
+            ForEach(Array(OrbitCamera.Preset.allCases.enumerated()), id: \.element) { index, preset in
+                Button("\(preset.rawValue) View") { viewer?.look(preset) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                    .disabled(viewer == nil)
+            }
         }
+    }
+
+    private func send(_ action: Selector) {
+        NSApp.sendAction(action, to: nil, from: nil)
     }
 }
 

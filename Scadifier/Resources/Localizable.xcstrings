@@ -11,6 +11,9 @@
         }
       }
     },
+    "%@ View" : {
+
+    },
     "%lld" : {
 
     },
@@ -62,6 +65,9 @@
 
     },
     "Dark" : {
+
+    },
+    "Editor" : {
 
     },
     "Errors" : {
@@ -143,6 +149,12 @@
     "Scroll for more" : {
 
     },
+    "Shift Left" : {
+
+    },
+    "Shift Right" : {
+
+    },
     "Syntax" : {
 
     },
@@ -153,6 +165,9 @@
 
     },
     "This Mac cannot draw 3D previews." : {
+
+    },
+    "Toggle Comment" : {
 
     },
     "Use Bundled" : {
