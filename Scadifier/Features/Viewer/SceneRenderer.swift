@@ -6,7 +6,8 @@ import simd
 final class SceneRenderer {
     static let sampleCount = 4
     static let colorFormat = MTLPixelFormat.bgra8Unorm
-    static let depthFormat = MTLPixelFormat.depth32Float
+    /// With a stencil, which section views use to find the cut face.
+    static let depthFormat = MTLPixelFormat.depth32Float_stencil8
 
     private struct Uniforms {
         var viewProjection: simd_float4x4
@@ -16,6 +17,17 @@ final class SceneRenderer {
         var viewport: SIMD2<Float>
         var lineWidth: Float
         var bed: Float
+        /// What is kept is where `dot(section.xyz, point) + section.w` is not negative.
+        var section: SIMD4<Float>
+    }
+
+    /// Where the thickness colors lie in the model, and what they are.
+    private struct Field {
+        var origin: SIMD4<Float>
+        var size: SIMD4<Float>
+        var low, middle, high: SIMD4<Float>
+        /// The color of the cut face's hatching, and in w how far apart its lines are.
+        var hatch = SIMD4<Float>()
     }
 
     /// How the mesh's triangles are colored; the modes match the shader's.
@@ -68,25 +80,44 @@ final class SceneRenderer {
     /// Draws only what something is in front of.
     private let behind: MTLDepthStencilState
     private let ignoreDepth: MTLDepthStencilState
+    private let thickness: MTLRenderPipelineState
+    private let cap: MTLRenderPipelineState
+    /// Counts surfaces into the stencil without drawing.
+    private let count: MTLRenderPipelineState
+    /// Lines where the section plane crosses the surface.
+    private let outline: MTLRenderPipelineState
+    private let countStencil: MTLDepthStencilState
+    /// Draws only where the count came out other than zero.
+    private let capStencil: MTLDepthStencilState
 
     private(set) var mesh = Mesh()
     private var meshBuffer: MTLBuffer?
     private var overlayBuffer: MTLBuffer?
     private var edgeBuffer: MTLBuffer?
+    /// Set to color the mesh by wall thickness instead of in a render style.
+    private var field: (uniforms: Field, texture: MTLTexture)?
+    var section: SectionCut?
 
     init?(theme: ViewerTheme = .scadifier) {
         guard let device = MTLCreateSystemDefaultDevice(),
             let queue = device.makeCommandQueue(),
             let library = try? device.makeLibrary(source: ViewerShaders.source, options: nil)
         else { return nil }
-        func pipeline(_ vertex: String, _ fragment: String, blended: Bool) -> MTLRenderPipelineState? {
+        func pipeline(
+            _ vertex: String,
+            _ fragment: String,
+            blended: Bool,
+            draws: Bool = true
+        ) -> MTLRenderPipelineState? {
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = library.makeFunction(name: vertex)
             descriptor.fragmentFunction = library.makeFunction(name: fragment)
             descriptor.rasterSampleCount = Self.sampleCount
             descriptor.depthAttachmentPixelFormat = Self.depthFormat
+            descriptor.stencilAttachmentPixelFormat = Self.depthFormat
             let color = descriptor.colorAttachments[0]
             color?.pixelFormat = Self.colorFormat
+            if !draws { color?.writeMask = [] }
             if blended {
                 color?.isBlendingEnabled = true
                 color?.sourceRGBBlendFactor = .sourceAlpha
@@ -105,6 +136,44 @@ final class SceneRenderer {
             descriptor.isDepthWriteEnabled = write
             return device.makeDepthStencilState(descriptor: descriptor)
         }
+        func stencil(
+            write: Bool,
+            compare: MTLCompareFunction,
+            front: (MTLCompareFunction, MTLStencilOperation),
+            back: (MTLCompareFunction, MTLStencilOperation)
+        ) -> MTLDepthStencilState? {
+            let descriptor = MTLDepthStencilDescriptor()
+            descriptor.depthCompareFunction = compare
+            descriptor.isDepthWriteEnabled = write
+            func face(_ test: MTLCompareFunction, _ pass: MTLStencilOperation) -> MTLStencilDescriptor {
+                let face = MTLStencilDescriptor()
+                face.stencilCompareFunction = test
+                face.depthStencilPassOperation = pass
+                return face
+            }
+            descriptor.frontFaceStencil = face(front.0, front.1)
+            descriptor.backFaceStencil = face(back.0, back.1)
+            return device.makeDepthStencilState(descriptor: descriptor)
+        }
+        guard
+            let thickness = pipeline("thicknessVertex", "thicknessFragment", blended: false),
+            let cap = pipeline("capVertex", "thicknessFragment", blended: false),
+            let count = pipeline("thicknessVertex", "countFragment", blended: false, draws: false),
+            let outline = pipeline("outlineVertex", "edgeFragment", blended: true),
+            let countStencil = stencil(
+                write: false,
+                compare: .always,
+                front: (.always, .incrementWrap),
+                back: (.always, .decrementWrap)
+            ),
+            // The reference value is 0.
+            let capStencil = stencil(
+                write: true,
+                compare: .lessEqual,
+                front: (.notEqual, .keep),
+                back: (.notEqual, .keep)
+            )
+        else { return nil }
         guard let opaque = pipeline("meshVertex", "meshFragment", blended: false),
             let translucent = pipeline("meshVertex", "meshFragment", blended: true),
             let lines = pipeline("lineVertex", "lineFragment", blended: true),
@@ -124,13 +193,53 @@ final class SceneRenderer {
         self.edges = edges
         self.behind = behind
         self.ignoreDepth = ignoreDepth
+        self.thickness = thickness
+        self.cap = cap
+        self.count = count
+        self.outline = outline
+        self.countStencil = countStencil
+        self.capStencil = capStencil
     }
 
-    func show(_ mesh: Mesh) {
+    /// - Parameter grid: colors the surface by wall thickness.
+    func show(_ mesh: Mesh, thickness grid: ThicknessGrid? = nil) {
+        field = grid.flatMap(field)
         self.mesh = mesh
         meshBuffer = buffer(mesh.vertices)
         overlayBuffer = buffer(mesh.overlay)
         edgeBuffer = buffer(mesh.edges)
+    }
+
+    private func field(of grid: ThicknessGrid) -> (uniforms: Field, texture: MTLTexture)? {
+        let descriptor = MTLTextureDescriptor()
+        descriptor.textureType = .type3D
+        descriptor.pixelFormat = .r16Unorm
+        descriptor.width = Int(grid.counts.x)
+        descriptor.height = Int(grid.counts.y)
+        descriptor.depth = Int(grid.counts.z)
+        guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
+        let row = descriptor.width * MemoryLayout<UInt16>.stride
+        ThicknessColors.values(of: grid).withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return }
+            texture.replace(
+                region: MTLRegionMake3D(0, 0, 0, descriptor.width, descriptor.height, descriptor.depth),
+                mipmapLevel: 0,
+                slice: 0,
+                withBytes: base,
+                bytesPerRow: row,
+                bytesPerImage: row * descriptor.height
+            )
+        }
+        let size = SIMD3<Float>(grid.counts) * grid.cellSize
+        let colors = ThicknessColors.stops.map { SIMD4($0.x, $0.y, $0.z, 1) }
+        let uniforms = Field(
+            origin: SIMD4(grid.origin.x, grid.origin.y, grid.origin.z, 0),
+            size: SIMD4(size.x, size.y, size.z, 0),
+            low: colors[0],
+            middle: colors[1],
+            high: colors[2]
+        )
+        return (uniforms, texture)
     }
 
     private func buffer<Element>(_ elements: [Element]) -> MTLBuffer? {
@@ -222,9 +331,12 @@ final class SceneRenderer {
             back: SIMD4(back.x, back.y, back.z, camera.distance * 0.001),
             viewport: SIMD2(Float(size.width), Float(size.height)),
             lineWidth: Self.edgeWidth * Float(scale),
-            bed: mesh.minimum.z
+            bed: mesh.minimum.z,
+            // With no cut, a plane that keeps everything.
+            section: section?.plane ?? SIMD4(0, 0, 0, 1)
         )
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
 
         func triangles(
             _ range: Range<Int>,
@@ -270,6 +382,29 @@ final class SceneRenderer {
             )
         }
 
+        if let field {
+            drawGrid(gridLines, with: encoder)
+            drawThickness(field, hatch: palette.surfaceEdge, with: encoder)
+            if section?.isSliceOnly != true {
+                strokeEdges(line(palette.surfaceEdge), readDepth)
+            }
+            if section != nil, let meshBuffer {
+                // Around the cut face, where the cut sides end.
+                var stroke = line(palette.surfaceEdge)
+                encoder.setRenderPipelineState(outline)
+                encoder.setDepthStencilState(readDepth)
+                encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)
+                encoder.setFragmentBytes(&stroke, length: MemoryLayout<Stroke>.stride, index: 0)
+                encoder.drawPrimitives(
+                    type: .triangle,
+                    vertexStart: 0,
+                    vertexCount: 6,
+                    instanceCount: mesh.triangleCount
+                )
+            }
+            return
+        }
+
         // Surfaces that write depth come first.
         switch style {
         case .shaded:
@@ -291,17 +426,7 @@ final class SceneRenderer {
             break
         }
 
-        if !gridLines.isEmpty,
-            let buffer = device.makeBuffer(
-                bytes: gridLines,
-                length: gridLines.count * MemoryLayout<LineVertex>.stride
-            )
-        {
-            encoder.setRenderPipelineState(lines)
-            encoder.setDepthStencilState(readDepth)
-            encoder.setVertexBuffer(buffer, offset: 0, index: 0)
-            encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: gridLines.count)
-        }
+        drawGrid(gridLines, with: encoder)
 
         switch style {
         case .shaded:
@@ -335,6 +460,72 @@ final class SceneRenderer {
             encoder.setVertexBytes(&surface, length: MemoryLayout<Surface>.stride, index: 2)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: mesh.overlay.count)
         }
+    }
+
+    private func drawGrid(_ gridLines: [LineVertex], with encoder: MTLRenderCommandEncoder) {
+        guard !gridLines.isEmpty,
+            let buffer = device.makeBuffer(
+                bytes: gridLines,
+                length: gridLines.count * MemoryLayout<LineVertex>.stride
+            )
+        else { return }
+        encoder.setRenderPipelineState(lines)
+        encoder.setDepthStencilState(readDepth)
+        encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+        encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: gridLines.count)
+    }
+
+    /// The model's surface in thickness colors and, when it is cut, the face of the cut.
+    private func drawThickness(
+        _ field: (uniforms: Field, texture: MTLTexture),
+        hatch: SIMD4<Float>,
+        with encoder: MTLRenderCommandEncoder
+    ) {
+        guard let meshBuffer else { return }
+        var uniforms = field.uniforms
+        // Spaced to suit the model's size, so it stays put on the face while zooming.
+        uniforms.hatch = SIMD4(hatch.x, hatch.y, hatch.z, max(mesh.radius, 0.001) / 20)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Field>.stride, index: 2)
+        encoder.setFragmentTexture(field.texture, index: 0)
+        encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)
+        func surface(_ pipeline: MTLRenderPipelineState, _ depth: MTLDepthStencilState) {
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setDepthStencilState(depth)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: mesh.vertices.count)
+        }
+
+        if let section {
+            // A ray that sees into the cut model leaves it more or less often than it
+            // enters, so the count there is not zero. That is where the cut face is.
+            surface(count, countStencil)
+
+            let axis = section.axis.rawValue
+            let (u, v) = ((axis + 1) % 3, (axis + 2) % 3)
+            let margin = mesh.radius * 0.01
+            let corners: [SIMD4<Float>] = [(0, 0), (1, 0), (0, 1), (1, 1)].map { (i, j) in
+                var corner = SIMD4<Float>(0, 0, 0, 1)
+                corner[axis] = section.position
+                corner[u] = i == 0 ? mesh.minimum[u] - margin : mesh.maximum[u] + margin
+                corner[v] = j == 0 ? mesh.minimum[v] - margin : mesh.maximum[v] + margin
+                return corner
+            }
+            encoder.setRenderPipelineState(cap)
+            encoder.setDepthStencilState(capStencil)
+            encoder.setStencilReferenceValue(0)
+            encoder.setVertexBytes(corners, length: MemoryLayout<SIMD4<Float>>.stride * 4, index: 0)
+            // Slightly forward, so it wins over surfaces lying in the cut.
+            encoder.setDepthBias(-1, slopeScale: -1, clamp: -0.001)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)
+            if section.isSliceOnly {
+                encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
+                return
+            }
+        }
+        // Set back a little, so the edges along it win.
+        encoder.setDepthBias(1, slopeScale: 1.5, clamp: 0.001)
+        surface(thickness, writeDepth)
+        encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
     }
 
     private func components(_ color: ThemeColor) -> SIMD4<Float> {
@@ -441,6 +632,8 @@ final class SceneRenderer {
         pass.depthAttachment.texture = depth
         pass.depthAttachment.loadAction = .clear
         pass.depthAttachment.clearDepth = 1
+        pass.stencilAttachment.texture = depth
+        pass.stencilAttachment.loadAction = .clear
         encode(
             into: commands,
             pass: pass,

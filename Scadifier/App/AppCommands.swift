@@ -3,6 +3,8 @@ import SwiftUI
 /// Menu bar commands for the app. Add new menus and menu items here.
 struct AppCommands: Commands {
     @FocusedValue(\.viewer) private var viewer
+    @FocusedValue(\.viewport) private var viewport
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         SidebarCommands()
@@ -26,9 +28,9 @@ struct AppCommands: Commands {
             Button("Render") { viewer?.render() }
                 .keyboardShortcut("r")
                 .disabled(viewer == nil)
-            Button("Zoom to Fit") { viewer?.zoomToFit() }
+            Button("Zoom to Fit") { viewport?.fit() }
                 .keyboardShortcut("0")
-                .disabled(viewer == nil)
+                .disabled(viewport == nil)
             Divider()
             // ⌥⌘1 to ⌥⌘7.
             Menu("Render Style") {
@@ -50,10 +52,17 @@ struct AppCommands: Commands {
             Divider()
             // ⌘1 to ⌘7, in the order the viewer's own menu lists them.
             ForEach(Array(OrbitCamera.Preset.allCases.enumerated()), id: \.element) { index, preset in
-                Button("\(preset.rawValue) View") { viewer?.look(preset) }
+                Button("\(preset.rawValue) View") { viewport?.look(preset) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
-                    .disabled(viewer == nil)
+                    .disabled(viewport == nil)
             }
+        }
+        CommandMenu("Evaluate") {
+            Button("Wall Thickness") {
+                guard let source = viewer?.source() else { return }
+                openWindow(id: WallThicknessWindow.id, value: WallThicknessRequest(source: source))
+            }
+            .disabled(viewer == nil)
         }
     }
 
@@ -65,4 +74,6 @@ struct AppCommands: Commands {
 extension FocusedValues {
     /// The viewer of the frontmost window.
     @Entry var viewer: ViewerModel?
+    /// The 3D view of the frontmost window, whatever it shows.
+    @Entry var viewport: ModelView?
 }

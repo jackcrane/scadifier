@@ -12,6 +12,8 @@ struct ScadifierApp: App {
             AppCommands()
         }
 
+        WallThicknessWindow()
+
         Settings {
             SettingsView()
                 .appliesAppAppearance()

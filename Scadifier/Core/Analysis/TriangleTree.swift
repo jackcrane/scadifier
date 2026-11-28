@@ -1,0 +1,145 @@
+import simd
+
+nonisolated struct Triangle: Sendable {
+    var a, b, c: SIMD3<Float>
+
+    var center: SIMD3<Float> { (a + b + c) / 3 }
+
+    /// Squared distance from `p` to the closest point of the triangle.
+    /// From Ericson, Real-Time Collision Detection, section 5.1.5.
+    func distanceSquared(to p: SIMD3<Float>) -> Float {
+        let ab = b - a
+        let ac = c - a
+        let ap = p - a
+        let d1 = simd_dot(ab, ap)
+        let d2 = simd_dot(ac, ap)
+        if d1 <= 0, d2 <= 0 { return simd_length_squared(ap) }
+
+        let bp = p - b
+        let d3 = simd_dot(ab, bp)
+        let d4 = simd_dot(ac, bp)
+        if d3 >= 0, d4 <= d3 { return simd_length_squared(bp) }
+
+        let vc = d1 * d4 - d3 * d2
+        if vc <= 0, d1 >= 0, d3 <= 0 {
+            return simd_length_squared(ap - ab * (d1 / (d1 - d3)))
+        }
+
+        let cp = p - c
+        let d5 = simd_dot(ab, cp)
+        let d6 = simd_dot(ac, cp)
+        if d6 >= 0, d5 <= d6 { return simd_length_squared(cp) }
+
+        let vb = d5 * d2 - d1 * d6
+        if vb <= 0, d2 >= 0, d6 <= 0 {
+            return simd_length_squared(ap - ac * (d2 / (d2 - d6)))
+        }
+
+        let va = d3 * d6 - d5 * d4
+        if va <= 0, d4 - d3 >= 0, d5 - d6 >= 0 {
+            return simd_length_squared(bp - (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6))))
+        }
+
+        let total = va + vb + vc
+        // A triangle with no area, which the cases above have not caught.
+        guard total != 0 else { return simd_length_squared(ap) }
+        return simd_length_squared(ap - ab * (vb / total) - ac * (vc / total))
+    }
+}
+
+/// Boxes within boxes around the triangles, to find the nearest without trying all.
+nonisolated struct TriangleTree: Sendable {
+    private struct Node {
+        var minimum: SIMD3<Float>
+        var maximum: SIMD3<Float>
+        var range: Range<Int>
+        /// The two halves, or `nil` for a leaf.
+        var children: (Int, Int)?
+
+        func distanceSquared(to p: SIMD3<Float>) -> Float {
+            let outside = simd_max(simd_max(minimum - p, p - maximum), SIMD3(repeating: 0))
+            return simd_length_squared(outside)
+        }
+    }
+
+    private var triangles: [Triangle]
+    private var nodes: [Node] = []
+
+    init(_ triangles: [Triangle]) {
+        self.triangles = triangles
+        if !triangles.isEmpty { _ = build(0..<triangles.count) }
+    }
+
+    private mutating func build(_ range: Range<Int>) -> Int {
+        var minimum = triangles[range.lowerBound].a
+        var maximum = minimum
+        for triangle in triangles[range] {
+            minimum = simd_min(minimum, simd_min(triangle.a, simd_min(triangle.b, triangle.c)))
+            maximum = simd_max(maximum, simd_max(triangle.a, simd_max(triangle.b, triangle.c)))
+        }
+        let index = nodes.count
+        nodes.append(Node(minimum: minimum, maximum: maximum, range: range))
+        guard range.count > 8 else { return index }
+
+        // Halved along the longest side, by where the triangles' centers lie.
+        let size = maximum - minimum
+        let axis = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2
+        let middle = range.lowerBound + range.count / 2
+        split(range, at: middle, along: axis)
+        let first = build(range.lowerBound..<middle)
+        let second = build(middle..<range.upperBound)
+        nodes[index].children = (first, second)
+        return index
+    }
+
+    /// Reorders `range` so that nothing before `middle` lies beyond anything from it
+    /// on. Quickselect: much less work than sorting, which the halves do not need.
+    private mutating func split(_ range: Range<Int>, at middle: Int, along axis: Int) {
+        var low = range.lowerBound
+        var high = range.upperBound - 1
+        while low < high {
+            let pivot = triangles[(low + high) / 2].center[axis]
+            var i = low
+            var j = high
+            while i <= j {
+                while triangles[i].center[axis] < pivot { i += 1 }
+                while triangles[j].center[axis] > pivot { j -= 1 }
+                if i <= j {
+                    triangles.swapAt(i, j)
+                    i += 1
+                    j -= 1
+                }
+            }
+            if middle <= j {
+                high = j
+            } else if middle >= i {
+                low = i
+            } else {
+                return
+            }
+        }
+    }
+
+    /// Distance from `p` to the closest triangle; infinite if there are none.
+    func distance(to p: SIMD3<Float>) -> Float {
+        var best = Float.infinity
+        if !nodes.isEmpty { search(0, p, &best) }
+        return best.squareRoot()
+    }
+
+    private func search(_ index: Int, _ p: SIMD3<Float>, _ best: inout Float) {
+        let node = nodes[index]
+        guard let (first, second) = node.children else {
+            for triangle in triangles[node.range] {
+                best = min(best, triangle.distanceSquared(to: p))
+            }
+            return
+        }
+        // The nearer box first, so the farther one can often be skipped.
+        var near = (first, nodes[first].distanceSquared(to: p))
+        var far = (second, nodes[second].distanceSquared(to: p))
+        if far.1 < near.1 { swap(&near, &far) }
+        if near.1 < best { search(near.0, p, &best) }
+        if far.1 < best { search(far.0, p, &best) }
+    }
+}

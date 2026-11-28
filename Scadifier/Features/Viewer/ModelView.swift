@@ -17,6 +17,13 @@ final class ModelView: MTKView, MTKViewDelegate {
     var style = RenderStyle.shadedWithEdges {
         didSet { needsDisplay = true }
     }
+    /// Cuts the model open. Only a model colored by thickness can be.
+    var section: SectionCut? {
+        didSet {
+            renderer.section = section
+            needsDisplay = true
+        }
+    }
     /// Set until a model has been framed once, so later edits keep the view.
     private var needsFit = true
     private var dragPoint = NSPoint.zero
@@ -43,8 +50,8 @@ final class ModelView: MTKView, MTKViewDelegate {
         fatalError("init(coder:) is not supported")
     }
 
-    func show(_ mesh: Mesh) {
-        renderer.show(mesh)
+    func show(_ mesh: Mesh, thickness: ThicknessGrid? = nil) {
+        renderer.show(mesh, thickness: thickness)
         if needsFit, !mesh.isEmpty, bounds.height > 0 {
             fit()
             needsFit = false
@@ -59,6 +66,12 @@ final class ModelView: MTKView, MTKViewDelegate {
             radius: mesh.isEmpty ? 30 : mesh.radius,
             aspect: aspect
         )
+    }
+
+    /// Looks from one of the standard directions, with the model framed.
+    func look(_ preset: OrbitCamera.Preset) {
+        camera.look(preset)
+        fit()
     }
 
     func draw(in view: MTKView) {

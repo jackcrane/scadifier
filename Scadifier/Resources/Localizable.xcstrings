@@ -40,7 +40,16 @@
     "%lld spaces" : {
 
     },
+    "2D shapes have no wall thickness." : {
+
+    },
     "Appearance:" : {
+
+    },
+    "Axis" : {
+
+    },
+    "Check Wall Thickness" : {
 
     },
     "Checking" : {
@@ -64,7 +73,13 @@
     "Compiler output" : {
 
     },
+    "Cube size %@" : {
+
+    },
     "Dark" : {
+
+    },
+    "Distance to nearest wall" : {
 
     },
     "Editor" : {
@@ -73,10 +88,16 @@
     "Errors" : {
 
     },
+    "Evaluate" : {
+
+    },
     "Expand %@" : {
 
     },
     "Filter" : {
+
+    },
+    "Flip" : {
 
     },
     "General" : {
@@ -110,6 +131,9 @@
     "macOS won't let Scadifier run this build, so the bundled one is used." : {
 
     },
+    "Measuring walls…" : {
+
+    },
     "Move Line Down" : {
 
     },
@@ -120,6 +144,12 @@
 
     },
     "No compiler — syntax checking only" : {
+
+    },
+    "No compiler. Choose one in Settings." : {
+
+    },
+    "No cube landed inside the model. Its walls are too thin." : {
 
     },
     "Nothing to show" : {
@@ -143,6 +173,9 @@
     "Overhangs" : {
 
     },
+    "Position" : {
+
+    },
     "Render" : {
 
     },
@@ -152,7 +185,16 @@
     "Render Style" : {
 
     },
+    "Preparing model…" : {
+
+    },
     "Rendering" : {
+
+    },
+    "Rendering model…" : {
+
+    },
+    "Section View" : {
 
     },
     "Shaded" : {
@@ -165,6 +207,9 @@
 
     },
     "Shift Right" : {
+
+    },
+    "Slice Only" : {
 
     },
     "Syntax" : {
@@ -182,6 +227,9 @@
     "The bundled OpenSCAD is missing. Run Vendor/OpenSCAD/fetch.sh and rebuild." : {
 
     },
+    "The program builds nothing to measure." : {
+
+    },
     "This Mac cannot draw 3D previews." : {
 
     },
@@ -191,7 +239,16 @@
     "Use Bundled" : {
 
     },
+    "View" : {
+
+    },
     "Viewport" : {
+
+    },
+    "Wall Thickness" : {
+
+    },
+    "Walls thinner than a cube can be missed." : {
 
     },
     "Wireframe" : {
@@ -201,6 +258,9 @@
 
     },
     "Zoom to Fit" : {
+
+    },
+    "Zoom to Fit (⌘0)" : {
 
     }
   },

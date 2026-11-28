@@ -26,6 +26,8 @@ nonisolated enum ViewerShaders {
             float lineWidth;
             // The height of the model's lowest point.
             float bed;
+            // What is kept is where dot(section.xyz, point) + section.w >= 0.
+            float4 section;
         };
 
         // How the mesh's triangles are colored.
@@ -109,37 +111,25 @@ nonisolated enum ViewerShaders {
             float4 position [[position]];
             float along [[center_no_perspective]];
             float3 body [[flat]];
+            float3 world;
         };
 
-        // One instance per edge: two triangles making a line of a chosen width.
-        vertex EdgeFragment edgeVertex(
-            uint id [[vertex_id]],
-            uint instance [[instance_id]],
-            const device Edge *edges [[buffer(0)]],
-            constant Uniforms &uniforms [[buffer(1)]]
+        // Makes the segment from a to b into one corner of a line of the chosen width.
+        static void widen(
+            thread EdgeFragment &out,
+            float3 a,
+            float3 b,
+            uint id,
+            constant Uniforms &uniforms
         ) {
-            Edge e = edges[instance];
-            float3 a = float3(e.a);
-            float3 b = float3(e.b);
             bool orthographic = uniforms.eye.w > 0.5;
-            EdgeFragment out;
-            out.position = float4(0);
-            out.along = 0;
-            out.body = unpack_unorm4x8_to_float(e.color).rgb;
-
-            // A soft edge shows only where one of its faces turns away.
-            if (e.isSharp == 0) {
-                float3 toEye = orthographic ? uniforms.back.xyz : uniforms.eye.xyz - a;
-                if (dot(float3(e.m), toEye) * dot(float3(e.n), toEye) > 0) return out;
-            }
-
             // Toward the eye, so the faces an edge borders do not hide it.
             a += orthographic ? uniforms.back.xyz * uniforms.back.w : (uniforms.eye.xyz - a) * 0.001;
             b += orthographic ? uniforms.back.xyz * uniforms.back.w : (uniforms.eye.xyz - b) * 0.001;
             float4 p = uniforms.viewProjection * float4(a, 1);
             float4 q = uniforms.viewProjection * float4(b, 1);
             // Cut at the near plane before dividing by depth.
-            if (p.z < 0 && q.z < 0) return out;
+            if (p.z < 0 && q.z < 0) return;
             if (p.z < 0) p = mix(p, q, p.z / (p.z - q.z));
             if (q.z < 0) q = mix(q, p, q.z / (q.z - p.z));
 
@@ -161,13 +151,76 @@ nonisolated enum ViewerShaders {
             position.xy += offset / half_ * position.w;
             out.position = position;
             out.along = corner.x * length_;
+            out.world = corner.x == 0 ? a : b;
+        }
+
+        // One instance per edge: two triangles making a line of a chosen width.
+        vertex EdgeFragment edgeVertex(
+            uint id [[vertex_id]],
+            uint instance [[instance_id]],
+            const device Edge *edges [[buffer(0)]],
+            constant Uniforms &uniforms [[buffer(1)]]
+        ) {
+            Edge e = edges[instance];
+            float3 a = float3(e.a);
+            float3 b = float3(e.b);
+            bool orthographic = uniforms.eye.w > 0.5;
+            EdgeFragment out;
+            out.position = float4(0);
+            out.along = 0;
+            out.world = float3(0);
+            out.body = unpack_unorm4x8_to_float(e.color).rgb;
+
+            // A soft edge shows only where one of its faces turns away.
+            if (e.isSharp == 0) {
+                float3 toEye = orthographic ? uniforms.back.xyz : uniforms.eye.xyz - a;
+                if (dot(float3(e.m), toEye) * dot(float3(e.n), toEye) > 0) return out;
+            }
+
+            widen(out, a, b, id, uniforms);
+            return out;
+        }
+
+        // The cut's outline, one instance per triangle: the segment where the
+        // section plane crosses it, or nothing.
+        vertex EdgeFragment outlineVertex(
+            uint id [[vertex_id]],
+            uint instance [[instance_id]],
+            const device Vertex *vertices [[buffer(0)]],
+            constant Uniforms &uniforms [[buffer(1)]]
+        ) {
+            EdgeFragment out;
+            out.position = float4(0);
+            out.along = 0;
+            out.body = float3(0);
+            out.world = float3(0);
+
+            float3 corners[3];
+            float heights[3];
+            for (int i = 0; i < 3; i++) {
+                corners[i] = float3(vertices[instance * 3 + i].position);
+                heights[i] = dot(uniforms.section.xyz, corners[i]) + uniforms.section.w;
+            }
+            float3 ends[2];
+            int found = 0;
+            for (int i = 0; i < 3 && found < 2; i++) {
+                int j = (i + 1) % 3;
+                if ((heights[i] >= 0) != (heights[j] >= 0)) {
+                    ends[found++] = mix(corners[i], corners[j], heights[i] / (heights[i] - heights[j]));
+                }
+            }
+            if (found == 2) widen(out, ends[0], ends[1], id, uniforms);
             return out;
         }
 
         fragment float4 edgeFragment(
             EdgeFragment in [[stage_in]],
-            constant Stroke &stroke [[buffer(0)]]
+            constant Stroke &stroke [[buffer(0)]],
+            constant Uniforms &uniforms [[buffer(1)]]
         ) {
+            // Cut away with the surface. The slack keeps edges lying in the cut.
+            float slack = uniforms.back.w * 2;
+            if (dot(uniforms.section.xyz, in.world) + uniforms.section.w < -slack) discard_fragment();
             if (stroke.dash > 0 && fmod(in.along, stroke.dash * 2) > stroke.dash) discard_fragment();
             float3 color = stroke.usesBodyColor != 0 ? in.body : stroke.color.rgb;
             // Faded by mixing, not by transparency, which would show beads where
@@ -191,6 +244,91 @@ nonisolated enum ViewerShaders {
 
         fragment float4 lineFragment(Fragment in [[stage_in]]) {
             return in.color;
+        }
+
+        // Wall thickness: the grid of values, and the colors they run through.
+        struct Field {
+            float4 origin;
+            float4 size;
+            float4 low;
+            float4 middle;
+            float4 high;
+            // Hatching color, and in w the distance between its lines.
+            float4 hatch;
+        };
+
+        struct Measured {
+            float4 position [[position]];
+            float3 world;
+            float3 normal;
+            // 0 for the face of a cut, which keeps its true colors.
+            float lit;
+        };
+
+        vertex Measured thicknessVertex(
+            uint id [[vertex_id]],
+            const device Vertex *vertices [[buffer(0)]],
+            constant Uniforms &uniforms [[buffer(1)]]
+        ) {
+            Vertex v = vertices[id];
+            Measured out;
+            out.world = float3(v.position);
+            out.position = uniforms.viewProjection * float4(out.world, 1);
+            out.normal = (uniforms.view * float4(float3(v.normal), 0)).xyz;
+            out.lit = 1;
+            return out;
+        }
+
+        vertex Measured capVertex(
+            uint id [[vertex_id]],
+            const device float4 *corners [[buffer(0)]],
+            constant Uniforms &uniforms [[buffer(1)]]
+        ) {
+            Measured out;
+            out.world = corners[id].xyz;
+            out.position = uniforms.viewProjection * float4(out.world, 1);
+            out.normal = float3(0, 0, 1);
+            out.lit = 0;
+            return out;
+        }
+
+        fragment float4 thicknessFragment(
+            Measured in [[stage_in]],
+            constant Uniforms &uniforms [[buffer(1)]],
+            constant Field &field [[buffer(2)]],
+            texture3d<float> values [[texture(0)]]
+        ) {
+            if (in.lit != 0 && dot(uniforms.section.xyz, in.world) + uniforms.section.w < 0) {
+                discard_fragment();
+            }
+            constexpr sampler smooth(filter::linear, address::clamp_to_edge);
+            float t = values.sample(smooth, (in.world - field.origin.xyz) / field.size.xyz).r;
+            float3 color = t < 0.5
+                ? mix(field.low.rgb, field.middle.rgb, t * 2)
+                : mix(field.middle.rgb, field.high.rgb, t * 2 - 1);
+            if (in.lit == 0) {
+                // The cut face: hatched, in lines as fine as the model's edges.
+                float3 axis = abs(uniforms.section.xyz);
+                float2 plane = axis.x > 0.5 ? in.world.yz : axis.y > 0.5 ? in.world.zx : in.world.xy;
+                float diagonal = (plane.x - plane.y) * M_SQRT1_2_F;
+                float away = abs(diagonal - round(diagonal / field.hatch.w) * field.hatch.w);
+                float pixels = away / max(fwidth(diagonal), 1e-6);
+                float cover = saturate(uniforms.lineWidth * 0.5 + 0.5 - pixels);
+                return float4(mix(color, field.hatch.rgb, cover), 1);
+            }
+            float3 n = normalize(in.normal);
+            if (n.z < 0) n = -n;
+            // Gentler than the model's lighting, so the colors still read true.
+            float light = 0.62 + 0.4 * max(dot(n, normalize(float3(-0.4, 0.55, 0.73))), 0.0);
+            return float4(color * light, 1);
+        }
+
+        fragment float4 countFragment(
+            Measured in [[stage_in]],
+            constant Uniforms &uniforms [[buffer(1)]]
+        ) {
+            if (dot(uniforms.section.xyz, in.world) + uniforms.section.w < 0) discard_fragment();
+            return float4(0);
         }
         """
 }

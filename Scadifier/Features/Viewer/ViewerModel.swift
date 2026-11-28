@@ -122,7 +122,6 @@ final class ViewerModel {
     }
 
     func look(_ preset: OrbitCamera.Preset) {
-        view?.camera.look(preset)
-        view?.fit()
+        view?.look(preset)
     }
 }

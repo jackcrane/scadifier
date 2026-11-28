@@ -19,6 +19,7 @@ struct MainView: View {
         }
         .frame(minWidth: 820, minHeight: 450)
         .focusedSceneValue(\.viewer, workspace.viewer)
+        .focusedSceneValue(\.viewport, workspace.viewer.view)
         .onChange(of: tabSize, initial: true) {
             workspace.editor.tabSize = tabSize
         }
