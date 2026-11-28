@@ -1,0 +1,10 @@
+// Settings for the ScadifierTests unit test target.
+
+PRODUCT_NAME = $(TARGET_NAME)
+PRODUCT_BUNDLE_IDENTIFIER = com.jackcrane.ScadifierTests
+GENERATE_INFOPLIST_FILE = YES
+
+TEST_HOST = $(BUILT_PRODUCTS_DIR)/Scadifier.app/Contents/MacOS/Scadifier
+BUNDLE_LOADER = $(TEST_HOST)
+
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks @loader_path/../Frameworks
