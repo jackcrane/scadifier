@@ -114,3 +114,75 @@ struct ModelRenderTests {
         #expect(ContinuousClock.now - start < .seconds(3))
     }
 }
+
+struct HighlightTests {
+    private var backend: OpenSCADBackend {
+        OpenSCADBackend(executable: CompilerLocator.locate(preferred: nil, environment: [:])!)
+    }
+
+    @Test func keepsTransformsAndDropsBooleans() {
+        let csg = "difference() {\n\tcube();\n\tmultmatrix(m) {\n#\t\tsphere();\n\t}\n}\n"
+        #expect(
+            ModifierProgram.program(fromCSG: csg, marking: .highlight) == "multmatrix(m) {\nsphere();\n}\n"
+        )
+        #expect(ModifierProgram.program(fromCSG: "cube();\n", marking: .highlight) == nil)
+        #expect(
+            ModifierProgram.program(fromCSG: "#group() {\n#\tcube();\n}\n", marking: .highlight)
+                == "group() {\ncube();\n}\ncube();\n"
+        )
+    }
+
+    @Test func showsWhatWasSubtractedWithoutChangingTheModel() async throws {
+        let model = try await backend.render(
+            source: "difference() { cube(10); translate([5,5,-5]) #cylinder(h = 20, r = 2); }",
+            directory: nil
+        )
+        #expect(model.mesh.size == SIMD3(10, 10, 10))
+        #expect(!model.mesh.overlay.isEmpty)
+        #expect(model.mesh.overlay.allSatisfy { $0.color == OFFParser.highlightColor })
+        #expect(model.mesh.overlay.map(\.z).min() == -5)
+        #expect(model.mesh.overlay.map(\.z).max() == 15)
+    }
+
+    @Test(arguments: [
+        "difference() { cube(1); #cube(5, center = true); }",
+        "#square(2);",
+        "difference() { square(5); #circle(1); }",
+        "linear_extrude(2) { #square(2); }",
+        "module m() { #sphere(1); } for (i = [0:2]) translate([i * 3, 0, 0]) m();",
+    ])
+    func highlightsInAwkwardPlaces(_ source: String) async throws {
+        let model = try await backend.render(source: source, directory: nil)
+        #expect(!model.mesh.overlay.isEmpty)
+        #expect(!model.mesh.isEmpty)
+    }
+
+    @Test func aHashInATextStringHighlightsNothing() async throws {
+        let model = try await backend.render(source: "cube(1); echo(\"#\");", directory: nil)
+        #expect(model.mesh.overlay.isEmpty)
+    }
+
+    @Test func backgroundObjectsShowWithoutJoiningTheModel() async throws {
+        let model = try await backend.render(
+            source: "cube(10); %translate([20, 0, 0]) cube(5); difference() { sphere(1); %cube(40); }",
+            directory: nil
+        )
+        #expect(model.mesh.size.x < 12)
+        #expect(model.mesh.overlay.allSatisfy { $0.color == OFFParser.backgroundColor })
+        #expect(model.mesh.overlay.map(\.x).max() == 40)
+    }
+
+    @Test func bothModifiersTogetherAndAlone() async throws {
+        let both = try await backend.render(
+            source: "%cube(1); #translate([3,0,0]) cube(1);",
+            directory: nil
+        )
+        #expect(
+            Set(both.mesh.overlay.map(\.color)) == [OFFParser.backgroundColor, OFFParser.highlightColor]
+        )
+        let combined = try await backend.render(source: "%#cube(1);", directory: nil)
+        #expect(Set(combined.mesh.overlay.map(\.color)) == [OFFParser.highlightColor])
+        let alone = try await backend.render(source: "%square(2); x = 5 % 2;", directory: nil)
+        #expect(!alone.mesh.overlay.isEmpty)
+    }
+}

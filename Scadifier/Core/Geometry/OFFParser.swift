@@ -16,6 +16,11 @@ nonisolated enum OFFParser {
     /// OpenSCAD's own default face color, for faces that name none.
     static let defaultColor = color(249, 215, 44, 255)
 
+    /// OpenSCAD's color for what `#` marks.
+    static let highlightColor = color(255, 81, 81, 128)
+    /// And for what `%` marks.
+    static let backgroundColor = color(150, 150, 150, 96)
+
     static func color(_ r: Int, _ g: Int, _ b: Int, _ a: Int) -> UInt32 {
         func byte(_ value: Int) -> UInt32 { UInt32(min(255, max(0, value))) }
         return byte(r) | byte(g) << 8 | byte(b) << 16 | byte(a) << 24

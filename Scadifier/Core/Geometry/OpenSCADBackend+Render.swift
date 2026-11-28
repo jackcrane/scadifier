@@ -6,10 +6,69 @@ nonisolated extension OpenSCADBackend: ModelBackend {
 
     @concurrent
     func render(source: String, directory: URL?) async throws -> RenderedModel {
-        // Mesh output goes to a file: on standard output it interleaves with statistics.
+        var model = try await renderGeometry(source: source, directory: directory)
+        // Without a `#` or `%` in the text there is nothing to look for.
+        if source.contains("#") || source.contains("%") {
+            model.mesh.addOverlay(
+                try await overlay(source: source, directory: directory, isFlat: model.isFlat)
+            )
+        }
+        return model
+    }
+
+    /// The triangles of whatever `%` and `#` mark, in drawing order. These are aids:
+    /// one that cannot be built is left out and the model is shown without it.
+    @concurrent
+    private func overlay(source: String, directory: URL?, isFlat: Bool) async throws -> [Mesh.Vertex] {
+        let folder = try Self.makeScratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let process = OpenSCADProcess(executable: executable, timeout: renderTimeout)
+
+        let tree = folder.appending(path: "model.csg")
+        _ = try await process.run(["-o", tree.path, "-"], source: source, directory: directory)
+        guard let csg = try? String(contentsOf: tree, encoding: .utf8) else { return [] }
+
+        let output = folder.appending(path: "overlay.off")
+        func render(_ program: String) async throws -> OpenSCADProcess.Outcome {
+            try? FileManager.default.removeItem(at: output)
+            return try await process.run(["-o", output.path, "-"], source: program, directory: directory)
+        }
+
+        var result: [Mesh.Vertex] = []
+        let layers: [(ModifierProgram.Modifier, UInt32)] = [
+            (.background, OFFParser.backgroundColor), (.highlight, OFFParser.highlightColor),
+        ]
+        for (modifier, color) in layers {
+            guard let marked = ModifierProgram.program(fromCSG: csg, marking: modifier) else { continue }
+            // Flat shapes become slabs, a little proud of the model's own.
+            let slab = "linear_extrude(height = \(Self.flatThickness * 2)) {\n\(marked)}\n"
+            let outcome = try await render(isFlat ? slab : marked)
+            if !isFlat, outcome.log.contains("not a 3D object") {
+                _ = try await render(slab)
+            }
+            guard let data = try? Data(contentsOf: output), let mesh = try? OFFParser.parse(data) else {
+                continue
+            }
+            result += mesh.vertices.map { vertex in
+                var vertex = vertex
+                vertex.color = color
+                return vertex
+            }
+        }
+        return result
+    }
+
+    private static func makeScratchFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "render-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    @concurrent
+    private func renderGeometry(source: String, directory: URL?) async throws -> RenderedModel {
+        // Mesh output goes to a file: on standard output it interleaves with statistics.
+        let folder = try Self.makeScratchFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let process = OpenSCADProcess(executable: executable, timeout: renderTimeout)
 

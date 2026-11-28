@@ -16,11 +16,14 @@ nonisolated struct Mesh: Sendable, Equatable {
     /// Opaque triangles first, then the see-through ones.
     var vertices: [Vertex] = []
     var opaqueVertexCount = 0
+    /// What `#` and `%` mark, drawn see-through over the rest. Not part of the
+    /// model, so it does not count towards its size unless there is nothing else.
+    private(set) var overlay: [Vertex] = []
     var minimum = SIMD3<Float>(repeating: 0)
     var maximum = SIMD3<Float>(repeating: 0)
 
     var triangleCount: Int { vertices.count / 3 }
-    var isEmpty: Bool { vertices.isEmpty }
+    var isEmpty: Bool { vertices.isEmpty && overlay.isEmpty }
     var size: SIMD3<Float> { maximum - minimum }
     var center: SIMD3<Float> { (minimum + maximum) / 2 }
     /// Radius of the sphere around the bounding box.
@@ -31,10 +34,19 @@ nonisolated struct Mesh: Sendable, Equatable {
     init(opaque: [Vertex], translucent: [Vertex]) {
         vertices = opaque + translucent
         opaqueVertexCount = opaque.count
-        guard let first = vertices.first else { return }
+        bound(vertices)
+    }
+
+    mutating func addOverlay(_ added: [Vertex]) {
+        overlay = added
+        if vertices.isEmpty { bound(added) }
+    }
+
+    private mutating func bound(_ points: [Vertex]) {
+        guard let first = points.first else { return }
         var low = first.position
         var high = first.position
-        for vertex in vertices {
+        for vertex in points {
             low = simd_min(low, vertex.position)
             high = simd_max(high, vertex.position)
         }

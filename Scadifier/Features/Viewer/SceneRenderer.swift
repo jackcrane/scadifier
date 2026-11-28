@@ -29,6 +29,7 @@ final class SceneRenderer {
 
     private(set) var mesh = Mesh()
     private var meshBuffer: MTLBuffer?
+    private var overlayBuffer: MTLBuffer?
 
     init?(theme: ViewerTheme = .scadifier) {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -75,7 +76,12 @@ final class SceneRenderer {
 
     func show(_ mesh: Mesh) {
         self.mesh = mesh
-        meshBuffer = mesh.vertices.withUnsafeBytes { bytes in
+        meshBuffer = buffer(mesh.vertices)
+        overlayBuffer = buffer(mesh.overlay)
+    }
+
+    private func buffer(_ vertices: [Mesh.Vertex]) -> MTLBuffer? {
+        vertices.withUnsafeBytes { bytes in
             // A program that draws nothing gives an empty mesh, and Metal asserts on
             // a zero-length buffer. An empty array still has a base address.
             guard let base = bytes.baseAddress, bytes.count > 0, bytes.count <= device.maxBufferLength
@@ -170,6 +176,14 @@ final class SceneRenderer {
                 vertexStart: opaqueCount,
                 vertexCount: mesh.vertices.count - opaqueCount
             )
+        }
+        if let overlayBuffer {
+            // Last, and nudged forward so it wins over faces it shares with the model.
+            encoder.setRenderPipelineState(translucent)
+            encoder.setDepthStencilState(readDepth)
+            encoder.setDepthBias(-2, slopeScale: -1, clamp: -0.001)
+            encoder.setVertexBuffer(overlayBuffer, offset: 0, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: mesh.overlay.count)
         }
     }
 
