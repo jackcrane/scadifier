@@ -29,6 +29,18 @@ struct LineCommenterTests {
 
 @MainActor
 struct LineCommandTests {
+    @Test func followsTheTabSize() {
+        let harness = EditorHarness("a")
+        harness.editor.tabSize = 2
+        harness.editor.textView.shiftLinesRight(nil)
+        #expect(harness.text == "  a")
+        harness.editor.textView.insertTab(nil)
+        #expect(harness.text == "    a")
+        harness.editor.textView.deleteBackward(nil)
+        #expect(harness.text == "  a")
+        #expect(EditorController(text: "").tabSize == 2)
+    }
+
     @Test func shiftsTheCaretLine() {
         let harness = EditorHarness("a();\nb();\n")
         harness.place(7)

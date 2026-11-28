@@ -56,13 +56,15 @@ struct EditorStatusBar: View {
             }
             .buttonStyle(.plain)
             .help("The bundled OpenSCAD is missing. Run Vendor/OpenSCAD/fetch.sh and rebuild.")
-        case .waiting, .checking:
-            Text("Checking…")
+        case .waiting:
+            EmptyView()
+        case .checking:
+            ProgressView()
+                .controlSize(.mini)
+                .accessibilityLabel("Checking")
         case .finished:
             if let message = status.unplaced.first?.message {
                 Text(message).help(status.unplaced.map(\.message).joined(separator: "\n"))
-            } else {
-                Text("Compiler up to date")
             }
         case .failed(let reason):
             Text("Compiler failed: \(reason)")

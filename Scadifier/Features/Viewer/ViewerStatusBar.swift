@@ -52,13 +52,12 @@ struct ViewerStatusBar: View {
                 .buttonStyle(.plain)
         case .outdated:
             Text("Out of date — press ⌘R")
-        case .waiting, .rendering:
-            HStack(spacing: 4) {
-                ProgressView().controlSize(.mini)
-                Text("Rendering…")
-            }
-        case .finished:
-            Text(viewer.model.isFlat ? "Rendered (2D shapes)" : "Rendered")
+        case .rendering:
+            ProgressView()
+                .controlSize(.mini)
+                .accessibilityLabel("Rendering")
+        case .waiting, .finished:
+            EmptyView()
         case .failed(let reason):
             Text(reason)
                 .foregroundStyle(theme.error.color)

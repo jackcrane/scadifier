@@ -5,6 +5,14 @@ import AppKit
 /// dropped if the text has moved on.
 final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
     private(set) var theme: EditorTheme
+    /// Columns per level of indentation. Text already written is left as it is.
+    var tabSize = TabSize.standard {
+        didSet {
+            guard tabSize != oldValue else { return }
+            syntax.setTabSize(tabSize)
+            apply(theme: theme)
+        }
+    }
     let status = EditorStatus()
     let outline = OutlineModel()
 
@@ -146,7 +154,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         paragraph.maximumLineHeight = theme.lineHeight
         paragraph.tabStops = []
         paragraph.defaultTabInterval =
-            (" " as NSString).size(withAttributes: [.font: theme.font]).width * CGFloat(Indenter.unit.count)
+            (" " as NSString).size(withAttributes: [.font: theme.font]).width * CGFloat(tabSize)
         let natural = theme.font.ascender - theme.font.descender + theme.font.leading
         let attributes: [NSAttributedString.Key: Any] = [
             .font: theme.font,
@@ -209,13 +217,13 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
                 if unit == 0x20 {
                     columns += 1
                 } else if unit == 0x09 {
-                    columns += Indenter.unit.count
+                    columns += tabSize
                 } else {
                     break
                 }
                 index += 1
             }
-            let indent = CGFloat(columns + Indenter.unit.count) * width
+            let indent = CGFloat(columns + tabSize) * width
             let existing = textStorage.attribute(.paragraphStyle, at: line.location, effectiveRange: nil)
             if (existing as? NSParagraphStyle)?.headIndent != indent {
                 let style =
@@ -396,7 +404,11 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     }
 
     var indenter: Indenter {
-        Indenter(text: textStorage.mutableString, tree: currentTree)
+        Indenter(
+            text: textStorage.mutableString,
+            tree: currentTree,
+            unit: TabSize.unit(tabSize)
+        )
     }
 
     func isInCommentOrString(_ offset: Int) -> Bool {
@@ -662,10 +674,10 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         size = 20;
 
         module rounded_cube(side, radius = 2) {
-            minkowski() {
-                cube(side - 2 * radius, center = true);
-                sphere(radius);
-            }
+          minkowski() {
+            cube(side - 2 * radius, center = true);
+            sphere(radius);
+          }
         }
 
         rounded_cube(size);

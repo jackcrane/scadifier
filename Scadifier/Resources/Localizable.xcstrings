@@ -37,10 +37,13 @@
         }
       }
     },
+    "%lld spaces" : {
+
+    },
     "Appearance:" : {
 
     },
-    "Checking…" : {
+    "Checking" : {
 
     },
     "Choose…" : {
@@ -59,9 +62,6 @@
 
     },
     "Compiler output" : {
-
-    },
-    "Compiler up to date" : {
 
     },
     "Dark" : {
@@ -137,13 +137,7 @@
     "Render Automatically" : {
 
     },
-    "Rendered" : {
-
-    },
-    "Rendered (2D shapes)" : {
-
-    },
-    "Rendering…" : {
+    "Rendering" : {
 
     },
     "Scroll for more" : {
@@ -159,6 +153,12 @@
 
     },
     "System" : {
+
+    },
+    "Tab width" : {
+
+    },
+    "Tab width:" : {
 
     },
     "The bundled OpenSCAD is missing. Run Vendor/OpenSCAD/fetch.sh and rebuild." : {

@@ -43,6 +43,7 @@ nonisolated final class SyntaxService: @unchecked Sendable {
     private var lines = LineIndex()
     private var tree: SyntaxTree?
     private var version = 0
+    private var tabSize = TabSize.standard
     private var viewport = NSRange(location: 0, length: 8_000)
     private var overviewWork: DispatchWorkItem?
 
@@ -87,6 +88,14 @@ nonisolated final class SyntaxService: @unchecked Sendable {
                 ts_tree_edit(tree.pointer, &input)
             }
             self.parseAndAnalyze()
+        }
+    }
+
+    /// How wide a tab is drawn in the overview.
+    func setTabSize(_ size: Int) {
+        queue.async {
+            self.tabSize = size
+            self.scheduleOverview()
         }
     }
 
@@ -158,7 +167,12 @@ nonisolated final class SyntaxService: @unchecked Sendable {
         )
     }
 
-    static func overview(text: [UInt16], lines: LineIndex, spans: [HighlightSpan])
+    static func overview(
+        text: [UInt16],
+        lines: LineIndex,
+        spans: [HighlightSpan],
+        tabSize: Int
+    )
         -> [[OverviewRun]]
     {
         var kinds = [TokenKind?](repeating: nil, count: text.count)
@@ -174,7 +188,7 @@ nonisolated final class SyntaxService: @unchecked Sendable {
             for index in range.location..<NSMaxRange(range) {
                 let unit = text[index]
                 if unit == 0x09 {
-                    column += 4
+                    column += tabSize
                     continue
                 }
                 if unit != 0x20 {
@@ -203,7 +217,12 @@ nonisolated final class SyntaxService: @unchecked Sendable {
             self.send(
                 .overview(
                     version: self.version,
-                    lines: Self.overview(text: self.text, lines: self.lines, spans: spans)
+                    lines: Self.overview(
+                        text: self.text,
+                        lines: self.lines,
+                        spans: spans,
+                        tabSize: self.tabSize
+                    )
                 )
             )
         }

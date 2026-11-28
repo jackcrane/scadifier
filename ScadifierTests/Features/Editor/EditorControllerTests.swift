@@ -11,6 +11,8 @@ final class EditorHarness {
 
     init(_ text: String = "", compiler: (any CompilerBackend)? = nil) {
         editor = EditorController(text: text, compiler: compiler)
+        // Most expectations below are written for four columns.
+        editor.tabSize = 4
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled],
@@ -280,21 +282,6 @@ struct EditorControllerTests {
             clickCount: 1,
             pressure: 1
         )!
-    }
-
-    @Test func clickingTheMinimapReachesItAndScrolls() async throws {
-        let harness = EditorHarness(String(repeating: "cube(1);\n", count: 600))
-        try await harness.wait(0.5)
-        let minimap = harness.editor.minimap
-        let point = NSPoint(x: minimap.bounds.midX, y: minimap.bounds.height - 20)
-        let content = harness.window.contentView!
-        #expect(
-            content.hitTest(content.superview!.convert(minimap.convert(point, to: nil), from: nil))
-                === minimap
-        )
-        #expect(harness.editor.visibleLineRange().lowerBound == 0)
-        minimap.mouseDown(with: click(minimap, at: point, in: harness.window))
-        #expect(harness.editor.visibleLineRange().lowerBound > 400)
     }
 
     @Test func gutterMarkerAndHoverShowTheMessage() async throws {

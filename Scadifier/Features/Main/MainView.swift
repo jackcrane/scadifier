@@ -4,6 +4,7 @@ import SwiftUI
 struct MainView: View {
     @State private var workspace = Workspace()
     @AppStorage(PreferenceKey.compilerPath) private var compilerPath = ""
+    @AppStorage(PreferenceKey.tabSize) private var tabSize = TabSize.standard
 
     var body: some View {
         NavigationSplitView {
@@ -18,6 +19,9 @@ struct MainView: View {
         }
         .frame(minWidth: 820, minHeight: 450)
         .focusedSceneValue(\.viewer, workspace.viewer)
+        .onChange(of: tabSize, initial: true) {
+            workspace.editor.tabSize = tabSize
+        }
         .onChange(of: compilerPath, initial: true) {
             workspace.loadCompiler()
         }

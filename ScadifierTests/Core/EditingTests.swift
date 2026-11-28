@@ -8,7 +8,9 @@ struct IndenterTests {
     private func pressReturn(_ marked: String) -> String {
         let caret = (marked as NSString).range(of: "|").location
         let source = marked.replacingOccurrences(of: "|", with: "")
-        let newline = Indenter(text: source as NSString, tree: .parse(source)).newline(at: caret)
+        let newline = Indenter(text: source as NSString, tree: .parse(source), unit: "    ").newline(
+            at: caret
+        )
         let result = NSMutableString(string: source)
         result.insert(newline.insertion, at: caret)
         result.insert("|", at: caret + newline.caret)
@@ -45,9 +47,17 @@ struct IndenterTests {
         #expect(pressReturn(input) == expected)
     }
 
+    @Test func indentsByTwoColumnsUnlessToldOtherwise() {
+        let source = "module m() {"
+        let indenter = Indenter(text: source as NSString, tree: .parse(source))
+        #expect(indenter.newline(at: source.utf16.count).insertion == "\n  ")
+        #expect(TabSize.unit(0) == " ")
+        #expect(TabSize.unit(40).count == 8)
+    }
+
     @Test func alignsClosersWithTheirOpener() {
         let source = "module m() {\n    if (a) {\n        b();\n        "
-        let indenter = Indenter(text: source as NSString, tree: .parse(source))
+        let indenter = Indenter(text: source as NSString, tree: .parse(source), unit: "    ")
         #expect(indenter.indentForCloser("}", at: source.utf16.count) == "    ")
     }
 }

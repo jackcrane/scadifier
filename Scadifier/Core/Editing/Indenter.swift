@@ -3,10 +3,10 @@ import Foundation
 /// Decides indentation. It reads the syntax tree (when one matches the text) to ignore
 /// comments and strings and to pair brackets, and never waits for a parse.
 nonisolated struct Indenter {
-    static let unit = "    "
-
     var text: NSString
     var tree: SyntaxTree?
+    /// One level of indentation.
+    var unit = TabSize.unit(TabSize.standard)
 
     struct Newline: Equatable {
         /// Text to insert at the caret.
@@ -25,7 +25,7 @@ nonisolated struct Indenter {
         let lastIndent = indent(ofLineAt: last)
 
         if "{([".contains(character) {
-            let inner = lastIndent + Self.unit
+            let inner = lastIndent + unit
             // Between an empty pair, the closer moves to its own line.
             if let next = nextNonSpace(from: caret), ")]}".contains(self.character(at: next)) {
                 return Newline(insertion: "\n\(inner)\n\(lastIndent)", caret: 1 + inner.utf16.count)
@@ -37,7 +37,7 @@ nonisolated struct Indenter {
 
         // A line that cannot end a statement continues onto the next one.
         if continuesStatement(after: last) {
-            return simple(indent(ofLineAt: statementHeadLine(last)) + Self.unit)
+            return simple(indent(ofLineAt: statementHeadLine(last)) + unit)
         }
         if character == ";" || character == "}" {
             return simple(indent(ofLineAt: statementStart(endingAt: last)))

@@ -125,7 +125,7 @@ final class CodeTextView: NSTextView {
             let start = text.lineRange(for: NSRange(location: caret, length: 0)).location
             let before = text.substring(with: NSRange(location: start, length: caret - start))
             if !before.isEmpty, before.allSatisfy({ $0 == " " }) {
-                let width = Indenter.unit.count
+                let width = editor.tabSize
                 let count = (before.count - 1) % width + 1
                 super.insertText("", replacementRange: NSRange(location: caret - count, length: count))
             } else {
@@ -142,7 +142,7 @@ final class CodeTextView: NSTextView {
         }
         let caret = selectedRange().location
         let start = textStorage!.mutableString.lineRange(for: NSRange(location: caret, length: 0)).location
-        let width = Indenter.unit.count
+        let width = (editor?.tabSize ?? TabSize.standard)
         super.insertText(
             String(repeating: " ", count: width - (caret - start) % width),
             replacementRange: NSRange(location: NSNotFound, length: 0)
@@ -170,7 +170,7 @@ final class CodeTextView: NSTextView {
     }
 
     private func shiftSelectedLines(outdent: Bool) {
-        let width = Indenter.unit.count
+        let width = (editor?.tabSize ?? TabSize.standard)
         rewriteSelectedLines { lines in
             lines.map { line in
                 if outdent {
@@ -178,7 +178,7 @@ final class CodeTextView: NSTextView {
                     return String(line.dropFirst(min(width, line.prefix { $0 == " " }.count)))
                 }
                 // A blank line among others stays blank; on its own it is indented.
-                return line.isEmpty && lines.count > 1 ? line : Indenter.unit + line
+                return line.isEmpty && lines.count > 1 ? line : TabSize.unit(width) + line
             }
         }
     }
