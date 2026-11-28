@@ -38,6 +38,11 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
 
     private let completionEngine: CompletionEngine
     let completionPanel = CompletionPanel()
+    /// Documentation for what the pointer rests on.
+    let hoverPanel = CompletionPanel()
+    var hoverDocumentationDelay: Duration = .seconds(1)
+    private var hoveredTarget: HoverTarget?
+    private var documentationTask: Task<Void, Never>?
     private var completionRange = NSRange(location: 0, length: 0)
     private var completionTask: Task<Void, Never>?
     /// Where the name of the call whose help was dismissed starts.
@@ -292,6 +297,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         if gutter.frame.width != gutter.preferredWidth { view.needsLayout = true }
         scheduleCheck(after: compilerDebounce)
         onTextChange?()
+        hideHoverDocumentation()
     }
 
     private func shift(_ diagnostics: [Diagnostic], by edit: TextEdit) -> [Diagnostic] {
@@ -619,6 +625,8 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
                 }
             }
         }
+        // A problem under the pointer matters more than what the word means.
+        hoverDocumentation(at: found.isEmpty ? point : nil)
         hoverTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(found.isEmpty ? 200 : 350))
             guard !Task.isCancelled, let self else { return }
@@ -630,7 +638,73 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         }
     }
 
+    /// The documented thing drawn under `point`, in the text view's coordinates.
+    private func target(at point: NSPoint) -> HoverTarget? {
+        guard let tree = currentTree, textStorage.length > 0,
+            let container = textView.textContainer
+        else { return nil }
+        let origin = textView.textContainerOrigin
+        let inContainer = NSPoint(x: point.x - origin.x, y: point.y - origin.y)
+        let glyph = layoutManager.glyphIndex(for: inContainer, in: container)
+        let offset = layoutManager.characterIndexForGlyph(at: glyph)
+        // The nearest glyph may be far away, past the end of a line.
+        guard rect(forCharacterAt: offset)?.contains(point) == true else { return nil }
+        return HoverTarget.at(offset, in: textStorage.mutableString, tree: tree)
+    }
+
+    private func hoverDocumentation(at point: NSPoint?) {
+        let target = point.flatMap { self.target(at: $0) }
+        // Moving about within one word does not restart the wait.
+        guard target != hoveredTarget else { return }
+        hoveredTarget = target
+        documentationTask?.cancel()
+        let engine = completionEngine
+        documentationTask = Task { [weak self] in
+            if self?.hoverPanel.isVisible == true {
+                // Leave it up while the pointer travels to it or reads it.
+                repeat {
+                    try? await Task.sleep(for: .milliseconds(250))
+                } while !Task.isCancelled && self?.isPointerOnHoverPanel == true
+                if Task.isCancelled { return }
+                self?.hoverPanel.hide()
+            }
+            guard let target, let delay = self?.hoverDocumentationDelay else { return }
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+
+            let symbol: Symbol?
+            switch target.subject {
+            case .modifier(let name): symbol = BuiltinOperators.modifiers[name]
+            case .operation(let name): symbol = BuiltinOperators.operators[name]
+            case .name(let name, let isCall):
+                symbol = await engine.symbol(
+                    named: name,
+                    callable: isCall || BuiltinSymbols.keywords.contains(name),
+                    context: CompletionContext(prefix: name, text: "", caret: 0)
+                )
+            }
+            guard !Task.isCancelled, let self, let symbol, !self.completionPanel.isVisible,
+                let window = self.textView.window
+            else { return }
+            let anchor = self.textView.firstRect(forCharacterRange: target.range, actualRange: nil)
+            self.diagnosticPopover.close()
+            self.hoverPanel.showHelp(symbol, anchor: anchor, parent: window, theme: self.theme)
+        }
+    }
+
+    /// Whether the pointer is on the documentation, or just short of it.
+    private var isPointerOnHoverPanel: Bool {
+        hoverPanel.frame?.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) == true
+    }
+
+    func hideHoverDocumentation() {
+        documentationTask?.cancel()
+        hoveredTarget = nil
+        hoverPanel.hide()
+    }
+
     func dismissPopups() {
+        hideHoverDocumentation()
         hoverTask?.cancel()
         diagnosticPopover.close()
         hideCompletions()
@@ -767,6 +841,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
 
     private func showPanel(_ content: PanelContent, anchoredAt range: NSRange) {
         guard let window = textView.window else { return }
+        hideHoverDocumentation()
         completionRange = range
         diagnosticPopover.close()
         let anchor = textView.firstRect(forCharacterRange: range, actualRange: nil)
@@ -1121,6 +1196,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     }
 
     @objc private func viewportChanged() {
+        hideHoverDocumentation()
         repositionPanel()
         diagnosticPopover.close()
         updateViewport()

@@ -20,7 +20,7 @@ struct CompletionView: View {
             }
             if let symbol = model.selected {
                 DocumentationView(symbol: symbol, theme: theme)
-                    .id(symbol.id)  // each symbol starts scrolled to the top
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 Spacer()
             }
@@ -78,73 +78,13 @@ struct CompletionView: View {
     }
 }
 
-/// Signature and one sentence up top; scrolling reveals the rest.
-struct DocumentationView: View {
-    let symbol: Symbol
-    let theme: EditorTheme
-
-    var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    summary
-                        // Fill nearly the whole pane so the details start below the fold.
-                        .frame(minHeight: geometry.size.height, alignment: .topLeading)
-                    details
-                }
-                .padding(.horizontal, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(symbol.signature)
-                .font(.system(size: theme.fontSize - 1, weight: .medium, design: .monospaced))
-                .foregroundStyle(theme.color(for: symbol.kind.tokenKind).color)
-            Text(symbol.summary)
-                .font(.system(size: 11.5))
-                .foregroundStyle(theme.text.color)
-            Spacer(minLength: 0)
-            Label("Scroll for more", systemImage: "chevron.down")
-                .font(.system(size: 9))
-                .foregroundStyle(theme.secondaryText.color)
-                .frame(maxWidth: .infinity)
-        }
-        .padding(.top, 6)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            theme.popupBorder.color
-                .frame(height: 1)
-            Text(symbol.details)
-                .font(.system(size: 11.5))
-                .foregroundStyle(theme.secondaryText.color)
-                .fixedSize(horizontal: false, vertical: true)
-            if let url = symbol.documentationURL {
-                Link(destination: url) {
-                    Label("OpenSCAD documentation", systemImage: "arrow.up.right.square")
-                        .font(.system(size: 11))
-                }
-                .foregroundStyle(theme.popupLink.color)
-                .pointerStyle(.link)
-            }
-        }
-        .padding(.top, 5)
-        .padding(.bottom, 8)
-    }
-}
-
 extension SymbolKind {
     var badge: String {
         switch self {
         case .module: "M"
         case .function: "F"
         case .variable: "V"
+        case .operation: "O"
         }
     }
 
@@ -153,6 +93,7 @@ extension SymbolKind {
         case .module: .builtinModule
         case .function: .builtinFunction
         case .variable: .specialVariable
+        case .operation: .operatorSymbol
         }
     }
 }

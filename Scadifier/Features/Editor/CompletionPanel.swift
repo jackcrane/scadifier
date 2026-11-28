@@ -4,7 +4,10 @@ import SwiftUI
 @Observable
 final class CompletionModel {
     var items: [Symbol] = []
-    var selection = 0
+    var selection = 0 {
+        didSet { if selection != oldValue { onSelectionChange() } }
+    }
+    @ObservationIgnored var onSelectionChange: () -> Void = {}
     var theme = EditorTheme.scadifier
     /// Documentation alone, shown while typing a call's arguments.
     var isHelpOnly = false
@@ -24,17 +27,41 @@ final class CompletionModel {
 final class CompletionPanel {
     static let listWidth: CGFloat = 180
     static let documentationWidth: CGFloat = 300
-    static let size = NSSize(width: listWidth + documentationWidth + 1, height: 148)
-    static let helpSize = NSSize(width: documentationWidth, height: 96)
+    /// The least height of the list; documentation may need more.
+    static let listHeight: CGFloat = 148
 
     let model = CompletionModel()
     var onAccept: () -> Void = {}
 
     private var panel: NSPanel?
+    private var anchor = NSRect.zero
+    /// Where the panel is on screen, while it is.
+    var frame: NSRect? { isVisible ? panel?.frame : nil }
+
+    init() {
+        model.onSelectionChange = { [weak self] in
+            guard let self, self.isVisible, let parent = self.panel?.parent else { return }
+            self.reposition(anchor: self.anchor, parent: parent)
+        }
+    }
 
     var isVisible: Bool { panel?.isVisible == true }
 
-    private var currentSize: NSSize { model.isHelpOnly ? Self.helpSize : Self.size }
+    /// Tall enough that the documentation never needs scrolling.
+    private var currentSize: NSSize {
+        let documentation = model.selected.map { symbol in
+            let view = DocumentationView(symbol: symbol, theme: model.theme)
+            let fitting = NSSize(width: Self.documentationWidth, height: 10_000)
+            return NSHostingController(rootView: view).sizeThatFits(in: fitting).height.rounded(.up)
+        }
+        if model.isHelpOnly {
+            return NSSize(width: Self.documentationWidth, height: documentation ?? 0)
+        }
+        return NSSize(
+            width: Self.listWidth + Self.documentationWidth + 1,
+            height: max(Self.listHeight, documentation ?? 0)
+        )
+    }
 
     /// - Parameter anchor: the replaced prefix, in screen coordinates.
     func show(items: [Symbol], anchor: NSRect, parent: NSWindow, theme: EditorTheme) {
@@ -57,6 +84,7 @@ final class CompletionPanel {
 
     func reposition(anchor: NSRect, parent: NSWindow) {
         guard let panel else { return }
+        self.anchor = anchor
         let size = currentSize
         var origin = NSPoint(x: anchor.minX - 28, y: anchor.minY - size.height - 3)
         if let screen = (parent.screen ?? NSScreen.main)?.visibleFrame {
@@ -88,7 +116,7 @@ final class CompletionPanel {
 
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
-            contentRect: NSRect(origin: .zero, size: Self.size),
+            contentRect: NSRect(origin: .zero, size: currentSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: true

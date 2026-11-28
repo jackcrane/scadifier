@@ -28,6 +28,19 @@ actor CompletionEngine {
         return nil
     }
 
+    /// The documented symbol of that name, callable or not as asked.
+    func symbol(named name: String, callable: Bool, context: CompletionContext) async -> Symbol? {
+        for source in sources {
+            let found = await source.symbols(in: context).first {
+                // Keywords such as `for` are listed as modules, and variables take
+                // no parentheses.
+                $0.name == name && (!$0.isCallable || callable)
+            }
+            if let found { return found }
+        }
+        return nil
+    }
+
     struct Call: Equatable {
         var name: String
         var nameRange: NSRange

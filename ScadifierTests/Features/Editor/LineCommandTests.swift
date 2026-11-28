@@ -105,3 +105,48 @@ struct MinimapTests {
         #expect(hit === harness.editor.textView)
     }
 }
+
+struct HoverTargetTests {
+    private let source = "#translate([1, 0, 0]) cube(a * 2 % 3); // cube\n%sphere($fn = 8); *x();"
+
+    private func subject(at text: String, after: Int = 0) -> HoverTarget.Subject? {
+        let ns = source as NSString
+        let found = ns.range(of: text)
+        return HoverTarget.at(found.location + after, in: ns, tree: .parse(source))?.subject
+    }
+
+    @Test func tellsNamesModifiersAndOperatorsApart() {
+        #expect(subject(at: "translate", after: 3) == .name("translate", isCall: true))
+        #expect(subject(at: "#") == .modifier("#"))
+        #expect(subject(at: "* 2") == .operation("*"))
+        #expect(subject(at: "% 3") == .operation("%"))
+        #expect(subject(at: "%sphere") == .modifier("%"))
+        #expect(subject(at: "*x()") == .modifier("*"))
+        #expect(subject(at: "$fn") == .name("$fn", isCall: false))
+    }
+
+    @Test func ignoresCommentsNumbersAndPunctuation() {
+        #expect(subject(at: "// cube", after: 4) == nil)
+        #expect(subject(at: "1, 0") == nil)
+        #expect(subject(at: "([") == nil)
+        #expect(subject(at: "= 8") == nil)
+    }
+}
+
+@MainActor
+struct HoverDocumentationTests {
+    @Test func appearsAfterThePointerRestsAndFitsItsText() async throws {
+        let harness = EditorHarness("difference() { cube(1); }\n")
+        harness.editor.hoverDocumentationDelay = .milliseconds(50)
+        try await harness.wait(0.3)
+        let box = try #require(harness.editor.rect(forCharacterAt: 2))
+        harness.editor.hover(at: NSPoint(x: box.midX, y: box.midY))
+        #expect(!harness.editor.hoverPanel.isVisible)
+        try await harness.wait(2) { harness.editor.hoverPanel.isVisible }
+        #expect(harness.editor.hoverPanel.model.selected?.name == "difference")
+        let frame = try #require(harness.editor.hoverPanel.frame)
+        #expect(frame.height > 80)
+        harness.editor.dismissPopups()
+        #expect(!harness.editor.hoverPanel.isVisible)
+    }
+}

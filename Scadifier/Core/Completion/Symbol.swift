@@ -4,6 +4,8 @@ nonisolated enum SymbolKind: String, Sendable, CaseIterable {
     case module
     case function
     case variable
+    /// A modifier or operator, documented but never completed.
+    case operation
 }
 
 /// Something that can be completed, with the documentation shown beside it.
