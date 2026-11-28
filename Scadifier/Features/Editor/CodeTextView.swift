@@ -1,0 +1,255 @@
+import AppKit
+
+/// The text view: editing behaviors and the decorations drawn around the glyphs.
+/// Colors and positions come from its `EditorController`.
+final class CodeTextView: NSTextView {
+    weak var editor: EditorController?
+
+    // MARK: Drawing
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard let editor else { return }
+        let theme = editor.theme
+
+        if editor.showsCurrentLine, let lineRect = editor.currentLineRect() {
+            theme.currentLine.nsColor.setFill()
+            NSRect(x: 0, y: lineRect.minY, width: bounds.width, height: lineRect.height).fill()
+        }
+        for offset in editor.bracketOffsets {
+            guard let box = editor.rect(forCharacterAt: offset) else { continue }
+            let path = NSBezierPath(roundedRect: box.insetBy(dx: -0.5, dy: 0.5), xRadius: 3, yRadius: 3)
+            theme.bracketMatchBackground.nsColor.setFill()
+            path.fill()
+            theme.bracketMatchBorder.nsColor.setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        editor?.drawFoldPlaceholders(in: dirtyRect)
+        editor?.drawSquiggles(in: dirtyRect)
+    }
+
+    override func setSelectedRanges(
+        _ ranges: [NSValue],
+        affinity: NSSelectionAffinity,
+        stillSelecting: Bool
+    ) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        needsDisplay = true  // the current-line band moves with the caret
+        // Mid-drag nothing else announces the change, so repaint here.
+        if stillSelecting, let editor {
+            if selectedRange().length > 0 { editor.pressedCaret = nil }
+            editor.refreshCurrentLine()
+        }
+    }
+
+    // MARK: Typing
+
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        guard let editor, !hasMarkedText(), replacementRange.location == NSNotFound,
+            let typed = string as? String, typed.utf16.count == 1
+        else {
+            super.insertText(string, replacementRange: replacementRange)
+            return
+        }
+        let selection = selectedRange()
+        let text = textStorage!.mutableString
+
+        if let closer = typed.first, ")]}".contains(closer), selection.length == 0,
+            !editor.autoClosers.contains(selection.location),
+            let indent = editor.indenter.indentForCloser(closer, at: selection.location)
+        {
+            let start = text.lineRange(for: NSRange(location: selection.location, length: 0)).location
+            super.insertText(
+                indent + typed,
+                replacementRange: NSRange(location: start, length: selection.location - start)
+            )
+            editor.userTyped(typed)
+            return
+        }
+
+        let action = AutoPair.action(
+            typing: typed,
+            selection: selection,
+            text: text,
+            autoClosers: editor.autoClosers,
+            inCommentOrString: editor.isInCommentOrString(selection.location)
+        )
+        switch action {
+        case .insert:
+            super.insertText(typed, replacementRange: replacementRange)
+        case .insertPair(let pair):
+            super.insertText(pair, replacementRange: replacementRange)
+            setSelectedRange(NSRange(location: selection.location + 1, length: 0))
+            editor.autoClosers.insert(selection.location + 1)
+        case .overtype:
+            editor.autoClosers.remove(selection.location)
+            setSelectedRange(NSRange(location: selection.location + 1, length: 0))
+        case .wrap(let opener, let closer):
+            let selected = text.substring(with: selection)
+            super.insertText(opener + selected + closer, replacementRange: replacementRange)
+            setSelectedRange(NSRange(location: selection.location + 1, length: selection.length))
+        }
+        editor.userTyped(typed)
+    }
+
+    override func insertNewline(_ sender: Any?) {
+        guard let editor, !hasMarkedText() else { return super.insertNewline(sender) }
+        let selection = selectedRange()
+        // Indent for the text as it will be once the selection is gone.
+        if selection.length > 0 {
+            super.insertText("", replacementRange: selection)
+        }
+        let caret = selectedRange().location
+        let newline = editor.indenter.newline(at: caret)
+        super.insertText(newline.insertion, replacementRange: NSRange(location: NSNotFound, length: 0))
+        setSelectedRange(NSRange(location: caret + newline.caret, length: 0))
+        scrollRangeToVisible(selectedRange())
+    }
+
+    override func deleteBackward(_ sender: Any?) {
+        guard let editor, !hasMarkedText(), selectedRange().length == 0 else {
+            super.deleteBackward(sender)
+            return
+        }
+        let caret = selectedRange().location
+        let text = textStorage!.mutableString
+        if AutoPair.deletesPair(text: text, caret: caret, autoClosers: editor.autoClosers) {
+            super.insertText("", replacementRange: NSRange(location: caret - 1, length: 2))
+        } else {
+            // In leading whitespace, step back a whole indent level.
+            let start = text.lineRange(for: NSRange(location: caret, length: 0)).location
+            let before = text.substring(with: NSRange(location: start, length: caret - start))
+            if !before.isEmpty, before.allSatisfy({ $0 == " " }) {
+                let width = Indenter.unit.count
+                let count = (before.count - 1) % width + 1
+                super.insertText("", replacementRange: NSRange(location: caret - count, length: count))
+            } else {
+                super.deleteBackward(sender)
+            }
+        }
+        editor.userDeleted()
+    }
+
+    override func insertTab(_ sender: Any?) {
+        if selectedRange().length > 0 {
+            shiftSelectedLines(outdent: false)
+            return
+        }
+        let caret = selectedRange().location
+        let start = textStorage!.mutableString.lineRange(for: NSRange(location: caret, length: 0)).location
+        let width = Indenter.unit.count
+        super.insertText(
+            String(repeating: " ", count: width - (caret - start) % width),
+            replacementRange: NSRange(location: NSNotFound, length: 0)
+        )
+    }
+
+    override func insertBacktab(_ sender: Any?) {
+        shiftSelectedLines(outdent: true)
+    }
+
+    private func shiftSelectedLines(outdent: Bool) {
+        let text = textStorage!.mutableString
+        let selection = selectedRange()
+        let range = text.lineRange(for: selection)
+        var lines = text.substring(with: range).components(separatedBy: "\n")
+        let trailing = lines.last == "" ? lines.removeLast() : nil
+        let width = Indenter.unit.count
+        let shifted = lines.map { line in
+            if outdent {
+                if line.hasPrefix("\t") { return String(line.dropFirst()) }
+                return String(line.dropFirst(min(width, line.prefix { $0 == " " }.count)))
+            }
+            return line.isEmpty ? line : Indenter.unit + line
+        }
+        let result = shifted.joined(separator: "\n") + (trailing == nil ? "" : "\n")
+        guard result != text.substring(with: range) else { return }
+        let firstDelta = shifted[0].utf16.count - lines[0].utf16.count
+        super.insertText(result, replacementRange: range)
+        if selection.length == 0 {
+            setSelectedRange(
+                NSRange(location: max(range.location, selection.location + firstDelta), length: 0)
+            )
+        } else {
+            let length = result.utf16.count - (trailing == nil ? 0 : 1)
+            setSelectedRange(NSRange(location: range.location, length: length))
+        }
+    }
+
+    // MARK: Completion and navigation
+
+    /// Esc and Option-Esc ask AppKit to complete; show our list instead of its own.
+    override func complete(_ sender: Any?) {
+        editor?.requestCompletions(explicitly: true)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .control,
+            event.charactersIgnoringModifiers == " "
+        {
+            editor?.requestCompletions(explicitly: true)
+            return
+        }
+        super.keyDown(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        editor?.dismissPopups()
+        if editor?.expandFold(at: point) == true { return }
+        // `super` tracks the pointer until release; move the line band before that.
+        if let editor, event.clickCount == 1,
+            event.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty
+        {
+            editor.pressedCaret = characterIndexForInsertion(at: point)
+            editor.refreshCurrentLine()
+        }
+        super.mouseDown(with: event)
+        editor?.pressedCaret = nil
+        editor?.refreshCurrentLine()
+        editor?.updateMinimapVisibility()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        // The minimap floats over the text; the pointer there is not a text cursor.
+        if let minimap = editor?.minimap, !minimap.isHidden,
+            minimap.bounds.contains(minimap.convert(event.locationInWindow, from: nil))
+        {
+            NSCursor.arrow.set()
+            editor?.hover(at: nil)
+            return
+        }
+        super.mouseMoved(with: event)
+        editor?.hover(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        editor?.hover(at: nil)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.userInfo?["scadifier"] != nil {
+            removeTrackingArea(area)
+        }
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero,
+                options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                owner: self,
+                userInfo: ["scadifier": true]
+            )
+        )
+    }
+
+    override func resignFirstResponder() -> Bool {
+        editor?.dismissPopups()
+        return super.resignFirstResponder()
+    }
+}

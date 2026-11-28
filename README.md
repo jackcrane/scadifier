@@ -30,8 +30,38 @@ Scadifier/
   Core/         UI-independent code: models, preferences, services
   Resources/    Asset catalog and string catalog
 ScadifierTests/  Unit tests, mirroring the app's folders
+Vendor/          Pinned Tree-sitter runtime and OpenSCAD grammar
 Config/         Build settings (.xcconfig), Info.plist, entitlements
 ```
+
+## Code editor
+
+A native TextKit 1 editor (`NSTextView`). TextKit 1 was chosen over TextKit 2
+for exact line positions (gutter, minimap) and glyph-level folding.
+
+- `Core/Syntax`: Tree-sitter parsing on a background queue. The main thread sends
+  edits and receives results tagged with a text version; stale ones are dropped.
+- `Core/Completion`: add a `SymbolSource` to offer more than built-ins.
+- `Core/Diagnostics`: `CompilerBackend` is the seam for another compiler.
+- `Core/Theme`: every color and metric. The bundled theme matches Xcode's.
+- `Vendor/TreeSitter/VENDORED.md`: pinned commits and local grammar patches.
+
+### Compiler
+
+Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;
+before building from Xcode on a fresh clone, run `make compiler` once. See
+`Vendor/OpenSCAD/README.md` for the pinned version and how to replace it.
+
+### Optional tests
+
+```sh
+# Time large files in an optimized build; reports land in the app container's tmp.
+TEST_RUNNER_SCADIFIER_PROFILE=1 xcodebuild test -project Scadifier.xcodeproj \
+  -scheme Scadifier -configuration Release ENABLE_TESTABILITY=YES \
+  ENABLE_HARDENED_RUNTIME=NO -only-testing:ScadifierTests/PerformanceTests
+```
+
+To open a generated large file in a Debug build, set `SCADIFIER_OPEN=generate:5000`.
 
 ## Conventions
 

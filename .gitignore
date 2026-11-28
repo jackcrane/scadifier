@@ -14,3 +14,7 @@ xcuserdata/
 
 # Machine-specific build settings
 Config/Local.xcconfig
+
+# Fetched by Vendor/OpenSCAD/fetch.sh
+Vendor/OpenSCAD/OpenSCAD.app/
+Vendor/OpenSCAD/.version

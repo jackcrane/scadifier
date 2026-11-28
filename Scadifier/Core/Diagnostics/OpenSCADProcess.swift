@@ -1,0 +1,98 @@
+import Foundation
+
+/// One run of an `openscad` executable with the program on standard input.
+nonisolated struct OpenSCADProcess: Sendable {
+    struct Outcome: Sendable {
+        /// What the compiler printed on standard error.
+        var log: String
+        var status: Int32
+        var timedOut: Bool
+    }
+
+    var executable: URL
+    var timeout: Duration
+
+    /// Throws `CancellationError`, stopping the process, if the task is cancelled.
+    @concurrent
+    func run(_ arguments: [String], source: String, directory: URL?) async throws -> Outcome {
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.currentDirectoryURL = directory ?? FileManager.default.temporaryDirectory
+
+        let input = Pipe()
+        let errors = Pipe()
+        process.standardInput = input
+        process.standardError = errors
+        process.standardOutput = FileHandle.nullDevice
+
+        let run = RunningProcess(process)
+        let output: Data = try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            try run.start()
+            let deadline = Task {
+                try await Task.sleep(for: timeout)
+                run.stop(timedOut: true)
+            }
+            defer { deadline.cancel() }
+            // Feed and drain on separate threads so neither pipe can fill and stall.
+            DispatchQueue.global(qos: .utility).async {
+                let handle = input.fileHandleForWriting
+                // Report a closed pipe as an error instead of raising SIGPIPE.
+                _ = fcntl(handle.fileDescriptor, F_SETNOSIGPIPE, 1)
+                try? handle.write(contentsOf: Data(source.utf8))
+                try? handle.close()
+            }
+            return await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .utility).async {
+                    var collected = Data()
+                    let handle = errors.fileHandleForReading
+                    while let chunk = try? handle.read(upToCount: 65_536), !chunk.isEmpty {
+                        // Keep draining after the cap so the process can finish.
+                        if collected.count < 1_000_000 { collected.append(chunk) }
+                    }
+                    process.waitUntilExit()
+                    continuation.resume(returning: collected)
+                }
+            }
+        } onCancel: {
+            run.stop()
+        }
+        try Task.checkCancellation()
+
+        return Outcome(
+            log: String(decoding: output, as: UTF8.self),
+            status: process.terminationStatus,
+            timedOut: run.timedOut
+        )
+    }
+}
+
+/// Guards a `Process` so cancellation and the timeout can stop it safely.
+nonisolated private final class RunningProcess: @unchecked Sendable {
+    private let process: Process
+    private let lock = NSLock()
+    private var started = false
+    private var cancelled = false
+    private(set) var timedOut = false
+
+    init(_ process: Process) {
+        self.process = process
+    }
+
+    func start() throws {
+        try lock.withLock {
+            if cancelled { throw CancellationError() }
+            try process.run()
+            started = true
+        }
+    }
+
+    func stop(timedOut expired: Bool = false) {
+        lock.withLock {
+            if expired, started, process.isRunning { timedOut = true }
+            cancelled = true
+            if started, process.isRunning { process.terminate() }
+        }
+    }
+}

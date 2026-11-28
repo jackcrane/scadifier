@@ -1,0 +1,21 @@
+import Foundation
+
+enum CompilerState: Equatable {
+    case unavailable
+    case waiting
+    case checking
+    case finished
+    case failed(String)
+}
+
+/// What the status bar shows.
+@Observable
+final class EditorStatus {
+    var line = 1
+    var column = 1
+    var errorCount = 0
+    var warningCount = 0
+    var compiler = CompilerState.unavailable
+    /// Compiler messages that name no line of this file.
+    var unplaced: [CompilerDiagnostic] = []
+}

@@ -1,7 +1,141 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld" : {
 
+    },
+    "%lld %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld %2$@"
+          }
+        }
+      }
+    },
+    "%lld %@. Click to go to the next one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld %2$@. Click to go to the next one."
+          }
+        }
+      }
+    },
+    "Appearance:" : {
+
+    },
+    "Checking…" : {
+
+    },
+    "Choose…" : {
+
+    },
+    "Compiler" : {
+
+    },
+    "Compiler failed: %@" : {
+
+    },
+    "Compiler output" : {
+
+    },
+    "Compiler up to date" : {
+
+    },
+    "Dark" : {
+
+    },
+    "General" : {
+
+    },
+    "Grid and Axes" : {
+
+    },
+    "Light" : {
+
+    },
+    "Line %lld, Column %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld, Column %2$lld"
+          }
+        }
+      }
+    },
+    "macOS won't let Scadifier run this build, so the bundled one is used." : {
+
+    },
+    "Model" : {
+
+    },
+    "No compiler — nothing to preview" : {
+
+    },
+    "No compiler — syntax checking only" : {
+
+    },
+    "Nothing to show" : {
+
+    },
+    "OpenSCAD documentation" : {
+
+    },
+    "OpenSCAD:" : {
+
+    },
+    "Orthographic" : {
+
+    },
+    "Out of date — press ⌘R" : {
+
+    },
+    "Render" : {
+
+    },
+    "Render Automatically" : {
+
+    },
+    "Rendered" : {
+
+    },
+    "Rendered (2D shapes)" : {
+
+    },
+    "Rendering…" : {
+
+    },
+    "Scroll for more" : {
+
+    },
+    "Size along X, Y and Z, triangle count, and the grid's spacing" : {
+
+    },
+    "Syntax" : {
+
+    },
+    "System" : {
+
+    },
+    "The bundled OpenSCAD is missing. Run Vendor/OpenSCAD/fetch.sh and rebuild." : {
+
+    },
+    "This Mac cannot draw 3D previews." : {
+
+    },
+    "Use Bundled" : {
+
+    },
+    "View options" : {
+
+    },
+    "Zoom to Fit" : {
+
+    }
   },
   "version" : "1.0"
 }

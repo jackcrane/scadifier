@@ -1,0 +1,122 @@
+diff --git a/grammar.js b/grammar.js
+index da1daf2..54cc176 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -277,7 +277,7 @@ export default grammar({
+       $.assignments,
+     ),
+ 
+-    let_expression: $ => prec(11,
++    let_expression: $ => prec(14,
+       seq($.let_prefix, field('body', $.expression)),
+     ),
+ 
+@@ -342,23 +342,24 @@ export default grammar({
+     )),
+ 
+     // operations on expressions
+-    function_call: $ => prec(10,
++    function_call: $ => prec(13,
+       seq(
+         field('name', $.expression),
+         field('arguments', $.arguments),
+       )),
+-    index_expression: $ => prec(10, seq(
++    index_expression: $ => prec(13, seq(
+       field('value', $.expression),
+       seq('[', $.expression, ']'),
+     )),
+-    dot_index_expression: $ => prec(10, seq(
++    dot_index_expression: $ => prec(13, seq(
+       field('value', $.expression), '.',
+       field('index', $.identifier),
+     )),
+     unary_expression: $ => choice(
+-      prec(9, seq('!', $.expression)),
+-      prec.left(6, seq('-', $.expression)),
+-      prec.left(6, seq('+', $.expression)),
++      prec(12, seq('!', $.expression)),
++      prec(12, seq('~', $.expression)),
++      prec.left(9, seq('-', $.expression)),
++      prec.left(9, seq('+', $.expression)),
+     ),
+     binary_expression: $ => choice(
+       prec.left(2, binary_operator('||', $.expression)),
+@@ -369,12 +370,16 @@ export default grammar({
+       prec.left(5, binary_operator('>', $.expression)),
+       prec.left(5, binary_operator('<=', $.expression)),
+       prec.left(5, binary_operator('>=', $.expression)),
+-      prec.left(6, binary_operator('+', $.expression)),
+-      prec.left(6, binary_operator('-', $.expression)),
+-      prec.left(7, binary_operator('*', $.expression)),
+-      prec.left(7, binary_operator('/', $.expression)),
+-      prec.left(7, binary_operator('%', $.expression)),
+-      prec.left(8, binary_operator('^', $.expression)),
++      prec.left(6, binary_operator('|', $.expression)),
++      prec.left(7, binary_operator('&', $.expression)),
++      prec.left(8, binary_operator('<<', $.expression)),
++      prec.left(8, binary_operator('>>', $.expression)),
++      prec.left(9, binary_operator('+', $.expression)),
++      prec.left(9, binary_operator('-', $.expression)),
++      prec.left(10, binary_operator('*', $.expression)),
++      prec.left(10, binary_operator('/', $.expression)),
++      prec.left(10, binary_operator('%', $.expression)),
++      prec.left(11, binary_operator('^', $.expression)),
+     ),
+     ternary_expression: ($) => prec.right(1, seq(
+       field('condition', $.expression), '?',
+@@ -409,7 +414,12 @@ export default grammar({
+     )),
+ 
+     // valid names for variables, functions, and modules
+-    identifier: _ => /[a-zA-Z_]\w*/,
++    identifier: _ => token(choice(
++      /[a-zA-Z_]\w*/,
++      // Digit-leading names are deprecated but accepted (MCAD uses them).
++      // `e`, `E`, `x` and `X` are excluded so that numbers still lex as numbers.
++      /[0-9]+[a-df-wyzA-DF-WYZ_]\w*/,
++    )),
+     special_variable: $ => seq('$', $.identifier),
+     _variable_name: $ => choice($.identifier, $.special_variable),
+     // https://en.wikibooks.org/wiki/OpenSCAD_User_Manual/General#Strings
+@@ -440,8 +450,10 @@ export default grammar({
+     integer: _ =>
+       token(
+         seq(optional(token.immediate('-')),
+-          /\d+/,
+-          optional(token.immediate(EXPONENT)),
++          choice(
++            /0x[0-9a-fA-F]+/,
++            seq(/\d+/, optional(token.immediate(EXPONENT))),
++          ),
+         )),
+     float: _ => token(
+       seq(
+diff --git a/test/corpus/operators.txt b/test/corpus/operators.txt
+index 6c4af15..217686a 100644
+--- a/test/corpus/operators.txt
++++ b/test/corpus/operators.txt
+@@ -421,3 +421,23 @@ echo(assert(true) assert(false) true);
+             (arguments
+               (boolean))
+             (boolean)))))))
++
++================================================================================
++Bitwise operators
++================================================================================
++x = 1 | 2 & ~3 << 1;
++
++--------------------------------------------------------------------------------
++
++(source_file
++  (var_declaration
++    (assignment
++      (identifier)
++      (binary_expression
++        (integer)
++        (binary_expression
++          (integer)
++          (binary_expression
++            (unary_expression
++              (integer))
++            (integer)))))))

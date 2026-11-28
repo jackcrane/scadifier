@@ -7,6 +7,9 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape") {
                 GeneralSettingsView()
             }
+            Tab("Compiler", systemImage: "hammer") {
+                CompilerSettingsView()
+            }
         }
         .frame(width: 450)
         .scenePadding()

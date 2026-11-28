@@ -5,18 +5,23 @@ XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'pla
 APP := $(DERIVED)/Build/Products/Debug/Scadifier.app
 SOURCES := Scadifier ScadifierTests
 
-.PHONY: build run test release format lint clean
+.PHONY: build run test release format lint clean compiler
+.DEFAULT_GOAL := build
 
-build:
+# Fetches the bundled OpenSCAD if it is missing or out of date.
+compiler:
+	Vendor/OpenSCAD/fetch.sh
+
+build: compiler
 	$(XCODEBUILD) -configuration Debug build -quiet
 
 run: build
 	open $(APP)
 
-test:
+test: compiler
 	$(XCODEBUILD) test -quiet
 
-release:
+release: compiler
 	$(XCODEBUILD) -configuration Release build -quiet
 
 format:
