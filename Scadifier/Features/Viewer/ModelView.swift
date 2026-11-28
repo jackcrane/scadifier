@@ -14,7 +14,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     var showsGrid = true {
         didSet { needsDisplay = true }
     }
-    var style = RenderStyle.shaded {
+    var style = RenderStyle.shadedWithEdges {
         didSet { needsDisplay = true }
     }
     /// Set until a model has been framed once, so later edits keep the view.

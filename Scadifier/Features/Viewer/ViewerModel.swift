@@ -69,7 +69,7 @@ final class ViewerModel {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         style =
-            defaults.string(forKey: PreferenceKey.renderStyle).flatMap(RenderStyle.init) ?? .shaded
+            defaults.string(forKey: PreferenceKey.renderStyle).flatMap(RenderStyle.init) ?? .shadedWithEdges
     }
 
     func sourceChanged() {

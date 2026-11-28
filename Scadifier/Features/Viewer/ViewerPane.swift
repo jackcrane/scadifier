@@ -39,6 +39,7 @@ struct ViewerPane: View {
                     }
                 }
                 .pickerStyle(.inline)
+                .labelsHidden()
             }
             menu("View options", "cube") {
                 ForEach(OrbitCamera.Preset.allCases) { preset in

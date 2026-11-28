@@ -2,9 +2,9 @@ import SwiftUI
 
 /// How the 3D viewer draws the model.
 nonisolated enum RenderStyle: String, CaseIterable, Identifiable, Sendable {
-    /// Lit surfaces in the program's colors.
-    case shaded
+    /// Lit surfaces in the program's colors, with their edges drawn. The default.
     case shadedWithEdges
+    case shaded
     /// Only the edges that can be seen.
     case outline
     /// Visible edges solid, the ones behind surfaces dashed.
@@ -20,8 +20,8 @@ nonisolated enum RenderStyle: String, CaseIterable, Identifiable, Sendable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .shaded: "Shaded"
         case .shadedWithEdges: "Shaded with Edges"
+        case .shaded: "Shaded"
         case .outline: "Outline"
         case .hiddenLines: "Hidden Lines"
         case .wireframe: "Wireframe"

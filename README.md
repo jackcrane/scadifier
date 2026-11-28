@@ -51,7 +51,7 @@ for exact line positions (gutter, minimap) and glyph-level folding.
 ### Render styles
 
 The viewer's cube menu and Model ▸ Render Style (⌥⌘1 to ⌥⌘7) switch between
-Shaded, Shaded with Edges, Outline, Hidden Lines, Wireframe, X-Ray and
+Shaded with Edges (the default), Shaded, Outline, Hidden Lines, Wireframe, X-Ray and
 Overhangs. Overhangs marks faces more than 45° past vertical, for printing with
 Z up. The last style chosen is remembered.
 
