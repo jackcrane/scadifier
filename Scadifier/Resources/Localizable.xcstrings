@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ %3$@"
+          }
+        }
+      }
+    },
     "%lld" : {
 
     },
@@ -33,6 +43,12 @@
     "Choose…" : {
 
     },
+    "Clear filter" : {
+
+    },
+    "Collapse %@" : {
+
+    },
     "Compiler" : {
 
     },
@@ -49,6 +65,12 @@
 
     },
     "Errors" : {
+
+    },
+    "Expand %@" : {
+
+    },
+    "Filter" : {
 
     },
     "General" : {
@@ -101,9 +123,6 @@
 
     },
     "Out of date — press ⌘R" : {
-
-    },
-    "Outline" : {
 
     },
     "Render" : {
