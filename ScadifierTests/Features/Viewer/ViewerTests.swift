@@ -31,7 +31,8 @@ private final class Text {
 struct ViewerModelTests {
     private let stub = StubModels()
     private let text = Text()
-    private let viewer = ViewerModel()
+    // A scratch domain, so tests never touch the app's remembered style.
+    private let viewer = ViewerModel(defaults: UserDefaults(suiteName: "ViewerModelTests")!)
 
     init() {
         viewer.debounce = .milliseconds(30)
@@ -94,6 +95,15 @@ struct ViewerModelTests {
         workspace.viewer.backend = stub
         workspace.editor.setText("typed();")
         try await settle { workspace.viewer.model.messages == ["typed();"] }
+    }
+}
+
+@Suite(.quick)
+struct MeshEdgesTests {
+    @Test func aFlatFacesDiagonalIsNotAnEdge() throws {
+        let square = try OFFParser.parse(Data("OFF 4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n".utf8))
+        #expect(square.edges.count == 4)
+        #expect(square.edges.allSatisfy { $0.isSharp == 1 })
     }
 }
 

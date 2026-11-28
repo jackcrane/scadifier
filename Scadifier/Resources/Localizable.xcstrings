@@ -88,6 +88,9 @@
     "Grid and Axes" : {
 
     },
+    "Hidden Lines" : {
+
+    },
     "Light" : {
 
     },
@@ -131,13 +134,28 @@
     "Out of date — press ⌘R" : {
 
     },
+    "Outline" : {
+
+    },
+    "Overhangs" : {
+
+    },
     "Render" : {
 
     },
     "Render Automatically" : {
 
     },
+    "Render Style" : {
+
+    },
     "Rendering" : {
+
+    },
+    "Shaded" : {
+
+    },
+    "Shaded with Edges" : {
 
     },
     "Shift Left" : {
@@ -171,6 +189,12 @@
 
     },
     "View options" : {
+
+    },
+    "Wireframe" : {
+
+    },
+    "X-Ray" : {
 
     },
     "Zoom to Fit" : {

@@ -33,6 +33,13 @@ struct ViewerPane: View {
                 viewer.zoomToFit()
             }
             Menu {
+                Picker("Render Style", selection: $viewer.style) {
+                    ForEach(RenderStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                .pickerStyle(.inline)
+                Divider()
                 ForEach(OrbitCamera.Preset.allCases) { preset in
                     Button(preset.rawValue) { viewer.look(preset) }
                 }

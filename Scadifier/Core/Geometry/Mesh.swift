@@ -16,6 +16,8 @@ nonisolated struct Mesh: Sendable, Equatable {
     /// Opaque triangles first, then the see-through ones.
     var vertices: [Vertex] = []
     var opaqueVertexCount = 0
+    /// For the styles that draw lines. Found here, off the main thread.
+    private(set) var edges: [MeshEdges.Edge] = []
     /// What `#` and `%` mark, drawn see-through over the rest. Not part of the
     /// model, so it does not count towards its size unless there is nothing else.
     private(set) var overlay: [Vertex] = []
@@ -34,6 +36,7 @@ nonisolated struct Mesh: Sendable, Equatable {
     init(opaque: [Vertex], translucent: [Vertex]) {
         vertices = opaque + translucent
         opaqueVertexCount = opaque.count
+        edges = MeshEdges.edges(of: vertices)
         bound(vertices)
     }
 

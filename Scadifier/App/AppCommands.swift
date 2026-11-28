@@ -26,6 +26,24 @@ struct AppCommands: Commands {
                 .keyboardShortcut("0")
                 .disabled(viewer == nil)
             Divider()
+            // ⌥⌘1 to ⌥⌘7.
+            Menu("Render Style") {
+                ForEach(Array(RenderStyle.allCases.enumerated()), id: \.element) { index, style in
+                    Toggle(
+                        style.title,
+                        isOn: Binding(
+                            get: { viewer?.style == style },
+                            set: { _ in viewer?.style = style }
+                        )
+                    )
+                    .keyboardShortcut(
+                        KeyEquivalent(Character("\(index + 1)")),
+                        modifiers: [.command, .option]
+                    )
+                }
+            }
+            .disabled(viewer == nil)
+            Divider()
             // ⌘1 to ⌘7, in the order the viewer's own menu lists them.
             ForEach(Array(OrbitCamera.Preset.allCases.enumerated()), id: \.element) { index, preset in
                 Button("\(preset.rawValue) View") { viewer?.look(preset) }

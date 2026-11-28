@@ -20,7 +20,17 @@ final class ViewerModel {
 
     /// Created on first use; `nil` on a Mac without Metal.
     @ObservationIgnored private(set) lazy var view: ModelView? = SceneRenderer().map {
-        ModelView(renderer: $0)
+        let view = ModelView(renderer: $0)
+        view.style = style
+        return view
+    }
+
+    /// Remembered, so new windows start with the style last chosen.
+    var style: RenderStyle {
+        didSet {
+            view?.style = style
+            defaults.set(style.rawValue, forKey: PreferenceKey.renderStyle)
+        }
     }
 
     var showsGrid = true {
@@ -53,6 +63,14 @@ final class ViewerModel {
     @ObservationIgnored private var task: Task<Void, Never>?
     /// The text behind `model`, so unchanged text is not rendered twice.
     @ObservationIgnored private var renderedSource: String?
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        style =
+            defaults.string(forKey: PreferenceKey.renderStyle).flatMap(RenderStyle.init) ?? .shaded
+    }
 
     func sourceChanged() {
         guard backend != nil else { return }

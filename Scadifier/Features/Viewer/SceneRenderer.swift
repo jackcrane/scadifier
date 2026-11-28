@@ -2,7 +2,7 @@ import AppKit
 import MetalKit
 import simd
 
-/// Draws a mesh over a ground grid and axes.
+/// Draws a mesh over a ground grid and axes, in one of the render styles.
 final class SceneRenderer {
     static let sampleCount = 4
     static let colorFormat = MTLPixelFormat.bgra8Unorm
@@ -11,7 +11,42 @@ final class SceneRenderer {
     private struct Uniforms {
         var viewProjection: simd_float4x4
         var view: simd_float4x4
+        var eye: SIMD4<Float>
+        var back: SIMD4<Float>
+        var viewport: SIMD2<Float>
+        var lineWidth: Float
+        var bed: Float
     }
+
+    /// How the mesh's triangles are colored; the modes match the shader's.
+    private struct Surface {
+        enum Mode: UInt32 {
+            case lit, flat, overhangs, seeThrough
+        }
+
+        var color = SIMD4<Float>()
+        var mark = SIMD4<Float>()
+        var mode: UInt32
+
+        init(_ mode: Mode, color: SIMD4<Float> = .zero, mark: SIMD4<Float> = .zero) {
+            self.mode = mode.rawValue
+            self.color = color
+            self.mark = mark
+        }
+    }
+
+    private struct Stroke {
+        var color: SIMD4<Float>
+        var dash: Float = 0
+    }
+
+    /// The theme's colors, resolved for one appearance.
+    private struct Palette {
+        var background, edge, surfaceEdge, printable, overhang: SIMD4<Float>
+    }
+
+    /// In points.
+    private static let edgeWidth: Float = 1
 
     private struct LineVertex {
         var x, y, z: Float
@@ -24,12 +59,17 @@ final class SceneRenderer {
     private let opaque: MTLRenderPipelineState
     private let translucent: MTLRenderPipelineState
     private let lines: MTLRenderPipelineState
+    private let edges: MTLRenderPipelineState
     private let writeDepth: MTLDepthStencilState
     private let readDepth: MTLDepthStencilState
+    /// Draws only what something is in front of.
+    private let behind: MTLDepthStencilState
+    private let ignoreDepth: MTLDepthStencilState
 
     private(set) var mesh = Mesh()
     private var meshBuffer: MTLBuffer?
     private var overlayBuffer: MTLBuffer?
+    private var edgeBuffer: MTLBuffer?
 
     init?(theme: ViewerTheme = .scadifier) {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -53,16 +93,22 @@ final class SceneRenderer {
             }
             return try? device.makeRenderPipelineState(descriptor: descriptor)
         }
-        func depth(write: Bool) -> MTLDepthStencilState? {
+        func depth(
+            write: Bool,
+            compare: MTLCompareFunction = .lessEqual
+        ) -> MTLDepthStencilState? {
             let descriptor = MTLDepthStencilDescriptor()
-            descriptor.depthCompareFunction = .lessEqual
+            descriptor.depthCompareFunction = compare
             descriptor.isDepthWriteEnabled = write
             return device.makeDepthStencilState(descriptor: descriptor)
         }
         guard let opaque = pipeline("meshVertex", "meshFragment", blended: false),
             let translucent = pipeline("meshVertex", "meshFragment", blended: true),
             let lines = pipeline("lineVertex", "lineFragment", blended: true),
-            let writeDepth = depth(write: true), let readDepth = depth(write: false)
+            let edges = pipeline("edgeVertex", "edgeFragment", blended: true),
+            let writeDepth = depth(write: true), let readDepth = depth(write: false),
+            let behind = depth(write: false, compare: .greater),
+            let ignoreDepth = depth(write: false, compare: .always)
         else { return nil }
         self.device = device
         self.theme = theme
@@ -72,16 +118,20 @@ final class SceneRenderer {
         self.lines = lines
         self.writeDepth = writeDepth
         self.readDepth = readDepth
+        self.edges = edges
+        self.behind = behind
+        self.ignoreDepth = ignoreDepth
     }
 
     func show(_ mesh: Mesh) {
         self.mesh = mesh
         meshBuffer = buffer(mesh.vertices)
         overlayBuffer = buffer(mesh.overlay)
+        edgeBuffer = buffer(mesh.edges)
     }
 
-    private func buffer(_ vertices: [Mesh.Vertex]) -> MTLBuffer? {
-        vertices.withUnsafeBytes { bytes in
+    private func buffer<Element>(_ elements: [Element]) -> MTLBuffer? {
+        elements.withUnsafeBytes { bytes in
             // A program that draws nothing gives an empty mesh, and Metal asserts on
             // a zero-length buffer. An empty array still has a base address.
             guard let base = bytes.baseAddress, bytes.count > 0, bytes.count <= device.maxBufferLength
@@ -99,7 +149,8 @@ final class SceneRenderer {
     func draw(
         in view: MTKView,
         camera: OrbitCamera,
-        showsGrid: Bool
+        showsGrid: Bool,
+        style: RenderStyle
     ) {
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
             let commands = queue.makeCommandBuffer()
@@ -109,7 +160,9 @@ final class SceneRenderer {
             pass: pass,
             camera: camera,
             showsGrid: showsGrid,
+            style: style,
             size: view.drawableSize,
+            scale: view.bounds.width > 0 ? view.drawableSize.width / view.bounds.width : 2,
             appearance: view.effectiveAppearance
         )
         commands.present(drawable)
@@ -121,19 +174,33 @@ final class SceneRenderer {
         pass: MTLRenderPassDescriptor,
         camera: OrbitCamera,
         showsGrid: Bool,
+        style: RenderStyle,
         size: CGSize,
+        scale: CGFloat,
         appearance: NSAppearance
     ) {
-        var background = SIMD4<Float>()
+        var palette = Palette(
+            background: .zero,
+            edge: .zero,
+            surfaceEdge: .zero,
+            printable: .zero,
+            overhang: .zero
+        )
         var gridLines: [LineVertex] = []
         appearance.performAsCurrentDrawingAppearance {
-            background = components(theme.background)
+            palette = Palette(
+                background: components(theme.background),
+                edge: components(theme.edge),
+                surfaceEdge: components(theme.surfaceEdge),
+                printable: components(theme.printable),
+                overhang: components(theme.overhang)
+            )
             if showsGrid { gridLines = grid() }
         }
         pass.colorAttachments[0].clearColor = MTLClearColor(
-            red: Double(background.x),
-            green: Double(background.y),
-            blue: Double(background.z),
+            red: Double(palette.background.x),
+            green: Double(palette.background.y),
+            blue: Double(palette.background.z),
             alpha: 1
         )
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
@@ -143,19 +210,79 @@ final class SceneRenderer {
         let step = Self.gridStep(for: mesh)
         let reach = (mesh.radius + simd_distance(mesh.center, camera.target)) * 2 + step * 60
         let view = camera.viewMatrix
+        let back = camera.back
+        let eye = camera.eye
         var uniforms = Uniforms(
             viewProjection: camera.projectionMatrix(aspect: aspect, reach: reach) * view,
-            view: view
+            view: view,
+            eye: SIMD4(eye.x, eye.y, eye.z, camera.isOrthographic ? 1 : 0),
+            back: SIMD4(back.x, back.y, back.z, camera.distance * 0.001),
+            viewport: SIMD2(Float(size.width), Float(size.height)),
+            lineWidth: Self.edgeWidth * Float(scale),
+            bed: mesh.minimum.z
         )
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
 
-        let opaqueCount = mesh.opaqueVertexCount
-        if let meshBuffer, opaqueCount > 0 {
-            encoder.setRenderPipelineState(opaque)
-            encoder.setDepthStencilState(writeDepth)
+        func triangles(
+            _ range: Range<Int>,
+            _ surface: Surface,
+            _ pipeline: MTLRenderPipelineState,
+            _ depth: MTLDepthStencilState
+        ) {
+            guard let meshBuffer, !range.isEmpty else { return }
+            var surface = surface
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setDepthStencilState(depth)
             encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: opaqueCount)
+            encoder.setVertexBytes(&surface, length: MemoryLayout<Surface>.stride, index: 2)
+            encoder.drawPrimitives(type: .triangle, vertexStart: range.lowerBound, vertexCount: range.count)
         }
+        func strokeEdges(_ stroke: Stroke, _ depth: MTLDepthStencilState) {
+            guard let edgeBuffer else { return }
+            var stroke = stroke
+            encoder.setRenderPipelineState(edges)
+            encoder.setDepthStencilState(depth)
+            encoder.setVertexBuffer(edgeBuffer, offset: 0, index: 0)
+            encoder.setFragmentBytes(&stroke, length: MemoryLayout<Stroke>.stride, index: 0)
+            encoder.drawPrimitives(
+                type: .triangle,
+                vertexStart: 0,
+                vertexCount: 6,
+                instanceCount: mesh.edges.count
+            )
+        }
+
+        let opaqueRange = 0..<mesh.opaqueVertexCount
+        let translucentRange = mesh.opaqueVertexCount..<mesh.vertices.count
+        let everything = 0..<mesh.vertices.count
+
+        // Lines are made fainter by mixing, not by transparency, which would show
+        // beads where their segments overlap.
+        func faded(_ amount: Float) -> SIMD4<Float> {
+            simd_mix(palette.background, palette.edge, SIMD4(repeating: amount))
+        }
+
+        // Surfaces that write depth come first.
+        switch style {
+        case .shaded:
+            triangles(opaqueRange, Surface(.lit), opaque, writeDepth)
+        case .overhangs:
+            let surface = Surface(.overhangs, color: palette.printable, mark: palette.overhang)
+            triangles(everything, surface, opaque, writeDepth)
+        case .shadedWithEdges, .outline, .hiddenLines:
+            // Set back a little, so the lines along them win.
+            encoder.setDepthBias(1, slopeScale: 1.5, clamp: 0.001)
+            if style == .shadedWithEdges {
+                triangles(opaqueRange, Surface(.lit), opaque, writeDepth)
+            } else {
+                // Painted like the background: there only to hide what is behind.
+                triangles(everything, Surface(.flat, color: palette.background), opaque, writeDepth)
+            }
+            encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
+        case .wireframe, .xray:
+            break
+        }
+
         if !gridLines.isEmpty,
             let buffer = device.makeBuffer(
                 bytes: gridLines,
@@ -167,22 +294,39 @@ final class SceneRenderer {
             encoder.setVertexBuffer(buffer, offset: 0, index: 0)
             encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: gridLines.count)
         }
-        if let meshBuffer, mesh.vertices.count > opaqueCount {
-            encoder.setRenderPipelineState(translucent)
-            encoder.setDepthStencilState(readDepth)
-            encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)
-            encoder.drawPrimitives(
-                type: .triangle,
-                vertexStart: opaqueCount,
-                vertexCount: mesh.vertices.count - opaqueCount
-            )
+
+        switch style {
+        case .shaded:
+            triangles(translucentRange, Surface(.lit), translucent, readDepth)
+        case .shadedWithEdges:
+            triangles(translucentRange, Surface(.lit), translucent, readDepth)
+            strokeEdges(Stroke(color: palette.surfaceEdge), readDepth)
+        case .outline:
+            strokeEdges(Stroke(color: palette.edge), readDepth)
+        case .hiddenLines:
+            strokeEdges(Stroke(color: faded(0.4), dash: 4 * Float(scale)), behind)
+            strokeEdges(Stroke(color: palette.edge), readDepth)
+        case .wireframe:
+            var color = palette.edge
+            color.w *= 0.7
+            encoder.setTriangleFillMode(.lines)
+            triangles(everything, Surface(.flat, color: color), translucent, ignoreDepth)
+            encoder.setTriangleFillMode(.fill)
+        case .xray:
+            triangles(everything, Surface(.seeThrough), translucent, ignoreDepth)
+            strokeEdges(Stroke(color: faded(0.55)), ignoreDepth)
+        case .overhangs:
+            break
         }
+
         if let overlayBuffer {
             // Last, and nudged forward so it wins over faces it shares with the model.
+            var surface = Surface(.lit)
             encoder.setRenderPipelineState(translucent)
             encoder.setDepthStencilState(readDepth)
             encoder.setDepthBias(-2, slopeScale: -1, clamp: -0.001)
             encoder.setVertexBuffer(overlayBuffer, offset: 0, index: 0)
+            encoder.setVertexBytes(&surface, length: MemoryLayout<Surface>.stride, index: 2)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: mesh.overlay.count)
         }
     }
@@ -240,7 +384,8 @@ final class SceneRenderer {
         size: CGSize,
         camera: OrbitCamera,
         showsGrid: Bool,
-        appearance: NSAppearance
+        appearance: NSAppearance,
+        style: RenderStyle = .shaded
     ) -> CGImage? {
         let (width, height) = (Int(size.width), Int(size.height))
         func texture(
@@ -295,7 +440,10 @@ final class SceneRenderer {
             pass: pass,
             camera: camera,
             showsGrid: showsGrid,
+            style: style,
             size: size,
+            // Still pictures are made for Retina screens.
+            scale: 2,
             appearance: appearance
         )
         commands.commit()

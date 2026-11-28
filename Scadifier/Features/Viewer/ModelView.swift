@@ -14,6 +14,9 @@ final class ModelView: MTKView, MTKViewDelegate {
     var showsGrid = true {
         didSet { needsDisplay = true }
     }
+    var style = RenderStyle.shaded {
+        didSet { needsDisplay = true }
+    }
     /// Set until a model has been framed once, so later edits keep the view.
     private var needsFit = true
     private var dragPoint = NSPoint.zero
@@ -59,7 +62,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     func draw(in view: MTKView) {
-        renderer.draw(in: view, camera: camera, showsGrid: showsGrid)
+        renderer.draw(in: view, camera: camera, showsGrid: showsGrid, style: style)
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
