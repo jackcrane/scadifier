@@ -22,7 +22,7 @@ struct AppCommands: Commands {
             Button("Toggle Comment") { send(#selector(CodeTextView.toggleLineComment)) }
                 .keyboardShortcut("/")
         }
-        CommandMenu("Model") {
+        CommandMenu("Viewport") {
             Button("Render") { viewer?.render() }
                 .keyboardShortcut("r")
                 .disabled(viewer == nil)

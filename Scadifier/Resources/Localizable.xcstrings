@@ -110,7 +110,10 @@
     "macOS won't let Scadifier run this build, so the bundled one is used." : {
 
     },
-    "Model" : {
+    "Move Line Down" : {
+
+    },
+    "Move Line Up" : {
 
     },
     "No compiler — nothing to preview" : {
@@ -186,6 +189,9 @@
 
     },
     "Use Bundled" : {
+
+    },
+    "Viewport" : {
 
     },
     "Wireframe" : {
