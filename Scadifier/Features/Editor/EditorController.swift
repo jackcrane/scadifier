@@ -6,6 +6,7 @@ import AppKit
 final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
     private(set) var theme: EditorTheme
     let status = EditorStatus()
+    let outline = OutlineModel()
 
     let textView: CodeTextView
     let scrollView = NSScrollView()
@@ -78,6 +79,8 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
 
         syntax = SyntaxService { [weak self] result in self?.receive(result) }
         completionPanel.onAccept = { [weak self] in self?.acceptCompletion() }
+        outline.onJump = { [weak self] item in self?.jump(to: item) }
+        outline.onInsertExample = { [weak self] in self?.insertExample() }
         apply(theme: theme)
         setText(text)
         self.compiler = compiler
@@ -342,6 +345,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         let selection = textView.selectedRange()
         updateStatusPosition()
         updateBrackets()
+        outline.update(caret: selection.location)
         if completionPanel.isVisible {
             let leftPrefix =
                 !completionPanel.model.isHelpOnly
@@ -408,8 +412,10 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         case .highlights(let resultVersion, let range, let spans):
             guard resultVersion == version else { return }
             applyHighlights(spans, in: range)
-        case .structure(let resultVersion, let folds, let issues):
+        case .structure(let resultVersion, let folds, let issues, let items, let isBlank):
             guard resultVersion == version else { return }
+            outline.update(items: items, isDocumentBlank: isBlank)
+            outline.update(caret: textView.selectedRange().location)
             folding.setAvailable(folds)
             syntaxDiagnostics = issues.map {
                 Diagnostic(range: $0.range, severity: .error, message: $0.message, origin: .syntax)
@@ -617,6 +623,54 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         diagnosticPopover.close()
         hideCompletions()
     }
+
+    // MARK: Outline
+
+    /// Puts the caret on an outline entry's name, scrolled into view, and flashes it.
+    func jump(to item: OutlineItem) {
+        let location = min(item.nameRange.location, textStorage.length)
+        let name = NSRange(
+            location: location,
+            length: min(item.nameRange.length, textStorage.length - location)
+        )
+        reveal(location)
+        textView.window?.makeFirstResponder(textView)
+        textView.setSelectedRange(NSRange(location: location, length: 0))
+        let line = lines.line(at: location)
+        // Leave the view still if the line is already comfortably on screen.
+        let visible = visibleLineRange()
+        if line <= visible.lowerBound || line >= visible.upperBound - 1 { center(line: line) }
+        textView.showFindIndicator(for: name)
+        dismissPopups()
+    }
+
+    /// A starting point offered by the outline when the file is blank.
+    private func insertExample() {
+        let all = NSRange(location: 0, length: textStorage.length)
+        textView.window?.makeFirstResponder(textView)
+        // Through the text view's own checks, so it can be undone.
+        guard textView.shouldChangeText(in: all, replacementString: Self.example) else { return }
+        textStorage.replaceCharacters(
+            in: all,
+            with: NSAttributedString(string: Self.example, attributes: textView.typingAttributes)
+        )
+        textView.didChangeText()
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+    }
+
+    static let example = """
+        size = 20;
+
+        module rounded_cube(side, radius = 2) {
+            minkowski() {
+                cube(side - 2 * radius, center = true);
+                sphere(radius);
+            }
+        }
+
+        rounded_cube(size);
+
+        """
 
     // MARK: Completion
 

@@ -5,6 +5,7 @@ struct LogsSidebarView: View {
     var body: some View {
         Text("Logs")
             .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
     }
 }
 

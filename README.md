@@ -46,6 +46,12 @@ for exact line positions (gutter, minimap) and glyph-level folding.
 - `Core/Theme`: every color and metric. The bundled theme matches Xcode's.
 - `Vendor/TreeSitter/VENDORED.md`: pinned commits and local grammar patches.
 
+### Outline
+
+The sidebar's Outline lists includes, top-level variables, functions, modules
+and the shapes they draw. `/* [Name] */` and `// MARK: Name` comments become
+headings. `Core/Syntax/SyntaxOutline.swift` builds it in the background.
+
 ### Compiler
 
 Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;

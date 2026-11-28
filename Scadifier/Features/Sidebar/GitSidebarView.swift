@@ -5,6 +5,7 @@ struct GitSidebarView: View {
     var body: some View {
         Text("Git")
             .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
     }
 }
 

@@ -121,7 +121,7 @@ struct SyntaxTests {
         }
         let received = Received()
         let service = SyntaxService { result in
-            if case .structure(let found, _, let issues) = result, found == received.version {
+            if case .structure(let found, _, let issues, _, _) = result, found == received.version {
                 received.latest = issues
             }
         }

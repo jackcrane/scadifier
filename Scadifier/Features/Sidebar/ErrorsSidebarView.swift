@@ -5,6 +5,7 @@ struct ErrorsSidebarView: View {
     var body: some View {
         Text("Errors")
             .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
     }
 }
 

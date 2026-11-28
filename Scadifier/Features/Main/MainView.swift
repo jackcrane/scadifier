@@ -7,7 +7,7 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            SidebarView()
+            SidebarView(outline: workspace.editor.outline)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 320)
         } detail: {
             SplitPanes {

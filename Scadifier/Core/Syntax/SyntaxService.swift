@@ -18,7 +18,13 @@ nonisolated struct SyntaxSnapshot: Sendable {
 nonisolated enum SyntaxResult: Sendable {
     case snapshot(SyntaxSnapshot)
     case highlights(version: Int, range: NSRange, spans: [HighlightSpan])
-    case structure(version: Int, folds: [FoldRange], issues: [SyntaxIssue])
+    case structure(
+        version: Int,
+        folds: [FoldRange],
+        issues: [SyntaxIssue],
+        outline: [OutlineItem],
+        isBlank: Bool
+    )
     case overview(version: Int, lines: [[OverviewRun]])
 }
 
@@ -131,7 +137,9 @@ nonisolated final class SyntaxService: @unchecked Sendable {
             .structure(
                 version: version,
                 folds: SyntaxAnalysis.folds(in: parsed, text: text, lines: lines),
-                issues: SyntaxAnalysis.issues(in: parsed, lines: lines)
+                issues: SyntaxAnalysis.issues(in: parsed, lines: lines),
+                outline: SyntaxOutline.outline(of: parsed, text: text),
+                isBlank: text.allSatisfy { $0 == 0x20 || $0 == 0x09 || $0 == 0x0A || $0 == 0x0D }
             )
         )
         scheduleOverview()

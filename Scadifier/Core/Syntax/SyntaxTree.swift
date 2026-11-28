@@ -88,6 +88,11 @@ nonisolated struct SyntaxNode {
         return result
     }
 
+    /// The child the grammar calls `name`.
+    func field(_ name: String) -> SyntaxNode? {
+        wrap(ts_node_child_by_field_name(raw, name, UInt32(name.utf8.count)))
+    }
+
     /// Smallest node covering `start..<end`.
     func descendant(from start: Int, to end: Int) -> SyntaxNode? {
         wrap(ts_node_descendant_for_byte_range(raw, UInt32(start * 2), UInt32(end * 2)))
