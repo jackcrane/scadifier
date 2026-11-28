@@ -48,7 +48,13 @@
     "Dark" : {
 
     },
+    "Errors" : {
+
+    },
     "General" : {
+
+    },
+    "Git" : {
 
     },
     "Grid and Axes" : {
@@ -66,6 +72,9 @@
           }
         }
       }
+    },
+    "Logs" : {
+
     },
     "macOS won't let Scadifier run this build, so the bundled one is used." : {
 
@@ -94,6 +103,9 @@
     "Out of date — press ⌘R" : {
 
     },
+    "Outline" : {
+
+    },
     "Render" : {
 
     },
@@ -110,9 +122,6 @@
 
     },
     "Scroll for more" : {
-
-    },
-    "Size along X, Y and Z, triangle count, and the grid's spacing" : {
 
     },
     "Syntax" : {
