@@ -9,6 +9,8 @@ struct DocumentTabItem: View {
 
     @State private var isHovered = false
 
+    private let theme = EditorTheme.scadifier
+
     var body: some View {
         ZStack(alignment: .leading) {
             Button(action: select) {
@@ -16,7 +18,7 @@ struct DocumentTabItem: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(isSelected ? .primary : .secondary)
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 26)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
@@ -25,24 +27,42 @@ struct DocumentTabItem: View {
             .accessibilityValue(tab.isEdited ? Text("Edited") : Text(verbatim: ""))
             // A dot for unsaved changes, which gives way to the close button.
             Button(action: close) {
-                Image(systemName: isHovered || !tab.isEdited ? "xmark" : "circle.fill")
-                    .font(.system(size: isHovered || !tab.isEdited ? 9 : 7, weight: .semibold))
+                Image(systemName: showsDot ? "circle.fill" : "xmark")
+                    .font(.system(size: showsDot ? 7 : 9, weight: .semibold))
                     .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .opacity(isHovered || tab.isEdited ? 1 : 0)
-            .padding(.leading, 4)
+            .opacity(isSelected || isHovered || tab.isEdited ? 1 : 0)
+            .padding(.leading, 7)
             .accessibilityLabel("Close \(tab.name)")
         }
-        .frame(minWidth: 60, maxWidth: 180)
-        .frame(height: 26)
-        .background(
-            .primary.opacity(isSelected ? 0.12 : isHovered ? 0.06 : 0),
-            in: RoundedRectangle(cornerRadius: 7)
-        )
+        .frame(maxWidth: .infinity)
+        .frame(height: DocumentTabBar.tabHeight)
+        .background {
+            shape.fill(
+                isSelected
+                    ? AnyShapeStyle(Color(nsColor: theme.background.nsColor))
+                    : AnyShapeStyle(.primary.opacity(isHovered ? 0.11 : 0.06))
+            )
+        }
+        // Outlined above and at the sides, and open below.
+        .overlay {
+            if isSelected {
+                shape.stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+                    .mask(alignment: .top) { Rectangle().padding(.bottom, 1) }
+            }
+        }
+        // The others stop short of the rule below.
+        .padding(.bottom, isSelected ? 0 : 1)
         .onHover { isHovered = $0 }
         .help(tab.url?.path ?? tab.name)
+    }
+
+    private var showsDot: Bool { tab.isEdited && !isHovered }
+
+    private var shape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: 9, topTrailingRadius: 9)
     }
 }
