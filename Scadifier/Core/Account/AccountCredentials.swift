@@ -7,10 +7,10 @@ struct AccountCredentials: Codable, Equatable {
     /// A short-lived JWT for calling the API.
     var accessToken: String
 
-    /// Whether the access token has expired, or will within a minute.
+    /// Whether the access token has expired, or will before the app next looks.
     func accessTokenNeedsRefresh(now: Date = .now) -> Bool {
         guard let expiry = Self.expiry(of: accessToken) else { return true }
-        return expiry.timeIntervalSince(now) < 60
+        return expiry.timeIntervalSince(now) < 6 * 60
     }
 
     /// The `exp` claim of a JWT, read without verifying it: that is the server's job.

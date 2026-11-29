@@ -76,6 +76,8 @@ headings. `Core/Syntax/SyntaxOutline.swift` builds it in the background.
 Settings ▸ Account ▸ Log In… shows the web app in [`api/`](api/README.md) in a
 sheet, so start that server first. The sheet closes once you log in. A refresh
 token and a short-lived access token are kept in the Keychain until you log out.
+The app renews them at launch and every five minutes after, so a login only ends
+if the app goes 90 days without reaching the server.
 The app loads `SCADIFIER_WEB_URL` from
 `Config/App.xcconfig`, `http://localhost:3000` by default.
 

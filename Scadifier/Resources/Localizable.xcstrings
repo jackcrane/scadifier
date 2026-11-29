@@ -158,9 +158,6 @@
     "Logged in" : {
 
     },
-    "Logged in until:" : {
-
-    },
     "Logged out on this Mac, but the server couldn't be told to end the session." : {
 
     },
@@ -180,9 +177,6 @@
 
     },
     "Move Line Up" : {
-
-    },
-    "Name:" : {
 
     },
     "No compiler — nothing to preview" : {

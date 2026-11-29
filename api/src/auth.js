@@ -10,6 +10,8 @@ export const auth = betterAuth({
   baseURL: env.authUrl,
   database: drizzleAdapter(db, { provider: "pg", schema }),
   emailAndPassword: { enabled: true },
+  // Lasts 90 days from last use: a session in use is extended once a day.
+  session: { expiresIn: 60 * 60 * 24 * 90, updateAge: 60 * 60 * 24 },
   // For the Mac app. Its session token is the refresh token: sent as a bearer
   // token, it gets short-lived JWT access tokens from /api/auth/token.
   plugins: [bearer(), jwt()],

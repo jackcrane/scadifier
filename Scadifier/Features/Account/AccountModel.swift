@@ -4,6 +4,11 @@ import Observation
 /// Whether someone is logged in, and who.
 @Observable
 final class AccountModel {
+    /// One for the whole app, so the login is kept up while Settings is closed.
+    static let shared = AccountModel()
+
+    private static let refreshInterval = Duration.seconds(5 * 60)
+
     private(set) var profile: AccountProfile?
     private(set) var isLoggedIn: Bool
     private(set) var isBusy = false
@@ -19,6 +24,15 @@ final class AccountModel {
         store = server.map(CredentialStore.init)
         credentials = store?.load()
         isLoggedIn = credentials != nil
+    }
+
+    /// Renews the login now and then for as long as the app runs, which also pushes back
+    /// the day the refresh token expires.
+    func keepFresh() async {
+        while !Task.isCancelled {
+            await refresh()
+            try? await Task.sleep(for: Self.refreshInterval)
+        }
     }
 
     /// Takes the session the login page produced.

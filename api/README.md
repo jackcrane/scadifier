@@ -44,7 +44,7 @@ Bodies are JSON. Signing up or in sets a session cookie and returns the session
 
 The Mac app keeps two tokens:
 
-- **Refresh token:** the session token. It lasts 7 days, is extended by use, and
+- **Refresh token:** the session token. It lasts 90 days, is extended by use, and
   stops working at sign-out. Send it as `Authorization: Bearer <token>`.
 - **Access token:** a JWT from `GET /api/auth/token`, lasting 15 minutes. Verify
   it with the keys at `GET /api/auth/jwks`.
