@@ -20,7 +20,7 @@ final class AgentSession {
     }
 
     enum Input {
-        case message(String, images: [Data], includesSelection: Bool)
+        case message(String, images: [Data])
         case answers(JSONValue)
     }
 
@@ -199,8 +199,8 @@ final class AgentSession {
             if let question {
                 content.append(ContentBlock.toolResult(question.id, [ContentBlock.text(answers.text)]))
             }
-            content.append(ContentBlock.text(context(includesSelection: false)))
-        case .message(let text, let images, let includesSelection):
+            content.append(ContentBlock.text(context()))
+        case .message(let text, let images):
             if let question {
                 content.append(
                     ContentBlock.toolResult(
@@ -209,7 +209,7 @@ final class AgentSession {
                     )
                 )
             }
-            content.append(ContentBlock.text(context(includesSelection: includesSelection)))
+            content.append(ContentBlock.text(context()))
             content += images.map { ContentBlock.image(cache.store(image: $0)) }
             content.append(ContentBlock.text(text))
         }
@@ -218,12 +218,12 @@ final class AgentSession {
 
     /// What is true right now, sent with each message rather than in the system
     /// prompt, which must not change if it is to be cached.
-    private func context(includesSelection: Bool) -> String {
+    private func context() -> String {
         let text = project.projectText
         let lineCount = ProjectText.lines(of: text).count
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         var selection = ""
-        if includesSelection, let selected = project.projectSelection {
+        if let selected = project.projectSelection {
             selection = """
                   <editor>
                     <selection file="\(ProjectText.path)" lines="\(selected.lines.lowerBound)-\(selected.lines.upperBound)">\(selected.text.prefix(2000))</selection>

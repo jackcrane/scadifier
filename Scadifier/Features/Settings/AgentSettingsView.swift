@@ -15,11 +15,6 @@ struct AgentSettingsView: View {
             }
             Toggle("Show estimated cost", isOn: $showsCost)
             Toggle("Show tool details", isOn: $showsDetails)
-            Text(
-                "The model and thinking setting are chosen in the AI sidebar and remembered. Your code, pictures of your model and your conversations are stored with your account and sent to the AI provider through Scadifier’s servers."
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
     }
 }

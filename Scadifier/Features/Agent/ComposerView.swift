@@ -49,24 +49,24 @@ struct ComposerView: View {
                     return .handled
                 }
             HStack(spacing: 8) {
-                Button("Attach Image", systemImage: "paperclip") { isChoosingImage = true }
-                Toggle("Include selection", isOn: $model.includesSelection)
-                    .toggleStyle(.button)
-                    .controlSize(.small)
-                    .labelStyle(.titleOnly)
-                    .help("Send the selected code with the message")
+                Button("Attach a file", systemImage: "paperclip") { isChoosingImage = true }
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.bordered)
+                    .imageScale(.medium)
+                    .help("Attach an image")
                 Spacer()
                 if model.isRunning {
                     Button("Stop", systemImage: "stop.circle.fill") { model.stop() }
+                        .font(.system(size: 26))
                         .keyboardShortcut(".")
                 } else {
                     Button("Send", systemImage: "arrow.up.circle.fill") { model.send() }
+                        .font(.system(size: 26))
                         .disabled(!model.canSend || model.draft.allSatisfy(\.isWhitespace))
                 }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .imageScale(.large)
         }
         .padding(8)
         .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))

@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ %@ %@" : {
       "localizations" : {
         "en" : {
@@ -10,6 +20,9 @@
           }
         }
       }
+    },
+    "%@ tokens" : {
+
     },
     "%@ View" : {
 
@@ -40,22 +53,73 @@
     "%lld spaces" : {
 
     },
+    "• %@" : {
+
+    },
     "2D shapes have no wall thickness." : {
+
+    },
+    "A 30 mm cube with a 10 mm hole through the middle" : {
+
+    },
+    "A box 80 × 50 × 30 mm with a lid and 2 mm walls" : {
+
+    },
+    "A run is in progress." : {
+
+    },
+    "A wall-mounted headphone hook, 40 mm wide, that holds 300 g" : {
 
     },
     "Account" : {
 
     },
-    "AI" : {
+    "Active" : {
+
+    },
+    "AI Assistant" : {
+
+    },
+    "Another conversation is running." : {
+
+    },
+    "another Mac" : {
+
+    },
+    "Answer" : {
 
     },
     "Appearance:" : {
 
     },
+    "Archive" : {
+
+    },
+    "Archived" : {
+
+    },
+    "Assistant" : {
+
+    },
+    "Assumptions" : {
+
+    },
+    "Attached image. Removes it." : {
+
+    },
     "Average error" : {
 
     },
+    "Awaiting your answer" : {
+
+    },
     "Axis" : {
+
+    },
+    "Balanced" : {
+
+    },
+    "Best quality" : {
 
     },
     "Can't load the login page" : {
@@ -66,6 +130,16 @@
     },
     "Check Wall Thickness" : {
 
+    },
+    "Checked geometry: %lld/%lld passed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checked geometry: %1$lld/%2$lld passed"
+          }
+        }
+      }
     },
     "Checking" : {
 
@@ -79,6 +153,12 @@
     "Collapse %@" : {
 
     },
+    "Compiled the model" : {
+
+    },
+    "Compiled: errors" : {
+
+    },
     "Compiler" : {
 
     },
@@ -86,6 +166,9 @@
 
     },
     "Compiler output" : {
+
+    },
+    "context %@" : {
 
     },
     "Cube size" : {
@@ -100,8 +183,39 @@
     "Dark" : {
 
     },
+    "Deep" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete Conversation?" : {
+
+    },
+    "Delete…" : {
+
+    },
+    "Describe a part or a change" : {
+
+    },
     "Dimensions" : {
 
+    },
+    "Done" : {
+
+    },
+    "Earlier" : {
+
+    },
+    "Edited %@ (+%lld −%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edited %1$@ (+%2$lld −%3$lld)"
+          }
+        }
+      }
     },
     "Editor" : {
 
@@ -115,13 +229,25 @@
     "Errors" : {
 
     },
+    "est. %@" : {
+
+    },
     "Evaluate" : {
 
     },
     "Expand %@" : {
 
     },
+    "Failed" : {
+
+    },
+    "Fastest" : {
+
+    },
     "Filter" : {
+
+    },
+    "Finishing" : {
 
     },
     "Flip" : {
@@ -139,7 +265,16 @@
     "Hidden Lines" : {
 
     },
+    "History" : {
+
+    },
+    "Interrupted" : {
+
+    },
     "Light" : {
+
+    },
+    "Limitations" : {
 
     },
     "Line %lld, Column %lld" : {
@@ -151,6 +286,15 @@
           }
         }
       }
+    },
+    "Listed files" : {
+
+    },
+    "Log in again to use the assistant." : {
+
+    },
+    "Log in to use the assistant." : {
+
     },
     "Log In…" : {
 
@@ -167,7 +311,13 @@
     "Logs" : {
 
     },
+    "Looked up “%@”" : {
+
+    },
     "macOS won't let Scadifier run this build, so the bundled one is used." : {
+
+    },
+    "Measured geometry" : {
 
     },
     "Measuring walls…" : {
@@ -176,10 +326,25 @@
     "Member since:" : {
 
     },
+    "Message" : {
+
+    },
+    "Met" : {
+
+    },
+    "Model" : {
+
+    },
     "Move Line Down" : {
 
     },
     "Move Line Up" : {
+
+    },
+    "New Chat" : {
+
+    },
+    "New conversation" : {
 
     },
     "No compiler — nothing to preview" : {
@@ -191,13 +356,31 @@
     "No compiler. Choose one in Settings." : {
 
     },
+    "No conversations." : {
+
+    },
+    "Not finished yet" : {
+
+    },
     "Not logged in" : {
+
+    },
+    "Not met" : {
 
     },
     "Nothing in the model could be measured." : {
 
     },
     "Nothing to show" : {
+
+    },
+    "Off" : {
+
+    },
+    "OK" : {
+
+    },
+    "Open Settings…" : {
 
     },
     "OpenSCAD documentation" : {
@@ -209,6 +392,9 @@
     "Orthographic" : {
 
     },
+    "Other…" : {
+
+    },
     "Out of date — press ⌘R" : {
 
     },
@@ -218,19 +404,49 @@
     "Overhangs" : {
 
     },
+    "Picture of the model. Opens larger." : {
+
+    },
+    "Pin" : {
+
+    },
+    "Pinned" : {
+
+    },
     "Position" : {
 
     },
     "Preparing model…" : {
 
     },
+    "Previous 7 Days" : {
+
+    },
     "Progress" : {
+
+    },
+    "Put the code back as it was before the last run" : {
+
+    },
+    "Read %@" : {
 
     },
     "Refining…" : {
 
     },
     "Remaining" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename Conversation" : {
+
+    },
+    "Rename…" : {
 
     },
     "Render" : {
@@ -242,13 +458,34 @@
     "Render Style" : {
 
     },
+    "Rendered %lld views" : {
+
+    },
     "Rendering" : {
 
     },
     "Rendering model…" : {
 
     },
+    "Retrying…" : {
+
+    },
+    "Round the vertical corners of this model" : {
+
+    },
+    "Running" : {
+
+    },
+    "Running on %@" : {
+
+    },
+    "Search" : {
+
+    },
     "Section View" : {
+
+    },
+    "Send" : {
 
     },
     "Shaded" : {
@@ -263,10 +500,49 @@
     "Shift Right" : {
 
     },
+    "Show" : {
+
+    },
+    "Show estimated cost" : {
+
+    },
+    "Show tool details" : {
+
+    },
+    "Skip" : {
+
+    },
+    "Skipped" : {
+
+    },
     "Slice Only" : {
 
     },
+    "Standard" : {
+
+    },
     "Status:" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop a run at" : {
+
+    },
+    "Stop and Start New Chat" : {
+
+    },
+    "Stop Current Run" : {
+
+    },
+    "Stopped after the most turns one run may take. Send a message to continue." : {
+
+    },
+    "Stopped: budget reached. Send a message to continue." : {
+
+    },
+    "Submit" : {
 
     },
     "Syntax" : {
@@ -281,16 +557,49 @@
     "Tab width:" : {
 
     },
+    "The answer was cut off." : {
+
+    },
+    "The assistant is busy. Try again in a moment." : {
+
+    },
     "The bundled OpenSCAD is missing. Run Vendor/OpenSCAD/fetch.sh and rebuild." : {
+
+    },
+    "The conversation changed elsewhere." : {
+
+    },
+    "The model declined to answer." : {
 
     },
     "The program builds nothing to measure." : {
 
     },
+    "The response was interrupted." : {
+
+    },
+    "The Scadifier server can't be reached." : {
+
+    },
     "The server answered with error %lld." : {
 
     },
+    "Thinking" : {
+
+    },
+    "This conversation is full. Start a new one." : {
+
+    },
     "This Mac cannot draw 3D previews." : {
+
+    },
+    "This permanently deletes the conversation and its images." : {
+
+    },
+    "Title" : {
+
+    },
+    "Today" : {
 
     },
     "Toggle Comment" : {
@@ -302,6 +611,21 @@
     "Try Again" : {
 
     },
+    "Unarchive" : {
+
+    },
+    "Undo Run" : {
+
+    },
+    "Unpin" : {
+
+    },
+    "Unverified" : {
+
+    },
+    "Updated the plan" : {
+
+    },
     "Use Bundled" : {
 
     },
@@ -311,16 +635,37 @@
     "Viewport" : {
 
     },
+    "Waiting for your answer" : {
+
+    },
     "Wall thickness" : {
 
     },
     "Wall Thickness" : {
 
     },
+    "Went back to a checkpoint" : {
+
+    },
     "Wireframe" : {
 
     },
+    "Working…" : {
+
+    },
+    "Wrote %@" : {
+
+    },
     "X-Ray" : {
+
+    },
+    "Yesterday" : {
+
+    },
+    "You can adjust" : {
+
+    },
+    "You decide" : {
 
     },
     "Your session has ended. Log in again." : {

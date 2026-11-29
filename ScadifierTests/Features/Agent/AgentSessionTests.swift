@@ -86,7 +86,7 @@ struct AgentSessionTests {
             [call("a", "read_file", ["path": "main.scad"]), call("b", "read_file", ["path": "nope"])]
         ])
         let session = session(backend)
-        #expect(try await session.run(.message("hi", images: [], includesSelection: false)) == "finished")
+        #expect(try await session.run(.message("hi", images: [])) == "finished")
         #expect(results(session.thread.messages[2]) == ["a", "b"])
         #expect(session.thread.messages[2].content[1]["is_error"] == true)
     }
@@ -97,12 +97,12 @@ struct AgentSessionTests {
         ])
         let first = session(backend)
         #expect(
-            try await first.run(.message("hook", images: [], includesSelection: false)) == "awaiting_user"
+            try await first.run(.message("hook", images: [])) == "awaiting_user"
         )
         #expect(AgentSession.pendingQuestion(in: first.thread.messages)?.id == "q")
 
         let second = session(backend, thread: first.thread)
-        try await second.run(.message("40 mm", images: [], includesSelection: false))
+        try await second.run(.message("40 mm", images: []))
         #expect(AgentSession.pendingQuestion(in: second.thread.messages) == nil)
         let answer = second.thread.messages[2].content[0]
         #expect(answer["tool_use_id"] == "q")
@@ -119,7 +119,7 @@ struct AgentSessionTests {
         let backend = ScriptedBackend([[edit], finish("f1"), finish("f2"), finish("f3"), finish("f4")])
         let session = session(backend)
         #expect(
-            try await session.run(.message("bigger", images: [], includesSelection: false)) == "unverified"
+            try await session.run(.message("bigger", images: [])) == "unverified"
         )
         #expect(project.projectText == "cube(20);\n")
         #expect(backend.ended == ["unverified"])
@@ -128,7 +128,7 @@ struct AgentSessionTests {
     @Test func keepsThinkingBlocksAsTheyCame() async throws {
         let thinking: JSONValue = ["type": "thinking", "thinking": "t", "signature": "sig"]
         let backend = ScriptedBackend([[thinking, call("a", "list_files", [:])]])
-        try await session(backend).run(.message("hi", images: [], includesSelection: false))
+        try await session(backend).run(.message("hi", images: []))
         let sent = try #require(backend.requests.last?["messages"]?.arrayValue)
         #expect(sent[1]["content"]?.arrayValue?.first == thinking)
     }

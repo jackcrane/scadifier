@@ -16,8 +16,6 @@ enum PreferenceKey {
     static let agentBudget = "agentBudget"
     static let agentShowsCost = "agentShowsCost"
     static let agentShowsDetails = "agentShowsDetails"
-    /// Whether the user has seen where conversations are stored.
-    static let agentSawNotice = "agentSawNotice"
     /// A random identity for this install.
     static let agentDeviceID = "agentDeviceID"
 }

@@ -17,6 +17,9 @@
 
 ## Done differently
 
+- **Asked for since (2026-11-29).** The editor's selection is always sent, with no
+  "Include selection" chip. There is no first-run notice or settings text about where
+  data goes (§12); consent is assumed. The empty state has no heading.
 - **Placement.** The panel is the sidebar's AI tab, as asked, not an inspector.
   History is one popover, not a popover and a full view. No swipe actions. ⌘N is left
   to File ▸ New Window.

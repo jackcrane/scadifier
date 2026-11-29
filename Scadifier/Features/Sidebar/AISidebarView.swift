@@ -9,7 +9,6 @@ struct AISidebarView: View {
     @State private var title = ""
     @State private var isConfirmingNewChat = false
     @AppStorage(PreferenceKey.agentShowsCost) private var showsCost = true
-    @AppStorage(PreferenceKey.agentSawNotice) private var sawNotice = false
 
     private static let examples: [String] = [
         String(localized: "A wall-mounted headphone hook, 40 mm wide, that holds 300 g"),
@@ -201,15 +200,6 @@ struct AISidebarView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !sawNotice {
-                Text(
-                    "Your code, pictures of your model and your conversations are stored with your account and sent to the AI provider through Scadifier’s servers."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                Button("OK") { sawNotice = true }.controlSize(.small)
-            }
-            Text("Try asking for:").font(.caption).foregroundStyle(.secondary)
             ForEach(Self.examples, id: \.self) { example in
                 Button {
                     model.draft = example

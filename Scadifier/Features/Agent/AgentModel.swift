@@ -22,7 +22,6 @@ final class AgentModel {
 
     var draft = ""
     var attachments: [Attachment] = []
-    var includesSelection = false
     var search = ""
     var showsArchived = false
 
@@ -252,12 +251,10 @@ final class AgentModel {
         guard canSend, !text.isEmpty else { return }
         let input = AgentSession.Input.message(
             text,
-            images: attachments.map(\.data),
-            includesSelection: includesSelection
+            images: attachments.map(\.data)
         )
         draft = ""
         attachments = []
-        includesSelection = false
         start(input)
     }
 
@@ -339,7 +336,7 @@ final class AgentModel {
             guard let self else { return }
             // A message that never left goes back to where it was typed.
             if failure != nil, session.thread.messages.count == local.messages.count,
-                case .message(let text, let images, _) = input, self.draft.isEmpty
+                case .message(let text, let images) = input, self.draft.isEmpty
             {
                 self.draft = text
                 self.attachments = images.map { Attachment(data: $0) }
