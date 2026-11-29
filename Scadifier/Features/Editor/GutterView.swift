@@ -112,7 +112,7 @@ final class GutterView: NSView {
         let right = bounds.width - Self.foldWidth + 3
         let frame = NSRect(x: left, y: top + 0.5, width: right - left, height: height - 1)
         let point: CGFloat = 5
-        let radius: CGFloat = 6
+        let radius: CGFloat = 4
         let path = NSBezierPath()
         path.move(to: NSPoint(x: frame.minX + radius, y: frame.minY))
         path.line(to: NSPoint(x: frame.maxX - point, y: frame.minY))
@@ -149,7 +149,7 @@ final class GutterView: NSView {
         ]
         let size = hash.size(withAttributes: attributes)
         hash.draw(
-            at: NSPoint(x: frame.minX + 3, y: top + (height - size.height) / 2),
+            at: NSPoint(x: frame.minX + 5, y: top + (height - size.height) / 2),
             withAttributes: attributes
         )
     }
