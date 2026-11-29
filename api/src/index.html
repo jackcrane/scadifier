@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scadifier</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 20rem; margin: 3rem auto; padding: 0 1rem; }
+      label, input, button { display: block; }
+      input { box-sizing: border-box; width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.4rem; }
+      button { padding: 0.4rem 0.8rem; }
+      dd { margin: 0 0 0.75rem; overflow-wrap: anywhere; }
+      #error { color: #c00; }
+    </style>
+  </head>
+  <body>
+    <h1>Scadifier</h1>
+    <p id="error" role="alert"></p>
+
+    <div id="signed-out" hidden>
+      <h2>Log in</h2>
+      <form id="login">
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
+        <button>Log in</button>
+      </form>
+
+      <h2>Register</h2>
+      <form id="register">
+        <label>Name <input name="name" autocomplete="name" required /></label>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
+        <button>Register</button>
+      </form>
+    </div>
+
+    <div id="signed-in" hidden>
+      <dl>
+        <dt>Name</dt>
+        <dd id="name"></dd>
+        <dt>Email</dt>
+        <dd id="email"></dd>
+        <dt>User ID</dt>
+        <dd id="id"></dd>
+        <dt>Joined</dt>
+        <dd id="joined"></dd>
+      </dl>
+      <button id="logout">Log out</button>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      async function api(path, body) {
+        const response = await fetch(`/api/auth/${path}`, {
+          method: body ? "POST" : "GET",
+          headers: body && { "Content-Type": "application/json" },
+          body: body && JSON.stringify(body),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.message || `Request failed (${response.status})`);
+        return data;
+      }
+
+      async function render() {
+        const user = (await api("get-session"))?.user;
+        $("signed-out").hidden = !!user;
+        $("signed-in").hidden = !user;
+        $("name").textContent = user?.name ?? "";
+        $("email").textContent = user?.email ?? "";
+        $("id").textContent = user?.id ?? "";
+        $("joined").textContent = user ? new Date(user.createdAt).toLocaleString() : "";
+      }
+
+      async function run(action) {
+        $("error").textContent = "";
+        try {
+          await action();
+          await render();
+        } catch (error) {
+          $("error").textContent = error.message;
+        }
+      }
+
+      function handle(id, path) {
+        $(id).addEventListener("submit", (event) => {
+          event.preventDefault();
+          const form = event.target;
+          run(async () => {
+            await api(path, Object.fromEntries(new FormData(form)));
+            form.reset();
+          });
+        });
+      }
+
+      handle("login", "sign-in/email");
+      handle("register", "sign-up/email");
+      $("logout").addEventListener("click", () => run(() => api("sign-out", {})));
+      run(async () => {});
+    </script>
+  </body>
+</html>

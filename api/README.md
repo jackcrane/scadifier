@@ -12,6 +12,8 @@ npm install
 npm run dev
 ```
 
+Then open http://localhost:3000 to register and log in.
+
 ## Deploy
 
 Build the `Dockerfile` in this folder. The container applies pending migrations,
@@ -27,6 +29,7 @@ then serves on `PORT` (default 3000). Set:
 
 | Request                        | Body                      |
 | ------------------------------ | ------------------------- |
+| `GET /` (web page)             |                           |
 | `POST /api/auth/sign-up/email` | `name`, `email`, `password` |
 | `POST /api/auth/sign-in/email` | `email`, `password`       |
 | `GET /api/auth/get-session`    |                           |
