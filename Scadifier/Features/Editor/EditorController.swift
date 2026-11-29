@@ -25,6 +25,8 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     let folding = FoldingController()
     private let layoutManager = NSLayoutManager()
     private let textStorage = NSTextStorage()
+    /// Its own, not the window's: ⌘Z must not reach into a file in another tab.
+    private let undoHistory = UndoManager()
 
     private(set) var version = 0
     private(set) var lines = LineIndex()
@@ -186,6 +188,15 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     }
 
     var text: String { textStorage.string }
+
+    /// Whether the text is exactly `string`, without copying it out to see.
+    func matches(_ string: String) -> Bool {
+        textStorage.mutableString.isEqual(to: string)
+    }
+
+    func undoManager(for view: NSTextView) -> UndoManager? {
+        undoHistory
+    }
 
     // MARK: Highlight marks
 

@@ -1,37 +1,285 @@
-import Foundation
+import AppKit
+import Observation
+import UniformTypeIdentifiers
 
-/// What one window works on: the editor, and the viewer that follows its text.
+/// What one window works on: its open files, and one assistant that follows
+/// whichever of them is in front.
+@Observable
 final class Workspace {
-    // Lazy: SwiftUI builds a new state value on every refresh and discards it.
-    private(set) lazy var editor: EditorController = {
-        let editor = EditorController(text: Workspace.initialText())
-        editor.onTextChange = { [weak self] in self?.viewer.sourceChanged() }
-        editor.onHighlightChange = { [weak self] in self?.viewer.sourceChanged() }
-        return editor
-    }()
+    static let windowID = "main"
 
-    private(set) lazy var viewer: ViewerModel = {
-        let viewer = ViewerModel()
-        viewer.source = { [weak self] in self?.editor.text ?? "" }
-        viewer.highlight = { [weak self] in self?.editor.addingHighlights(to: $0) ?? $0 }
-        return viewer
-    }()
+    /// Never empty.
+    private(set) var tabs: [DocumentTab]
+    private var activeID: UUID
 
-    private(set) lazy var agent: AgentModel = {
-        let agent = AgentModel(project: editor)
-        // A different model altogether wants framing afresh.
-        agent.onRewrite = { [weak self] in self?.viewer.fitNextRender() }
-        agent.viewer = viewer
-        viewer.isMarkupRequested = { [weak agent] in agent?.question?.name == "request_markup" }
-        viewer.sendRequestedMarkup = { [weak agent] in agent?.sendMarkup() }
+    /// The window, once there is one.
+    @ObservationIgnored private(set) weak var window: NSWindow?
+    @ObservationIgnored private var compiler: (any CompilerBackend & ModelBackend)?
+    @ObservationIgnored private var tabSize = TabSize.standard
+
+    /// Windows now open, the frontmost last.
+    private(set) static var all: [Workspace] = []
+    /// Waiting for a window to be made.
+    @ObservationIgnored static var pending: [(Workspace) -> Void] = []
+
+    static var frontmost: Workspace? { all.last }
+    /// The workspace of the key window, if that is a main window.
+    static var key: Workspace? { all.first { $0.window != nil && $0.window === NSApp.keyWindow } }
+
+    init() {
+        let first = DocumentTab(text: Workspace.initialText())
+        tabs = [first]
+        activeID = first.id
+    }
+
+    var activeTab: DocumentTab { tabs.first { $0.id == activeID } ?? tabs[0] }
+    var hasUnsavedChanges: Bool { tabs.contains(where: \.isEdited) }
+
+    @ObservationIgnored private(set) lazy var agent: AgentModel = {
+        let agent = AgentModel(project: activeTab.editor)
+        follow(activeTab, with: agent)
         return agent
     }()
 
+    // MARK: Settings
+
     /// Picks up the compiler chosen in Settings.
     func loadCompiler() {
-        let compiler = CompilerAccess.backend()
-        editor.compiler = compiler
-        viewer.backend = compiler
+        compiler = CompilerAccess.backend()
+        for tab in tabs {
+            tab.editor.compiler = compiler
+            tab.viewer.backend = compiler
+        }
+    }
+
+    func use(tabSize: Int) {
+        self.tabSize = tabSize
+        for tab in tabs {
+            tab.editor.tabSize = tabSize
+        }
+    }
+
+    // MARK: Tabs
+
+    func select(_ tab: DocumentTab) {
+        guard tab.id != activeID else { return }
+        activeTab.editor.dismissPopups()
+        activeID = tab.id
+        follow(tab, with: agent)
+    }
+
+    /// The tab `offset` places along, wrapping around.
+    func selectNeighbor(_ offset: Int) {
+        guard let index = tabs.firstIndex(where: { $0.id == activeID }) else { return }
+        select(tabs[(index + offset + tabs.count) % tabs.count])
+    }
+
+    func newDocument() {
+        add(DocumentTab(untitledNumber: nextUntitledNumber()))
+    }
+
+    /// Closes a tab, asking first about unsaved changes. The last takes the window with it.
+    func close(_ tab: DocumentTab) {
+        guard confirmClosing(tab), let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        // The assistant is not to go on working on a file out of sight for good.
+        if agent.runningFileID == tab.fileID { agent.stop() }
+        tab.editor.dismissPopups()
+        tab.release()
+        if tabs.count == 1 {
+            let empty = DocumentTab()
+            configure(empty)
+            tabs = [empty]
+            activeID = empty.id
+            follow(empty, with: agent)
+            windowClosed()
+            window?.close()
+            return
+        }
+        tabs.remove(at: index)
+        if activeID == tab.id {
+            let next = tabs[min(index, tabs.count - 1)]
+            activeID = next.id
+            follow(next, with: agent)
+        }
+    }
+
+    private func add(_ tab: DocumentTab) {
+        configure(tab)
+        activeTab.editor.dismissPopups()
+        tabs.append(tab)
+        activeID = tab.id
+        follow(tab, with: agent)
+    }
+
+    private func configure(_ tab: DocumentTab) {
+        tab.editor.tabSize = tabSize
+        tab.editor.compiler = compiler
+        tab.viewer.backend = compiler
+    }
+
+    private func nextUntitledNumber() -> Int {
+        let used = Set(tabs.filter { $0.url == nil }.map(\.untitledNumber))
+        return (1...).first { !used.contains($0) } ?? 1
+    }
+
+    private func follow(_ tab: DocumentTab, with agent: AgentModel) {
+        let viewer = tab.viewer
+        agent.attach(project: tab.editor, fileID: tab.fileID, viewer: viewer)
+        // A different model altogether wants framing afresh.
+        agent.onRewrite = { [weak viewer] in viewer?.fitNextRender() }
+        viewer.isMarkupRequested = { [weak agent] in
+            agent?.question?.name == "request_markup" && agent?.isFromOtherFile == false
+        }
+        viewer.sendRequestedMarkup = { [weak agent] in agent?.sendMarkup() }
+    }
+
+    // MARK: Files
+
+    private static var fileTypes: [UTType] {
+        [UTType(filenameExtension: "scad") ?? .plainText]
+    }
+
+    /// What the user picks in the Open panel; nothing if they cancel.
+    static func chooseFiles() -> [URL] {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = fileTypes + [.plainText]
+        panel.allowsMultipleSelection = true
+        return panel.runModal() == .OK ? panel.urls : []
+    }
+
+    /// Shows the file, in the tab or window that already has it if one does.
+    func open(_ url: URL) {
+        for workspace in [self] + Self.all.filter({ $0 !== self }) {
+            if let tab = workspace.tabs.first(where: { $0.isFile(at: url) }) {
+                workspace.select(tab)
+                workspace.window?.makeKeyAndOrderFront(nil)
+                RecentFiles.shared.note(url)
+                return
+            }
+        }
+        do {
+            let tab = try DocumentTab(contentsOf: url)
+            // An untouched tab the assistant is working or talking about stays.
+            let isSpare =
+                activeTab.isDisposable && agent.runningFileID != activeTab.fileID
+                && agent.thread?.summary.fileID != activeTab.fileID
+            let replaced = isSpare ? activeTab : nil
+            add(tab)
+            if let replaced { tabs.removeAll { $0.id == replaced.id } }
+            RecentFiles.shared.note(url)
+        } catch {
+            Self.report(error)
+        }
+    }
+
+    func open(recent entry: RecentFiles.Entry) {
+        guard let url = RecentFiles.shared.resolve(entry) else {
+            RecentFiles.shared.remove(entry)
+            Self.report(CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: entry.path]))
+            return
+        }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        open(url)
+    }
+
+    /// `false` if nothing was written.
+    @discardableResult
+    func save(_ tab: DocumentTab) -> Bool {
+        guard let url = tab.url else { return saveAs(tab) }
+        if tab.changedOnDisk {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "“\(tab.name)” was changed by another application.")
+            alert.informativeText = String(localized: "Saving replaces those changes with what is here.")
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.addButton(withTitle: String(localized: "Save Anyway"))
+            guard alert.runModal() == .alertSecondButtonReturn else { return false }
+        }
+        return write(tab, to: url)
+    }
+
+    @discardableResult
+    func saveAs(_ tab: DocumentTab) -> Bool {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = Self.fileTypes
+        panel.nameFieldStringValue = tab.url?.lastPathComponent ?? "\(tab.name).scad"
+        panel.directoryURL = tab.url?.deletingLastPathComponent()
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        // Two tabs on one file would overwrite each other.
+        if let other = Self.all.flatMap(\.tabs).first(where: { $0.id != tab.id && $0.isFile(at: url) }) {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "“\(other.name)” is open in another tab.")
+            alert.informativeText = String(localized: "Close it first, or save under another name.")
+            alert.runModal()
+            return false
+        }
+        return write(tab, to: url)
+    }
+
+    private func write(_ tab: DocumentTab, to url: URL) -> Bool {
+        do {
+            try tab.save(to: url)
+        } catch {
+            Self.report(error)
+            return false
+        }
+        RecentFiles.shared.note(url)
+        // Saving may have given the file another identity.
+        if tab.id == activeID { follow(tab, with: agent) }
+        return true
+    }
+
+    private static func report(_ error: any Error) {
+        NSAlert(error: error).runModal()
+    }
+
+    // MARK: Closing
+
+    /// Offers to save what would be lost. `false` if the user cancels.
+    private func confirmClosing(_ tab: DocumentTab) -> Bool {
+        guard tab.isEdited else { return true }
+        select(tab)
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Do you want to save the changes to “\(tab.name)”?")
+        alert.informativeText = String(localized: "Your changes will be lost if you don't save them.")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Don't Save")).hasDestructiveAction = true
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return save(tab)
+        case .alertThirdButtonReturn: return true
+        default: return false
+        }
+    }
+
+    func confirmClosingAll() -> Bool {
+        tabs.allSatisfy { confirmClosing($0) }
+    }
+
+    // MARK: Window
+
+    func attach(_ window: NSWindow) {
+        self.window = window
+        if !Self.all.contains(where: { $0 === self }) { Self.all.append(self) }
+        // Not while SwiftUI is still putting the window together.
+        Task {
+            let waiting = Self.pending
+            Self.pending = []
+            for action in waiting {
+                action(self)
+            }
+        }
+    }
+
+    func becameFrontmost() {
+        guard Self.all.last !== self else { return }
+        Self.all.removeAll { $0 === self }
+        Self.all.append(self)
+    }
+
+    func windowClosed() {
+        agent.stop()
+        Self.all.removeAll { $0 === self }
     }
 
     private static func initialText() -> String {

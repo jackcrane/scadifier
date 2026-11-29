@@ -1,0 +1,125 @@
+import Foundation
+import Observation
+
+/// One open file, or one not saved yet: its editor and the viewer that follows it.
+@Observable
+final class DocumentTab: Identifiable {
+    let id = UUID()
+    /// `nil` until saved.
+    private(set) var url: URL?
+    /// What conversations know this file by.
+    private(set) var fileID: String
+    /// The text differs from what was last read or written.
+    private(set) var isEdited = false
+    /// Which "Untitled" this is.
+    let untitledNumber: Int
+
+    @ObservationIgnored private let initialText: String
+    @ObservationIgnored private var savedText: String
+    /// When the file was last changed, as of the last read or write.
+    @ObservationIgnored private var savedDate: Date?
+    /// Held open for the sandbox while the tab is.
+    @ObservationIgnored private var accessed: URL?
+
+    // Lazy: SwiftUI builds a new state value on every refresh and discards it.
+    @ObservationIgnored private(set) lazy var editor: EditorController = {
+        let editor = EditorController(text: initialText)
+        editor.onTextChange = { [weak self] in
+            self?.textChanged()
+            self?.viewer.sourceChanged()
+        }
+        editor.onHighlightChange = { [weak self] in self?.viewer.sourceChanged() }
+        return editor
+    }()
+
+    @ObservationIgnored private(set) lazy var viewer: ViewerModel = {
+        let viewer = ViewerModel()
+        viewer.source = { [weak self] in self?.editor.text ?? "" }
+        viewer.highlight = { [weak self] in self?.editor.addingHighlights(to: $0) ?? $0 }
+        return viewer
+    }()
+
+    /// A document not saved anywhere.
+    init(text: String = "", untitledNumber: Int = 1) {
+        initialText = text
+        savedText = text
+        fileID = FileIdentity.new()
+        self.untitledNumber = untitledNumber
+    }
+
+    /// The file at `url`, read now.
+    init(contentsOf url: URL) throws {
+        let accessed = url.startAccessingSecurityScopedResource()
+        do {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            initialText = text
+            savedText = text
+        } catch {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+            throw error
+        }
+        self.accessed = accessed ? url : nil
+        self.url = url
+        fileID = FileIdentity().id(for: url)
+        savedDate = Self.modificationDate(of: url)
+        untitledNumber = 1
+    }
+
+    var name: String {
+        if let url { return url.lastPathComponent }
+        return untitledNumber > 1
+            ? String(localized: "Untitled \(untitledNumber)") : String(localized: "Untitled")
+    }
+
+    /// Untitled and untouched, so an opened file may take its place.
+    var isDisposable: Bool { url == nil && !isEdited }
+
+    /// Something else has written the file since it was last read or written here.
+    var changedOnDisk: Bool {
+        guard let url, let savedDate, let now = Self.modificationDate(of: url) else { return false }
+        return now != savedDate
+    }
+
+    func isFile(at other: URL) -> Bool {
+        url.map { FileIdentity.path(of: $0) == FileIdentity.path(of: other) } ?? false
+    }
+
+    func save(to destination: URL) throws {
+        let isSameFile = isFile(at: destination)
+        let accessed = isSameFile ? false : destination.startAccessingSecurityScopedResource()
+        // A copy of its own, which later typing cannot reach.
+        let text = String(decoding: Data(editor.text.utf8), as: UTF8.self)
+        do {
+            try Data(text.utf8).write(to: destination, options: .atomic)
+        } catch {
+            if accessed { destination.stopAccessingSecurityScopedResource() }
+            throw error
+        }
+        if !isSameFile {
+            // A copy of a saved file is another file; a first save is the same one.
+            if url != nil { fileID = FileIdentity.new() }
+            FileIdentity().assign(fileID, to: destination)
+            release()
+            self.accessed = accessed ? destination : nil
+        }
+        url = destination
+        savedText = text
+        savedDate = Self.modificationDate(of: destination)
+        isEdited = false
+    }
+
+    /// Gives back the sandbox's permission, once the tab is closed.
+    func release() {
+        accessed?.stopAccessingSecurityScopedResource()
+        accessed = nil
+    }
+
+    private func textChanged() {
+        let edited = !editor.matches(savedText)
+        if edited != isEdited { isEdited = edited }
+    }
+
+    private static func modificationDate(of url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+}

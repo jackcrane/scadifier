@@ -1,7 +1,8 @@
 import AppKit
 import Observation
 
-/// What a window's assistant panel shows and does.
+/// What a window's assistant panel shows and does. It works on one file at a
+/// time, and a conversation about another file can only be read.
 @Observable
 final class AgentModel {
     struct Run {
@@ -28,6 +29,10 @@ final class AgentModel {
     private(set) var nextCursor: String?
     /// The conversation a run is working on.
     private(set) var runningThreadID: String?
+    /// The file that run is changing, which stays so whichever file is in front.
+    private(set) var runningFileID: String?
+    /// The file in front.
+    private(set) var fileID: String?
 
     var draft = ""
     var attachments: [Attachment] = []
@@ -43,13 +48,28 @@ final class AgentModel {
     @ObservationIgnored var onRewrite: () -> Void = {}
     /// The window's 3D view, which can be drawn on.
     var viewer: ViewerModel?
-    @ObservationIgnored private let project: any AgentProject
+    @ObservationIgnored private var project: any AgentProject
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var session: AgentSession?
 
     init(project: any AgentProject, account: AccountModel = .shared) {
         self.project = project
         self.account = account
+    }
+
+    /// Turns to another file, or to the same one under a new identity.
+    func attach(project: any AgentProject, fileID: String, viewer: ViewerModel) {
+        self.project = project
+        self.fileID = fileID
+        self.viewer = viewer
+    }
+
+    /// The conversation shown was begun on another file than the one in front.
+    var isFromOtherFile: Bool {
+        // Read first, so that views follow a change of file whatever the answer.
+        let current = fileID
+        guard let current, let made = thread?.summary.fileID else { return false }
+        return made != current
     }
 
     /// The user's own pick, which new conversations start with from now on.
@@ -77,7 +97,7 @@ final class AgentModel {
     }
 
     var canSend: Bool {
-        account.isLoggedIn && !isRunning && runningElsewhere == nil && model != nil
+        account.isLoggedIn && !isRunning && runningElsewhere == nil && model != nil && !isFromOtherFile
     }
 
     var question: ToolUse? {
@@ -93,7 +113,7 @@ final class AgentModel {
     }
 
     var canUndoRun: Bool {
-        guard !isRunning, let thread, let id = thread.runStartCheckpoint,
+        guard !isRunning, !isFromOtherFile, let thread, let id = thread.runStartCheckpoint,
             let checkpoint = thread.checkpoints.first(where: { $0.id == id })
         else { return false }
         return checkpoint.text != project.projectText
@@ -101,7 +121,7 @@ final class AgentModel {
 
     /// Puts the code back as it was before the last run, and says so in the conversation.
     func undoRun() {
-        guard !isRunning, var local = thread, let id = local.runStartCheckpoint,
+        guard !isRunning, !isFromOtherFile, var local = thread, let id = local.runStartCheckpoint,
             let checkpoint = local.checkpoints.first(where: { $0.id == id })
         else { return }
         project.replaceProject(with: checkpoint.text)
@@ -244,7 +264,8 @@ final class AgentModel {
         body["expected_version"] = .int(summary.version)
         do {
             let answer = try await client.json("PATCH", "threads/\(summary.id)", body: .object(body))
-            guard let updated = ThreadSummary(wire: answer) else { return }
+            guard var updated = ThreadSummary(wire: answer) else { return }
+            updated.fileID = updated.fileID ?? summary.fileID
             if var local = cache?.load(summary.id) {
                 local.summary = updated
                 cache?.save(local)
@@ -290,6 +311,7 @@ final class AgentModel {
 
     /// Turns the pen on, for a question that asks for it.
     func startMarkup() {
+        guard !isFromOtherFile else { return }
         viewer?.isMarkingUp = true
     }
 
@@ -359,6 +381,7 @@ final class AgentModel {
 
     /// Takes a picture or a PDF for the next message.
     func attach(_ data: Data, named name: String) {
+        guard !isFromOtherFile else { return }
         guard attachments.count < 4 else {
             failure = String(localized: "Four attachments is the most one message takes.")
             return
@@ -383,7 +406,7 @@ final class AgentModel {
             let tools = Self.resource("AgentTools", "json")
                 .flatMap({ try? JSONValue.parse(Data($0.utf8)).arrayValue })
         else { return }
-        let local =
+        var local =
             thread
             ?? LocalThread(
                 summary: ThreadSummary(
@@ -392,6 +415,9 @@ final class AgentModel {
                     thinkingLevel: "standard"
                 )
             )
+        // A conversation belongs to the file it is first used on.
+        local.summary.fileID = local.summary.fileID ?? fileID
+        let begun = local
         let compiler = CompilerAccess.backend() as? OpenSCADBackend
         let executor = AgentTools(
             project: project,
@@ -422,6 +448,7 @@ final class AgentModel {
         let id = local.summary.id
         thread = local
         runningThreadID = id
+        runningFileID = begun.summary.fileID
         run = Run(threadID: id, started: .now)
         self.session = session
         failure = nil
@@ -440,7 +467,7 @@ final class AgentModel {
             }
             guard let self else { return }
             // A message that never left goes back to where it was typed.
-            if failure != nil, session.thread.messages.count == local.messages.count,
+            if failure != nil, session.thread.messages.count == begun.messages.count,
                 case .message(let text, let images, _, let documents) = input, self.draft.isEmpty
             {
                 self.draft = text
@@ -449,6 +476,7 @@ final class AgentModel {
                     + documents.map { Attachment(data: $0.data, documentName: $0.name) }
             }
             self.runningThreadID = nil
+            self.runningFileID = nil
             self.run?.ended = .now
             self.session = nil
             self.streaming = nil

@@ -13,6 +13,12 @@ struct ComposerView: View {
 
     private var box: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if model.isFromOtherFile {
+                Label("This chat is from a different file", systemImage: "exclamationmark.triangle.fill")
+                    .font(ChatStyle.detail)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if model.hasMarkup {
                 HStack {
                     Label("Your markup will be sent", systemImage: "pencil.tip")
@@ -23,6 +29,7 @@ struct ComposerView: View {
                 }
                 .font(ChatStyle.detail)
                 .foregroundStyle(.secondary)
+                .disabled(model.isFromOtherFile)
             }
             if !model.attachments.isEmpty {
                 ScrollView(.horizontal) {
@@ -41,6 +48,7 @@ struct ComposerView: View {
                         }
                     }
                 }
+                .disabled(model.isFromOtherFile)
             }
             ComposerTextView(text: $model.draft) { model.send() }
                 .fixedSize(horizontal: false, vertical: true)
@@ -52,12 +60,15 @@ struct ComposerView: View {
                             .allowsHitTesting(false)
                     }
                 }
+                .disabled(model.isFromOtherFile)
             HStack(spacing: 8) {
                 Button("Attach Image or PDF", systemImage: "paperclip") { isChoosingImage = true }
                     .labelStyle(.iconOnly)
                     .buttonStyle(GhostButtonStyle())
                     .help("Attach an image or PDF")
+                    .disabled(model.isFromOtherFile)
                 picker
+                    .disabled(model.isFromOtherFile)
                 Spacer()
                 if model.isRunning {
                     Button("Stop", systemImage: "stop.circle.fill") { model.stop() }

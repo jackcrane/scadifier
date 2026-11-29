@@ -90,26 +90,26 @@ struct ViewerModelTests {
     }
 
     @Test func editorEditsReachTheViewer() async throws {
-        let workspace = Workspace()
-        workspace.viewer.debounce = .milliseconds(30)
-        workspace.viewer.backend = stub
-        workspace.editor.setText("typed();")
-        try await settle { workspace.viewer.model.messages == ["typed();"] }
+        let tab = Workspace().activeTab
+        tab.viewer.debounce = .milliseconds(30)
+        tab.viewer.backend = stub
+        tab.editor.setText("typed();")
+        try await settle { tab.viewer.model.messages == ["typed();"] }
     }
 
     @Test func gutterMarksReachTheRendererAndNotTheEditor() async throws {
-        let workspace = Workspace()
-        workspace.viewer.debounce = .milliseconds(30)
-        workspace.viewer.backend = stub
-        workspace.editor.setText("cube();")
-        workspace.editor.waitForSyntax()
-        try await settle { workspace.viewer.model.messages == ["cube();"] }
-        workspace.editor.toggleHighlight(onLine: 0)
-        try await settle { workspace.viewer.model.messages == ["#cube();"] }
-        #expect(workspace.editor.text == "cube();")
-        #expect(workspace.viewer.source() == "cube();")
-        workspace.editor.toggleHighlight(onLine: 0)
-        try await settle { workspace.viewer.model.messages == ["cube();"] }
+        let tab = Workspace().activeTab
+        tab.viewer.debounce = .milliseconds(30)
+        tab.viewer.backend = stub
+        tab.editor.setText("cube();")
+        tab.editor.waitForSyntax()
+        try await settle { tab.viewer.model.messages == ["cube();"] }
+        tab.editor.toggleHighlight(onLine: 0)
+        try await settle { tab.viewer.model.messages == ["#cube();"] }
+        #expect(tab.editor.text == "cube();")
+        #expect(tab.viewer.source() == "cube();")
+        tab.editor.toggleHighlight(onLine: 0)
+        try await settle { tab.viewer.model.messages == ["cube();"] }
     }
 }
 

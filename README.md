@@ -36,6 +36,20 @@ Vendor/          Pinned Tree-sitter runtime and OpenSCAD grammar
 Config/         Build settings (.xcconfig), Info.plist, entitlements
 ```
 
+## Files
+
+Each window holds several `.scad` files, as tabs in the title bar. The File menu
+has New (⌘N), New Window (⇧⌘N), Open (⌘O), Open Recent, Close (⌘W), Save (⌘S)
+and Save As (⇧⌘S); ⌃Tab moves between tabs.
+
+An assistant conversation belongs to the file it was first used on. While another
+file is in front it can be read but not written to. A first save keeps a file's
+conversations; Save As on a saved file makes a new file, without them.
+`Core/Files/FileIdentity.swift` tells files apart by path, on this Mac only.
+
+`include` and `use` of other files are not read yet: the compiler gets only the
+text in the editor.
+
 ## Code editor
 
 A native TextKit 1 editor (`NSTextView`). TextKit 1 was chosen over TextKit 2

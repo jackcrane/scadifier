@@ -9,14 +9,12 @@ struct ThreadSync {
     /// Makes the thread on the server, if it is not there. Safe to repeat.
     func create(_ thread: inout LocalThread) async throws {
         guard !thread.isOnServer else { return }
-        _ = try await client.json(
-            "POST",
-            "threads",
-            body: [
-                "id": .string(thread.summary.id), "model": .string(thread.summary.model),
-                "thinking_level": .string(thread.summary.thinkingLevel),
-            ]
-        )
+        var body: [String: JSONValue] = [
+            "id": .string(thread.summary.id), "model": .string(thread.summary.model),
+            "thinking_level": .string(thread.summary.thinkingLevel),
+        ]
+        body["project_ref"] = thread.summary.fileID.map { ["file_id": .string($0)] }
+        _ = try await client.json("POST", "threads", body: .object(body))
         thread.isOnServer = true
     }
 
@@ -75,7 +73,11 @@ struct ThreadSync {
                 "threads/\(thread.summary.id)",
                 query: [URLQueryItem(name: "after_seq", value: String(thread.lastSeq))]
             )
-            if let summary = page["thread"].flatMap(ThreadSummary.init) { thread.summary = summary }
+            if var summary = page["thread"].flatMap(ThreadSummary.init) {
+                // The server may not have been told, as with older conversations.
+                summary.fileID = summary.fileID ?? thread.summary.fileID
+                thread.summary = summary
+            }
             let messages = page["messages"]?.arrayValue ?? []
             merge(messages, into: &thread)
             thread.isOnServer = true

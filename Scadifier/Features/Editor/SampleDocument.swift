@@ -1,4 +1,4 @@
-/// Shown in a new window until the app can open files.
+/// Shown in the first tab of a new window.
 enum SampleDocument {
     static let text = """
         $fn = 32;

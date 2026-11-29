@@ -18,4 +18,7 @@ enum PreferenceKey {
     static let agentSharesDiagnostics = "agentSharesDiagnostics"
     /// A random identity for this install.
     static let agentDeviceID = "agentDeviceID"
+    static let recentFiles = "recentFiles"
+    /// Which identity each file path has.
+    static let fileIdentities = "fileIdentities"
 }
