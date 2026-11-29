@@ -14,7 +14,9 @@ let collector;
 
 const events = [
   ["message_start", { message: { usage: { input_tokens: 1000, cache_read_input_tokens: 10_000, output_tokens: 1 } } }],
+  ["content_block_start", { index: 0, content_block: { type: "text", text: "" } }],
   ["content_block_delta", { index: 0, delta: { type: "text_delta", text: "Hi" } }],
+  ["content_block_stop", { index: 0 }],
   ["message_delta", { delta: { stop_reason: "end_turn" }, usage: { output_tokens: 500 } }],
   ["message_stop", {}],
 ]
@@ -269,6 +271,8 @@ describe("telemetry", () => {
     assert.match(all("/v1/traces"), /chat claude-sonnet-5-5/);
     assert.ok(all("/v1/traces").includes("a".repeat(32)));
     assert.match(all("/v1/logs"), /gen_ai.output.messages/);
+    // The answer, put back together from its pieces.
+    assert.ok(all("/v1/logs").includes('\\"text\\":\\"Hi\\"'));
     assert.match(all("/v1/metrics"), /scadifier.cost.micro_usd/);
     for (const { body: sent } of exported) {
       assert.doesNotMatch(sent, /sk-ant-abc|test-key|Bearer |data:image/);
