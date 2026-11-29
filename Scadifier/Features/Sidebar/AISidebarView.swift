@@ -104,6 +104,7 @@ struct AISidebarView: View {
             }
             .labelsHidden()
             .controlSize(.small)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .alert("Rename Conversation", isPresented: $isRenaming) {
             TextField("Title", text: $title)
