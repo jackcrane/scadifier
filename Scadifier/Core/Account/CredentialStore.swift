@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 /// Where the tokens are kept between launches.
 protocol CredentialStoring {
@@ -8,40 +7,25 @@ protocol CredentialStoring {
     func delete()
 }
 
-/// Keeps the tokens in the Keychain, separately for each server.
+/// Keeps the tokens in the app's preferences, separately for each server.
+///
+/// Not the Keychain: it asks for the login password when a differently signed
+/// build reads an item, which every ad-hoc signed rebuild is.
 struct CredentialStore: CredentialStoring {
     let server: URL
 
-    private var query: [CFString: Any] {
-        [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "com.jackcrane.Scadifier.account",
-            kSecAttrAccount: server.absoluteString,
-        ]
-    }
+    private var key: String { "account.credentials.\(server.absoluteString)" }
 
     func load() -> AccountCredentials? {
-        var query = query
-        query[kSecReturnData] = true
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-            let data = result as? Data
-        else { return nil }
-        return try? JSONDecoder().decode(AccountCredentials.self, from: data)
+        UserDefaults.standard.data(forKey: key)
+            .flatMap { try? JSONDecoder().decode(AccountCredentials.self, from: $0) }
     }
 
     func save(_ credentials: AccountCredentials) throws {
-        let value = [kSecValueData: try JSONEncoder().encode(credentials)]
-        var status = SecItemUpdate(query as CFDictionary, value as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(query.merging(value) { $1 } as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else {
-            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
-        }
+        UserDefaults.standard.set(try JSONEncoder().encode(credentials), forKey: key)
     }
 
     func delete() {
-        SecItemDelete(query as CFDictionary)
+        UserDefaults.standard.removeObject(forKey: key)
     }
 }

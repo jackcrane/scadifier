@@ -5,7 +5,7 @@ struct ScadifierApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     init() {
-        // Tests run inside the app, and must not touch the Keychain or the server.
+        // Tests run inside the app, and must not touch the stored login or the server.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             Task { await AccountModel.shared.keepFresh() }
         }

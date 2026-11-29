@@ -116,7 +116,7 @@ struct AccountPageTests {
     }
 }
 
-/// Uses the real Keychain, under a server name no real login has.
+/// Uses the real preferences, under a server name no real login has.
 @Suite(.quick(.seconds(5)))
 struct CredentialStoreTests {
     private static func store() -> CredentialStore {
