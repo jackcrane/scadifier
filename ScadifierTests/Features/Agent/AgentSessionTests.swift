@@ -138,6 +138,20 @@ struct AgentSessionTests {
         #expect(sent[1]["content"]?.arrayValue?.first == thinking)
     }
 
+    @Test func waitsForMarkupAndAnswersWithThePicture() async throws {
+        let backend = ScriptedBackend([[call("m", "request_markup", ["message": "Circle the face."])]])
+        let first = session(backend)
+        #expect(try await first.run(.message("hole", images: [])) == "awaiting_user")
+        #expect(AgentSession.pendingQuestion(in: first.thread.messages)?.name == "request_markup")
+
+        let second = session(backend, thread: first.thread)
+        try await second.run(.markup(MarkupCapture(image: Data("png".utf8), note: "Stroke 1: top face.")))
+        let answer = second.thread.messages[2].content[0]
+        #expect(answer["tool_use_id"] == "m")
+        #expect(ContentBlock.imageIDs(in: [answer]).count == 1)
+        #expect(answer["content"]?.text.contains("Stroke 1") == true)
+    }
+
     @Test func tracesTheRunAndItsToolsWithoutTheirContent() async throws {
         let backend = ScriptedBackend([[call("a", "read_file", ["path": "main.scad"])]])
         try await session(backend).run(.message("secret words", images: []))

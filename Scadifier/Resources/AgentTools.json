@@ -77,6 +77,22 @@
     }
   },
   {
+    "name": "request_markup",
+    "description": "Ask the user to draw on the 3D view, for example to circle the face, edge or feature they mean. The pen tool is turned on for them and the run pauses until they answer. Use it when words would be ambiguous about WHERE on the model; use ask_user for choices and numbers. The current code must compile, so there is something to draw on. The answer is a picture of their view with red strokes, and the model coordinates under the strokes.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "description": "What to circle or point at, in one short sentence."
+        }
+      },
+      "required": [
+        "message"
+      ]
+    }
+  },
+  {
     "name": "list_files",
     "description": "List the project's files with their size, line count, revision and, for .scad files, an outline of top-level parameters and module/function signatures with line numbers.",
     "input_schema": {

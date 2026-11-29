@@ -19,8 +19,11 @@ final class AgentSession {
     }
 
     enum Input {
-        case message(String, images: [Data])
+        /// `markup` is what the user drew on the model, if anything.
+        case message(String, images: [Data], markup: MarkupCapture? = nil)
         case answers(JSONValue)
+        /// The answer to a request to mark up the model; `nil` if the user would not.
+        case markup(MarkupCapture?)
     }
 
     struct Progress {
@@ -63,6 +66,9 @@ final class AgentSession {
         self.setup = setup
     }
 
+    /// Tools that stop the run to wait for the user.
+    nonisolated static let questionTools: Set<String> = ["ask_user", "request_markup"]
+
     /// The question waiting for an answer, if the thread ends in one.
     static func pendingQuestion(in messages: [AgentMessage]) -> ToolUse? {
         guard let index = messages.lastIndex(where: { !$0.toolUses.isEmpty }) else { return nil }
@@ -70,7 +76,7 @@ final class AgentSession {
         // A later turn of the model means the question was dealt with.
         guard !after.contains(where: { $0.role == .assistant && !$0.incomplete }) else { return nil }
         let answered = Set(after.flatMap(\.answeredToolIDs))
-        return messages[index].toolUses.first { $0.name == "ask_user" && !answered.contains($0.id) }
+        return messages[index].toolUses.first { questionTools.contains($0.name) && !answered.contains($0.id) }
     }
 
     /// Runs to the end. Throws what stopped it, with the thread left valid.
@@ -224,23 +230,43 @@ final class AgentSession {
 
     private func userMessage(_ input: Input, question: ToolUse?) -> AgentMessage {
         var content: [JSONValue] = []
+        func image(_ data: Data) -> JSONValue { ContentBlock.image(cache.store(image: data)) }
+        func answer(_ blocks: [JSONValue]) {
+            if let question { content.append(ContentBlock.toolResult(question.id, blocks)) }
+        }
         switch input {
         case .answers(let answers):
-            if let question {
-                content.append(ContentBlock.toolResult(question.id, [ContentBlock.text(answers.text)]))
+            answer([ContentBlock.text(answers.text)])
+            content.append(ContentBlock.text(context()))
+        case .markup(let capture):
+            if let capture {
+                answer([image(capture.image), ContentBlock.text(capture.note)])
+            } else {
+                answer([ContentBlock.text("The user chose not to mark up the model.")])
             }
             content.append(ContentBlock.text(context()))
-        case .message(let text, let images):
-            if let question {
+        case .message(let text, let images, var markup):
+            if question?.name == "request_markup", let capture = markup {
+                // What was asked for, with words to go with it.
+                answer([
+                    image(capture.image), ContentBlock.text(capture.note),
+                    ContentBlock.text("The user also wrote: \(text)"),
+                ])
+                markup = nil
+            } else {
+                answer([ContentBlock.text("The user dismissed the question and instead wrote: \(text)")])
+            }
+            content.append(ContentBlock.text(context()))
+            content += images.map(image)
+            if let markup {
+                content.append(image(markup.image))
+                // Tagged as context, so the conversation shows the picture and not this.
                 content.append(
-                    ContentBlock.toolResult(
-                        question.id,
-                        [ContentBlock.text("The user dismissed the question and instead wrote: \(text)")]
+                    ContentBlock.text(
+                        "\(ContentBlock.contextTag)\n<markup>\(markup.note)</markup>\n</scadifier_context>"
                     )
                 )
             }
-            content.append(ContentBlock.text(context()))
-            content += images.map { ContentBlock.image(cache.store(image: $0)) }
             content.append(ContentBlock.text(text))
         }
         return AgentMessage(role: .user, content: content)
@@ -348,12 +374,16 @@ final class AgentSession {
                             isError: true
                         )
                     )
-                } else if call.name == "ask_user", question == nil, !finished {
-                    if call.input["questions"]?.arrayValue?.isEmpty == false {
+                } else if Self.questionTools.contains(call.name), question == nil, !finished {
+                    let isAsking =
+                        call.name == "ask_user"
+                        ? call.input["questions"]?.arrayValue?.isEmpty == false
+                        : call.input["message"]?.stringValue?.isEmpty == false
+                    if isAsking {
                         question = call
-                        var span = trace.span("execute_tool ask_user")
+                        var span = trace.span("execute_tool \(call.name)")
                         span.attributes = [
-                            "gen_ai.tool.name": "ask_user", "gen_ai.tool.call.id": .string(call.id),
+                            "gen_ai.tool.name": .string(call.name), "gen_ai.tool.call.id": .string(call.id),
                             "scadifier.human_wait": true,
                         ]
                         trace.end(span)
@@ -361,7 +391,7 @@ final class AgentSession {
                         results.append(
                             ContentBlock.toolResult(
                                 call.id,
-                                [ContentBlock.text("`questions` is empty.")],
+                                [ContentBlock.text("The question is empty.")],
                                 isError: true
                             )
                         )

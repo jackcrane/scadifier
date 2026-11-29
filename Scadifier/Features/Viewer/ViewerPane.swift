@@ -22,6 +22,9 @@ struct ViewerPane: View {
                 }
             }
             .overlay(alignment: .topTrailing) { controls }
+            .overlay(alignment: .bottom) {
+                if viewer.isMarkingUp { markupHint }
+            }
             ViewerStatusBar(viewer: viewer)
         }
     }
@@ -32,6 +35,21 @@ struct ViewerPane: View {
             button("Zoom to Fit (⌘0)", "arrow.up.left.and.down.right.magnifyingglass") {
                 viewer.zoomToFit()
             }
+            .disabled(viewer.isMarkingUp)
+            Button {
+                viewer.isMarkingUp.toggle()
+            } label: {
+                Image(systemName: "pencil.tip")
+                    .frame(width: 20, height: 18)
+                    .foregroundStyle(viewer.isMarkingUp ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    .background {
+                        if viewer.isMarkingUp { RoundedRectangle(cornerRadius: 4).fill(Color.accentColor) }
+                    }
+            }
+            .buttonStyle(.borderless)
+            .help("Mark up the model")
+            .accessibilityLabel("Mark up the model")
+            .accessibilityAddTraits(viewer.isMarkingUp ? .isSelected : [])
             menu("Render style", "square.3.layers.3d") {
                 Picker("Render Style", selection: $viewer.style) {
                     ForEach(RenderStyle.allCases) { style in
@@ -53,11 +71,27 @@ struct ViewerPane: View {
                 Divider()
                 Toggle("Render Automatically", isOn: $viewer.rendersAutomatically)
             }
+            .disabled(viewer.isMarkingUp)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         .padding(6)
+    }
+
+    private var markupHint: some View {
+        HStack(spacing: 8) {
+            Text("Draw on the model, then send it to the assistant.")
+            Button("Clear") { viewer.clearMarkup() }
+                .disabled(!viewer.hasMarkup)
+            Button("Done") { viewer.isMarkingUp = false }
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .padding(8)
     }
 
     private func menu(

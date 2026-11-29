@@ -6,6 +6,8 @@ import simd
 ///
 /// Drag turns the model, Option-drag or right-drag moves it, and scrolling on a
 /// trackpad moves it too. Pinching or a mouse wheel zooms; double-click fits.
+///
+/// While marking up, dragging draws and the camera holds still.
 final class ModelView: MTKView, MTKViewDelegate {
     private let renderer: SceneRenderer
 
@@ -23,6 +25,24 @@ final class ModelView: MTKView, MTKViewDelegate {
         set { dimensionOverlay.isHidden = !newValue }
     }
     private let dimensionOverlay: DimensionOverlayView
+    private let markupOverlay = MarkupOverlayView()
+    /// The pen tool. Turning it off discards what was drawn.
+    var isMarkingUp = false {
+        didSet {
+            guard isMarkingUp != oldValue else { return }
+            flight?.cancel()
+            if !isMarkingUp { strokes = [] }
+            window?.invalidateCursorRects(for: self)
+        }
+    }
+    private(set) var strokes: [MarkupStroke] = [] {
+        didSet {
+            markupOverlay.strokes = strokes
+            if strokes.isEmpty != oldValue.isEmpty { onMarkupChange?(!strokes.isEmpty) }
+        }
+    }
+    /// Told when there starts or stops being something drawn.
+    var onMarkupChange: ((Bool) -> Void)?
     var showsGrid = true {
         didSet { needsDisplay = true }
     }
@@ -78,6 +98,9 @@ final class ModelView: MTKView, MTKViewDelegate {
         delegate = self
         dimensionOverlay.frame = bounds
         addSubview(dimensionOverlay)
+        markupOverlay.frame = bounds
+        markupOverlay.autoresizingMask = [.width, .height]
+        addSubview(markupOverlay)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel("3D preview")
@@ -89,6 +112,8 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     func show(_ mesh: Mesh, thickness: ThicknessGrid? = nil, isFlat: Bool = false) {
+        // What was drawn was drawn on the old shape.
+        if !strokes.isEmpty, mesh != renderer.mesh { strokes = [] }
         renderer.show(mesh, thickness: thickness)
         dimensionOverlay.show(mesh, isFlat: isFlat)
         if needsFit, !mesh.isEmpty, bounds.height > 0 {
@@ -98,7 +123,16 @@ final class ModelView: MTKView, MTKViewDelegate {
         needsDisplay = true
     }
 
+    func clearMarkup() {
+        strokes = []
+    }
+
+    func captureMarkup() -> MarkupCapture? {
+        Markup.capture(strokes, mesh: mesh, camera: camera, size: bounds.size, style: style)
+    }
+
     func fit() {
+        guard !isMarkingUp else { return }
         flight?.cancel()
         fit(&camera)
     }
@@ -114,6 +148,7 @@ final class ModelView: MTKView, MTKViewDelegate {
 
     /// Looks from one of the standard directions, with the model framed.
     func look(_ preset: OrbitCamera.Preset) {
+        guard !isMarkingUp else { return }
         var end = camera
         end.look(preset)
         end.isOrthographic = preset.isSquare || prefersOrthographic
@@ -229,8 +264,20 @@ final class ModelView: MTKView, MTKViewDelegate {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    override func resetCursorRects() {
+        if isMarkingUp { addCursorRect(bounds, cursor: .crosshair) }
+    }
+
+    private func drawnPoint(_ event: NSEvent) -> SIMD2<Float> {
+        MarkupStroke.point(convert(event.locationInWindow, from: nil), in: bounds.size)
+    }
+
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        if isMarkingUp {
+            strokes.append(MarkupStroke(points: [drawnPoint(event)]))
+            return
+        }
         dragPoint = event.locationInWindow
         // Nothing is read out while dragging.
         pointer = nil
@@ -247,6 +294,10 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if isMarkingUp {
+            if !strokes.isEmpty { strokes[strokes.count - 1].points.append(drawnPoint(event)) }
+            return
+        }
         takeOver()
         let moved = movement(to: event.locationInWindow)
         if event.modifierFlags.contains(.option) {
@@ -261,6 +312,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func rightMouseDragged(with event: NSEvent) {
+        guard !isMarkingUp else { return }
         takeOver()
         let moved = movement(to: event.locationInWindow)
         pan(x: moved.width, y: moved.height)
@@ -277,6 +329,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        guard !isMarkingUp else { return }
         takeOver()
         if event.hasPreciseScrollingDeltas, !event.modifierFlags.contains(.command) {
             pan(x: event.scrollingDeltaX, y: event.scrollingDeltaY)
@@ -287,6 +340,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func magnify(with event: NSEvent) {
+        guard !isMarkingUp else { return }
         takeOver()
         camera.zoom(by: Float(1 / max(0.1, 1 + event.magnification)))
     }

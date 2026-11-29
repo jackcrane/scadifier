@@ -22,6 +22,7 @@ final class ViewerModel {
     @ObservationIgnored private(set) lazy var view: ModelView? = SceneRenderer().map {
         let view = ModelView(renderer: $0)
         view.style = style
+        view.onMarkupChange = { [weak self] in self?.hasMarkup = $0 }
         return view
     }
 
@@ -31,6 +32,20 @@ final class ViewerModel {
             view?.style = style
             defaults.set(style.rawValue, forKey: PreferenceKey.renderStyle)
         }
+    }
+
+    /// The pen tool: draw on the model, with the camera held still.
+    var isMarkingUp = false {
+        didSet { view?.isMarkingUp = isMarkingUp }
+    }
+    private(set) var hasMarkup = false
+
+    func clearMarkup() {
+        view?.clearMarkup()
+    }
+
+    func captureMarkup() -> MarkupCapture? {
+        view?.captureMarkup()
     }
 
     var showsGrid = true {

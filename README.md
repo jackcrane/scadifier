@@ -55,6 +55,12 @@ Shaded with Edges (the default), Shaded, Outline, Hidden Lines, Wireframe, X-Ray
 Overhangs. Overhangs marks faces more than 45° past vertical, for printing with
 Z up. The last style chosen is remembered.
 
+### Markup
+
+The pencil in the viewer's toolbar turns on a pen for drawing on the model, with
+the camera held still. What is drawn is sent to the assistant with the next
+message, and the assistant can ask for it.
+
 ### Dimensions
 
 The viewer's cube menu ▸ Dimensions calls out the sizes of what can be seen, in the

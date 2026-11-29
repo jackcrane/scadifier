@@ -14,6 +14,11 @@ struct ComposerView: View {
 
     private var box: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if model.hasMarkup {
+                Label("Your markup will be sent", systemImage: "pencil.tip")
+                    .font(ChatStyle.detail)
+                    .foregroundStyle(.secondary)
+            }
             if !model.attachments.isEmpty {
                 ScrollView(.horizontal) {
                     HStack {
@@ -67,7 +72,9 @@ struct ComposerView: View {
                 } else {
                     Button("Send", systemImage: "arrow.up.circle.fill") { model.send() }
                         .font(.system(size: 26))
-                        .disabled(!model.canSend || model.draft.allSatisfy(\.isWhitespace))
+                        .disabled(
+                            !model.canSend || (!model.hasMarkup && model.draft.allSatisfy(\.isWhitespace))
+                        )
                 }
             }
             .labelStyle(.iconOnly)

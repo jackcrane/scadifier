@@ -11,13 +11,17 @@
 - **Accuracy extensions (§13)**: verifier, parameter sweep, example canon.
 - **Compaction (§4.5).** A thread that passes 70% of the context window stops and
   asks for a new one. `kind: summary` is accepted but never written.
-- `count_tokens` passthrough, `GET /v1/usage`, "Ask about this view", per-run
+- `count_tokens` passthrough, `GET /v1/usage`, per-run
   limit settings other than cost, default model in Settings, copy-id menu items.
 - Account deletion cascades in the database, but the app has no way to delete an
   account.
 
 ## Done differently
 
+- **Markup (asked for since).** The viewer's pen draws on a held view. What is drawn
+  goes with the next message as a picture and the model coordinates under it, and the
+  `request_markup` tool lets the model ask for it. It stands in for "Ask about this
+  view". Strokes are discarded when the pen is turned off or the model changes.
 - **Telemetry reports cost in dollars** (`scadifier.cost.usd`,
   `scadifier.agent.run.cost`), not micro-dollars. The ledger and the app's usage
   event keep whole micro-dollars. `scadifier.tool.requests` counts each tool the

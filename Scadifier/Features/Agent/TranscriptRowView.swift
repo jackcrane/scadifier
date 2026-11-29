@@ -49,6 +49,8 @@ struct TranscriptRowView: View {
             } else {
                 answered(call, answer: answer)
             }
+        case .markupRequest(let call, let images, let isAnswered):
+            markupRequest(call, images: images, isAnswered: isAnswered)
         case .finish(let call, let unverified, let added, let removed):
             finish(call, unverified: unverified, added: added, removed: removed)
         case .note(let text):
@@ -155,6 +157,36 @@ struct TranscriptRowView: View {
                 }
             }
         }
+    }
+
+    private func markupRequest(_ call: ToolUse, images: [String], isAnswered: Bool) -> some View {
+        let isWaiting = !isAnswered && model.question?.id == call.id
+        return VStack(alignment: .leading, spacing: 6) {
+            Label(isWaiting ? "Draw on the model" : "Asked you to mark the model", systemImage: "pencil.tip")
+                .font(ChatStyle.heading)
+                .foregroundStyle(isWaiting ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            Text(call.input["message"]?.stringValue ?? "")
+                .fixedSize(horizontal: false, vertical: true)
+            pictures(images)
+            if isAnswered, images.isEmpty {
+                Text("Not marked").font(ChatStyle.detail).foregroundStyle(.secondary)
+            }
+            if isWaiting {
+                HStack {
+                    Button("Skip") { model.skipMarkup() }
+                    Spacer()
+                    if model.viewer?.isMarkingUp != true {
+                        Button("Turn On Pen") { model.startMarkup() }
+                    }
+                    Button("Send Markup") { model.sendMarkup() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!model.hasMarkup)
+                }
+                .controlSize(.small)
+                .disabled(!model.canSend)
+            }
+        }
+        .chatCard()
     }
 
     private func answered(_ call: ToolUse, answer: String?) -> some View {

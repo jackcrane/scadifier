@@ -10,10 +10,19 @@ struct SidebarView: View {
     var body: some View {
         panel
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background {
+                if selection == .ai { Color.sidebarGray.ignoresSafeArea() }
+            }
             // Over the panel rather than above it, so what scrolls shows through.
             .safeAreaInset(edge: .top, spacing: 0) {
-                SidebarTabBar(selection: $selection)
-                    .frostedBar(.top)
+                // One pane of glass for the tabs and what belongs under them.
+                VStack(spacing: 0) {
+                    SidebarTabBar(selection: $selection)
+                    if selection == .ai, agent.account.isLoggedIn {
+                        AgentHeaderView(model: agent)
+                    }
+                }
+                .frostedBar(.top)
             }
             .focusedSceneValue(\.sidebarTab, $selection)
     }

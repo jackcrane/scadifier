@@ -21,7 +21,8 @@ struct MainView: View {
                     ViewerPane(viewer: workspace.viewer)
                 }
             }
-            .background(WithoutTitlebarSeparator())
+            // Takes the title bar's own line with it, which came and went and doubled ours.
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
         .frame(minWidth: 820, minHeight: 450)
         .focusedSceneValue(\.viewer, workspace.viewer)

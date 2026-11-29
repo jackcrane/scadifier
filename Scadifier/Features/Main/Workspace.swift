@@ -21,6 +21,7 @@ final class Workspace {
         let agent = AgentModel(project: editor)
         // A different model altogether wants framing afresh.
         agent.onRewrite = { [weak self] in self?.viewer.fitNextRender() }
+        agent.viewer = viewer
         return agent
     }()
 

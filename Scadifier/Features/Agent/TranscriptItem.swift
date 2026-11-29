@@ -9,6 +9,8 @@ struct TranscriptItem: Identifiable, Equatable {
         case tool(name: String, title: String, detail: String, images: [String], failed: Bool, running: Bool)
         /// A question; `answer` is `nil` while it waits.
         case question(ToolUse, answer: String?)
+        /// A request to draw on the model; `isAnswered` once it is over.
+        case markupRequest(ToolUse, images: [String], isAnswered: Bool)
         case finish(ToolUse, unverified: Bool, added: Int, removed: Int)
         case note(String)
     }
@@ -64,6 +66,9 @@ struct TranscriptItem: Identifiable, Equatable {
         let text = blocks.compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
         let failed = result?["is_error"]?.boolValue == true
         if call.name == "ask_user" { return .question(call, answer: result == nil ? nil : text) }
+        if call.name == "request_markup" {
+            return .markupRequest(call, images: ContentBlock.imageIDs(in: blocks), isAnswered: result != nil)
+        }
         if call.name == "finish_task", result != nil, !failed {
             let answer = try? JSONValue.parse(Data(text.utf8))
             return .finish(

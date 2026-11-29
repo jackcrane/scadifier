@@ -39,6 +39,8 @@ final class AgentModel {
     @ObservationIgnored let account: AccountModel
     /// Called when the assistant replaces most of the document.
     @ObservationIgnored var onRewrite: () -> Void = {}
+    /// The window's 3D view, which can be drawn on.
+    var viewer: ViewerModel?
     @ObservationIgnored private let project: any AgentProject
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var session: AgentSession?
@@ -280,15 +282,42 @@ final class AgentModel {
         if thread?.summary.id == summary.id { newChat() }
     }
 
+    // MARK: Markup
+
+    var hasMarkup: Bool { viewer?.hasMarkup == true }
+
+    /// Turns the pen on, for a question that asks for it.
+    func startMarkup() {
+        viewer?.isMarkingUp = true
+    }
+
+    /// What is drawn, which goes with whatever is sent next; the pen is then put away.
+    private func takeMarkup() -> MarkupCapture? {
+        guard let viewer, viewer.hasMarkup, let capture = viewer.captureMarkup() else { return nil }
+        viewer.isMarkingUp = false
+        return capture
+    }
+
+    func sendMarkup() {
+        guard canSend, let capture = takeMarkup() else { return }
+        start(.markup(capture))
+    }
+
+    func skipMarkup() {
+        guard canSend else { return }
+        viewer?.isMarkingUp = false
+        start(.markup(nil))
+    }
+
     // MARK: Runs
 
     func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSend, !text.isEmpty else { return }
-        let input = AgentSession.Input.message(
-            text,
-            images: attachments.map(\.data)
-        )
+        var text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canSend, !text.isEmpty || hasMarkup else { return }
+        let markup = takeMarkup()
+        // A drawing can speak for itself.
+        if text.isEmpty { text = String(localized: "See what I marked on the model.") }
+        let input = AgentSession.Input.message(text, images: attachments.map(\.data), markup: markup)
         draft = ""
         attachments = []
         start(input)
@@ -371,7 +400,7 @@ final class AgentModel {
             guard let self else { return }
             // A message that never left goes back to where it was typed.
             if failure != nil, session.thread.messages.count == local.messages.count,
-                case .message(let text, let images) = input, self.draft.isEmpty
+                case .message(let text, let images, _) = input, self.draft.isEmpty
             {
                 self.draft = text
                 self.attachments = images.map { Attachment(data: $0) }
@@ -385,6 +414,8 @@ final class AgentModel {
                 self.thread = session.thread
                 self.failure = failure
             }
+            // A request to mark something up turns the pen on.
+            if self.thread?.summary.id == id, self.question?.name == "request_markup" { self.startMarkup() }
             await self.refreshThreads()
             // The server names a conversation just after its first answer.
             if session.thread.summary.title == nil {
