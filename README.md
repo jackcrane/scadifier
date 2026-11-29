@@ -71,6 +71,12 @@ The sidebar's Outline lists includes, top-level variables, functions, modules
 and the shapes they draw. `/* [Name] */` and `// MARK: Name` comments become
 headings. `Core/Syntax/SyntaxOutline.swift` builds it in the background.
 
+### Account
+
+Settings ▸ Account ▸ Log In… shows the web app in [`api/`](api/README.md) in a
+sheet, so start that server first. The app loads `SCADIFIER_WEB_URL` from
+`Config/App.xcconfig`, `http://localhost:3000` by default.
+
 ### Compiler
 
 Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;

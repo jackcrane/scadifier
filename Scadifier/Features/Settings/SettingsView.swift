@@ -7,6 +7,9 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape") {
                 GeneralSettingsView()
             }
+            Tab("Account", systemImage: "person") {
+                AccountSettingsView()
+            }
             Tab("Compiler", systemImage: "hammer") {
                 CompilerSettingsView()
             }

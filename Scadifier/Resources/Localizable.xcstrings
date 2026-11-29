@@ -43,6 +43,12 @@
     "2D shapes have no wall thickness." : {
 
     },
+    "Account" : {
+
+    },
+    "Account:" : {
+
+    },
     "Appearance:" : {
 
     },
@@ -50,6 +56,9 @@
 
     },
     "Axis" : {
+
+    },
+    "Can't load the login page" : {
 
     },
     "Check Wall Thickness" : {
@@ -89,6 +98,9 @@
 
     },
     "Dimensions" : {
+
+    },
+    "Done" : {
 
     },
     "Editor" : {
@@ -136,6 +148,9 @@
           }
         }
       }
+    },
+    "Log In…" : {
+
     },
     "Logs" : {
 
@@ -258,6 +273,9 @@
 
     },
     "Too thin to measure" : {
+
+    },
+    "Try Again" : {
 
     },
     "Use Bundled" : {

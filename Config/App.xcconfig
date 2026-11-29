@@ -14,5 +14,8 @@ ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks
 
+// Where the web app in api/ is served. $() stops // from starting a comment.
+SCADIFIER_WEB_URL = http:/$()/localhost:3000
+
 // Leave the bundled OpenSCAD exactly as its developer signed it.
 COPY_PHASE_STRIP = NO
