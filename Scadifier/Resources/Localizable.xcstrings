@@ -23,6 +23,12 @@
         }
       }
     },
+    "%@ is not a picture or a PDF." : {
+
+    },
+    "%@ is over 8 MB, which is too large to attach." : {
+
+    },
     "%@ tokens" : {
 
     },
@@ -110,13 +116,13 @@
     "Assumptions" : {
 
     },
-    "Attach an image" : {
+    "Attach an image or PDF" : {
 
     },
-    "Attach Image" : {
+    "Attach Image or PDF" : {
 
     },
-    "Attached image. Removes it." : {
+    "Attached %@. Removes it." : {
 
     },
     "Average error" : {
@@ -267,6 +273,9 @@
 
     },
     "Flip" : {
+
+    },
+    "Four attachments is the most one message takes." : {
 
     },
     "General" : {

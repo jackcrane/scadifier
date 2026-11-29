@@ -347,6 +347,16 @@ final class AgentModel {
         task?.cancel()
     }
 
+    func attach(contentsOf url: URL) {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            failure = String(localized: "\(url.lastPathComponent) couldn't be read.")
+            return
+        }
+        attach(data, named: url.lastPathComponent)
+    }
+
     /// Takes a picture or a PDF for the next message.
     func attach(_ data: Data, named name: String) {
         guard attachments.count < 4 else {

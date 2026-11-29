@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 struct ComposerView: View {
     @Bindable var model: AgentModel
     @State private var isChoosingImage = false
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         box
@@ -43,13 +42,8 @@ struct ComposerView: View {
                     }
                 }
             }
-            TextEditor(text: $model.draft)
-                .font(.body)
-                .scrollContentBackground(.hidden)
-                .frame(minHeight: 36, maxHeight: 100)
+            ComposerTextView(text: $model.draft) { model.send() }
                 .fixedSize(horizontal: false, vertical: true)
-                .focused($isFocused)
-                .accessibilityLabel("Message")
                 .overlay(alignment: .topLeading) {
                     if model.draft.isEmpty {
                         Text("Describe a part or a change")
@@ -57,12 +51,6 @@ struct ComposerView: View {
                             .padding(.leading, 5)
                             .allowsHitTesting(false)
                     }
-                }
-                // Shift-Return starts a new line.
-                .onKeyPress(.return, phases: .down) { press in
-                    guard !press.modifiers.contains(.shift) else { return .ignored }
-                    model.send()
-                    return .handled
                 }
             HStack(spacing: 8) {
                 Button("Attach Image or PDF", systemImage: "paperclip") { isChoosingImage = true }
@@ -88,12 +76,8 @@ struct ComposerView: View {
         }
         .padding(8)
         .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
-        .dropDestination(for: URL.self) { urls, _ in
-            urls.forEach(attach)
-            return !urls.isEmpty
-        }
         .fileImporter(isPresented: $isChoosingImage, allowedContentTypes: [.image, .pdf]) { result in
-            if case .success(let url) = result { attach(url) }
+            if case .success(let url) = result { model.attach(contentsOf: url) }
         }
     }
 
@@ -137,11 +121,5 @@ struct ComposerView: View {
         } else if let image = NSImage(data: attachment.data) {
             Image(nsImage: image).resizable().scaledToFit().frame(height: 44)
         }
-    }
-
-    private func attach(_ url: URL) {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        if let data = try? Data(contentsOf: url) { model.attach(data, named: url.lastPathComponent) }
     }
 }

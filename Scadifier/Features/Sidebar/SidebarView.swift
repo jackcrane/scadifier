@@ -25,6 +25,7 @@ struct SidebarView: View {
                 }
                 .frostedBar(.top)
             }
+            .modifier(AttachmentDrop(model: agent, isActive: selection == .ai && agent.account.isLoggedIn))
             .focusedSceneValue(\.sidebarTab, $selection)
     }
 
