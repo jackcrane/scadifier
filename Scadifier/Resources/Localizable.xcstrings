@@ -52,6 +52,16 @@
         }
       }
     },
+    "%lld lines added, %lld removed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld lines added, %2$lld removed"
+          }
+        }
+      }
+    },
     "%lld spaces" : {
 
     },

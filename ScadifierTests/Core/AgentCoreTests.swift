@@ -81,6 +81,12 @@ struct ProjectTextTests {
         }
     }
 
+    @Test func countsLinesAddedAndRemoved() {
+        let changes = ProjectText.lineChanges(from: text, to: "a = 2;\ncube(a);\ncube(a);\nsphere(a);\n")
+        #expect(changes.added == 2)
+        #expect(changes.removed == 1)
+    }
+
     @Test(arguments: [("abc", "abXc"), ("a😀b", "a😁b"), ("", "x"), ("xx", "x")])
     func findsTheOneStretchThatChanged(_ old: String, _ new: String) {
         let change = ProjectText.change(from: old, to: new)

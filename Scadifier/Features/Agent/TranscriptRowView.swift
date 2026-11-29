@@ -49,8 +49,8 @@ struct TranscriptRowView: View {
             } else {
                 answered(call, answer: answer)
             }
-        case .finish(let call, let unverified):
-            finish(call, unverified: unverified)
+        case .finish(let call, let unverified, let added, let removed):
+            finish(call, unverified: unverified, added: added, removed: removed)
         case .note(let text):
             Text(text)
                 .font(ChatStyle.detail)
@@ -186,7 +186,7 @@ struct TranscriptRowView: View {
         return value.stringValue ?? value.text
     }
 
-    private func finish(_ call: ToolUse, unverified: Bool) -> some View {
+    private func finish(_ call: ToolUse, unverified: Bool, added: Int, removed: Int) -> some View {
         let input = call.input
         func strings(_ key: String) -> [String] {
             input[key]?.arrayValue?.compactMap(\.stringValue) ?? []
@@ -215,12 +215,24 @@ struct TranscriptRowView: View {
         let expanded = isExpanded ?? showsDetails
 
         return VStack(alignment: .leading, spacing: 6) {
-            Label(
-                unverified ? "Unverified" : "Done",
-                systemImage: unverified ? "exclamationmark.triangle.fill" : "checkmark.seal.fill"
-            )
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(unverified ? Color.orange : Color.green)
+            HStack(spacing: 6) {
+                Label(
+                    unverified ? "Unverified" : "Done",
+                    systemImage: unverified ? "exclamationmark.triangle.fill" : "checkmark.seal.fill"
+                )
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(unverified ? Color.orange : Color.green)
+                Spacer(minLength: 4)
+                if added > 0 || removed > 0 {
+                    HStack(spacing: 5) {
+                        Text(verbatim: "+\(added)").foregroundStyle(.green)
+                        Text(verbatim: "−\(removed)").foregroundStyle(.red)
+                    }
+                    .font(ChatStyle.detail.monospacedDigit())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(added) lines added, \(removed) removed")
+                }
+            }
             Text(Self.markdown(input["summary"]?.stringValue ?? ""))
                 .textSelection(.enabled)
             // What was not done is never folded away.

@@ -21,6 +21,8 @@ final class AgentTools {
     private(set) var changedFiles = false
     private(set) var isUnverified = false
 
+    /// The text the task started from, which its line counts are measured against.
+    var baseline: String
     /// The revision the model last saw.
     private var knownRevision: Int?
     private var renders = 0
@@ -44,6 +46,7 @@ final class AgentTools {
         self.reference = reference
         self.checkpoints = checkpoints
         self.plan = plan
+        baseline = project.projectText
     }
 
     /// Snapshots the project. Returns the checkpoint's id.
@@ -421,15 +424,20 @@ final class AgentTools {
             verification: verification,
             plan: plan
         )
+        let changes = ProjectText.lineChanges(from: baseline, to: project.projectText)
+        let counted: [String: JSONValue] = [
+            "lines_added": .int(changes.added), "lines_removed": .int(changes.removed),
+        ]
+        func accepted(_ more: [String: JSONValue]) -> ToolResult {
+            .json(.object(counted.merging(more) { $1 }.merging(["accepted": true]) { $1 }))
+        }
         if problems.isEmpty {
-            return .json(["accepted": true, "unverified": false])
+            return accepted(["unverified": false])
         }
         rejections += 1
         if rejections > FinishGate.patience {
             isUnverified = true
-            return .json([
-                "accepted": true, "unverified": true, "problems": .array(problems.map(JSONValue.string)),
-            ])
+            return accepted(["unverified": true, "problems": .array(problems.map(JSONValue.string))])
         }
         return .error("Not finished yet:\n- " + problems.joined(separator: "\n- "))
     }

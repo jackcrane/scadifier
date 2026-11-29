@@ -80,7 +80,16 @@ final class AgentSession {
         repair(except: question?.id)
         let message = userMessage(input, question: question)
         thread.messages.append(message)
-        thread.runStartCheckpoint = tools.checkpoint()
+        // Answering a question carries the same task on: what it started from stays.
+        if question != nil,
+            let start = thread.checkpoints.first(where: { $0.id == thread.runStartCheckpoint })
+        {
+            tools.baseline = start.text
+            tools.checkpoint()
+        } else {
+            thread.runStartCheckpoint = tools.checkpoint()
+            tools.baseline = project.projectText
+        }
         trace = AgentTrace(link: thread.waitingTrace)
         thread.waitingTrace = nil
         trace.set("gen_ai.conversation.id", .string(thread.summary.id))

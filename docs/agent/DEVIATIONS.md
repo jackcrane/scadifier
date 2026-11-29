@@ -22,7 +22,7 @@
   `scadifier.agent.run.cost`), not micro-dollars. The ledger and the app's usage
   event keep whole micro-dollars. `scadifier.tool.requests` counts each tool the
   model asked for, from its answers; `scadifier.tool.calls` counts those run.
-- **New conversations always start with Haiku**, rather than the last model chosen.
+- **The server's default model is Haiku.** The app remembers the last one picked.
 - **History rows** show no snippet or model badge; the snippet is the row's tooltip.
 - **OTLP is hand-written, in the JSON encoding**, not `http/protobuf`: no new
   dependency, and the TracePlus receiver takes JSON. `OTEL_EXPORTER_OTLP_PROTOCOL`

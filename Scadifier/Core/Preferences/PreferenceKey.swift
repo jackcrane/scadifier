@@ -9,6 +9,8 @@ enum PreferenceKey {
     static let compilerPath = "compilerPath"
     /// Security-scoped bookmark that keeps sandbox access to that path.
     static let compilerBookmark = "compilerBookmark"
+    /// The assistant's model, as the user last picked it.
+    static let agentModel = "agentModel"
     /// Estimated USD at which one run of the assistant stops.
     static let agentBudget = "agentBudget"
     static let agentShowsCost = "agentShowsCost"

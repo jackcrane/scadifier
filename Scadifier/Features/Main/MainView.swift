@@ -12,11 +12,16 @@ struct MainView: View {
                 // Wide enough to hold a conversation.
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
         } detail: {
-            SplitPanes {
-                EditorPane(controller: workspace.editor)
-            } trailing: {
-                ViewerPane(viewer: workspace.viewer)
+            VStack(spacing: 0) {
+                // Between the title bar and the panes, always.
+                Divider()
+                SplitPanes {
+                    EditorPane(controller: workspace.editor)
+                } trailing: {
+                    ViewerPane(viewer: workspace.viewer)
+                }
             }
+            .background(WithoutTitlebarSeparator())
         }
         .frame(minWidth: 820, minHeight: 450)
         .focusedSceneValue(\.viewer, workspace.viewer)

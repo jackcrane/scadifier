@@ -87,7 +87,7 @@ struct ComposerView: View {
     /// A menu rather than a picker, which cannot be colored to match the paperclip.
     private var picker: some View {
         Menu {
-            Picker("Model", selection: $model.modelID) {
+            Picker("Model", selection: Binding(get: { model.modelID }, set: { model.chooseModel($0) })) {
                 Section("Model") {
                     ForEach(model.models) { info in
                         Text(info.name).tag(info.id)

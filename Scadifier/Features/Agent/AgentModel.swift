@@ -32,8 +32,8 @@ final class AgentModel {
     var search = ""
     var showsArchived = false
 
-    /// The picker's choice. Every new conversation starts with the default again.
-    var modelID = ""
+    /// What the picker shows: an open conversation's model, or the user's choice.
+    private(set) var modelID = ""
     @ObservationIgnored private var defaultModelID = ""
 
     @ObservationIgnored let account: AccountModel
@@ -44,6 +44,18 @@ final class AgentModel {
     init(project: any AgentProject, account: AccountModel = .shared) {
         self.project = project
         self.account = account
+    }
+
+    /// The user's own pick, which new conversations start with from now on.
+    func chooseModel(_ id: String) {
+        modelID = id
+        UserDefaults.standard.set(id, forKey: PreferenceKey.agentModel)
+    }
+
+    /// The last pick if it is still offered, otherwise the server's default.
+    private var preferredModelID: String {
+        let chosen = UserDefaults.standard.string(forKey: PreferenceKey.agentModel)
+        return models.first { $0.id == chosen }?.id ?? defaultModelID
     }
 
     var model: AgentModelInfo? { models.first { $0.id == modelID } }
@@ -151,7 +163,7 @@ final class AgentModel {
             let answer = try await client.json("GET", "models")
             models = (answer["models"]?.arrayValue ?? []).compactMap(AgentModelInfo.init(wire:))
             defaultModelID = answer["default"]?.stringValue ?? models.first?.id ?? ""
-            if model == nil { modelID = defaultModelID }
+            if model == nil { modelID = preferredModelID }
             failure = nil
         } catch {
             failure = error.localizedDescription
@@ -163,7 +175,7 @@ final class AgentModel {
     /// Nothing is made until the first message is sent.
     func newChat() {
         thread = nil
-        modelID = defaultModelID
+        modelID = preferredModelID
         failure = nil
     }
 

@@ -105,6 +105,11 @@ nonisolated enum ProjectText {
         return numbered(b, from: start + 1 - around, through: min(last + around, start + 120))
     }
 
+    static func lineChanges(from old: String, to new: String) -> (added: Int, removed: Int) {
+        let difference = lines(of: new).difference(from: lines(of: old))
+        return (difference.insertions.count, difference.removals.count)
+    }
+
     /// Top-level parameters and the signatures of modules and functions.
     static func outline(of text: String) -> [String] {
         var result: [String] = []
