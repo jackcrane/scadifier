@@ -24,7 +24,7 @@ final class GutterView: NSView {
 
     /// Width of the column of line numbers.
     private func numberWidth(_ editor: EditorController) -> CGFloat {
-        let digits = max(3, String(editor.lines.lineCount).count)
+        let digits = max(2, String(editor.lines.lineCount).count)
         let digit = ("0" as NSString).size(withAttributes: [.font: numberFont(editor)]).width
         return (CGFloat(digits) * digit).rounded(.up)
     }
