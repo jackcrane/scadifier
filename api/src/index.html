@@ -4,44 +4,60 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Scadifier</title>
+    <style>
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body { font-family: system-ui, sans-serif; max-width: 20rem; margin: 3rem auto; padding: 0 1rem; }
+      label { display: block; margin-bottom: 0.75rem; }
+      input { display: block; width: 100%; margin-top: 0.25rem; padding: 0.4rem; }
+      button { padding: 0.3rem 0.8rem; }
+      dd { margin: 0 0 0.75rem; overflow-wrap: anywhere; }
+    </style>
   </head>
   <body>
-    <h1>Scadifier</h1>
-    <p id="error" role="alert"></p>
+    <main>
+      <h1>Scadifier</h1>
+      <h2 id="subtitle"></h2>
+      <p id="error" role="alert"></p>
 
-    <div id="signed-out" hidden>
-      <h2>Log in</h2>
-      <form id="login">
-        <p><label>Email <input name="email" type="email" autocomplete="email" required /></label></p>
-        <p><label>Password <input name="password" type="password" autocomplete="current-password" required /></label></p>
-        <p><button>Log in</button></p>
+      <form id="login" hidden>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
+        <button>Log in</button>
+        <p>No account? <button type="button" data-show="register">Register</button></p>
       </form>
 
-      <h2>Register</h2>
-      <form id="register">
-        <p><label>Name <input name="name" autocomplete="name" required /></label></p>
-        <p><label>Email <input name="email" type="email" autocomplete="email" required /></label></p>
-        <p><label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required /></label></p>
-        <p><button>Register</button></p>
+      <form id="register" hidden>
+        <label>Name <input name="name" autocomplete="name" required /></label>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
+        <button>Create account</button>
+        <p>Have an account? <button type="button" data-show="login">Log in</button></p>
       </form>
-    </div>
 
-    <div id="signed-in" hidden>
-      <dl>
-        <dt>Name</dt>
-        <dd id="name"></dd>
-        <dt>Email</dt>
-        <dd id="email"></dd>
-        <dt>User ID</dt>
-        <dd id="id"></dd>
-        <dt>Joined</dt>
-        <dd id="joined"></dd>
-      </dl>
-      <button id="logout">Log out</button>
-    </div>
+      <section id="account" hidden>
+        <dl>
+          <dt>Name</dt>
+          <dd id="name"></dd>
+          <dt>Email</dt>
+          <dd id="email"></dd>
+          <dt>User ID</dt>
+          <dd id="id"></dd>
+          <dt>Joined</dt>
+          <dd id="joined"></dd>
+        </dl>
+        <button id="logout">Log out</button>
+      </section>
+    </main>
 
     <script>
       const $ = (id) => document.getElementById(id);
+      const subtitles = { login: "Log in to your account", register: "Create an account", account: "Your account" };
+
+      function show(view) {
+        for (const id in subtitles) $(id).hidden = id !== view;
+        $("subtitle").textContent = subtitles[view];
+      }
 
       async function api(path, body) {
         const response = await fetch(`/api/auth/${path}`, {
@@ -56,21 +72,23 @@
 
       async function render() {
         const user = (await api("get-session"))?.user;
-        $("signed-out").hidden = !!user;
-        $("signed-in").hidden = !user;
         $("name").textContent = user?.name ?? "";
         $("email").textContent = user?.email ?? "";
         $("id").textContent = user?.id ?? "";
-        $("joined").textContent = user ? new Date(user.createdAt).toLocaleString() : "";
+        $("joined").textContent = user ? new Date(user.createdAt).toLocaleDateString(undefined, { dateStyle: "long" }) : "";
+        show(user ? "account" : "login");
       }
 
-      async function run(action) {
+      async function run(button, action) {
         $("error").textContent = "";
+        if (button) button.disabled = true;
         try {
           await action();
           await render();
         } catch (error) {
           $("error").textContent = error.message;
+        } finally {
+          if (button) button.disabled = false;
         }
       }
 
@@ -78,17 +96,25 @@
         $(id).addEventListener("submit", (event) => {
           event.preventDefault();
           const form = event.target;
-          run(async () => {
+          run(event.submitter, async () => {
             await api(path, Object.fromEntries(new FormData(form)));
             form.reset();
           });
         });
       }
 
+      for (const button of document.querySelectorAll("[data-show]")) {
+        button.addEventListener("click", () => {
+          $("error").textContent = "";
+          show(button.dataset.show);
+        });
+      }
+
       handle("login", "sign-in/email");
       handle("register", "sign-up/email");
-      $("logout").addEventListener("click", () => run(() => api("sign-out", {})));
-      run(async () => {});
+      $("logout").addEventListener("click", (event) => run(event.target, () => api("sign-out", {})));
+      show("login");
+      run(null, async () => {});
     </script>
   </body>
 </html>
