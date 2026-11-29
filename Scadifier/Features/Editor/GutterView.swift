@@ -5,6 +5,9 @@ final class GutterView: NSView {
     weak var editor: EditorController?
 
     private static let markerWidth: CGFloat = 14
+    /// Room between the diagnostic markers and the numbers, so that a line with a
+    /// marker can still be clicked to highlight it.
+    private static let highlightWidth: CGFloat = 10
     private static let foldWidth: CGFloat = 12
     private static let tagColor = NSColor(srgbRed: 1, green: 0.4, blue: 0, alpha: 1)  // #ff6600
 
@@ -16,9 +19,14 @@ final class GutterView: NSView {
     /// Width needed for the current number of lines.
     var preferredWidth: CGFloat {
         guard let editor else { return 0 }
+        return Self.markerWidth + Self.highlightWidth + numberWidth(editor) + 6 + Self.foldWidth
+    }
+
+    /// Width of the column of line numbers.
+    private func numberWidth(_ editor: EditorController) -> CGFloat {
         let digits = max(3, String(editor.lines.lineCount).count)
         let digit = ("0" as NSString).size(withAttributes: [.font: numberFont(editor)]).width
-        return Self.markerWidth + (CGFloat(digits) * digit).rounded(.up) + 6 + Self.foldWidth
+        return (CGFloat(digits) * digit).rounded(.up)
     }
 
     private func numberFont(_ editor: EditorController) -> NSFont {
@@ -184,10 +192,12 @@ final class GutterView: NSView {
             .first { point.y >= $0.rect.minY && point.y < $0.rect.maxY }
     }
 
-    /// Whether a click here marks the line, rather than folding it or showing its
-    /// diagnostics.
+    /// Whether a click here marks the line: left of the numbers, and clear of any
+    /// diagnostic marker.
     private func togglesHighlight(at point: NSPoint, hasMarker: Bool) -> Bool {
-        point.x < bounds.width - Self.foldWidth - 2 && !(hasMarker && point.x <= Self.markerWidth)
+        guard let editor else { return false }
+        let numbers = bounds.width - Self.foldWidth - 3 - numberWidth(editor)
+        return point.x < numbers && !(hasMarker && point.x <= Self.markerWidth)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -200,7 +210,8 @@ final class GutterView: NSView {
             // A popover only opens for a rectangle inside its view.
             let marker = NSRect(x: 0, y: row.rect.minY, width: Self.markerWidth, height: row.rect.height)
             editor.showDiagnostics(onLine: row.line, relativeTo: marker, of: self)
-        } else if !editor.toggleHighlight(onLine: row.line) {
+        } else if !togglesHighlight(at: point, hasMarker: false) || !editor.toggleHighlight(onLine: row.line)
+        {
             editor.selectLine(row.line)
         }
     }
