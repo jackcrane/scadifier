@@ -16,12 +16,19 @@ final class AccountModel {
     private(set) var failure: String?
 
     @ObservationIgnored private let client: AccountClient?
-    @ObservationIgnored private let store: CredentialStore?
+    @ObservationIgnored private let store: (any CredentialStoring)?
     @ObservationIgnored private var credentials: AccountCredentials?
 
-    init(server: URL? = AccountPage.url) {
-        client = server.map(AccountClient.init)
-        store = server.map(CredentialStore.init)
+    convenience init(server: URL? = AccountPage.url) {
+        self.init(
+            client: server.map { AccountClient(server: $0) },
+            store: server.map { CredentialStore(server: $0) }
+        )
+    }
+
+    init(client: AccountClient?, store: (any CredentialStoring)?) {
+        self.client = client
+        self.store = store
         credentials = store?.load()
         isLoggedIn = credentials != nil
     }

@@ -12,7 +12,8 @@
     "db:migrate": "node --env-file-if-exists=.env src/db/migrate.js",
     "db:generate": "drizzle-kit generate",
     "auth:generate": "auth generate --config src/auth.js --output src/db/schema.js --yes",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test --test-timeout=30000 \"test/**/*.test.js\""
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -26,6 +27,7 @@
     "auth": "^1.7.29",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.16.0",
-    "globals": "^17.14.0"
+    "globals": "^17.14.0",
+    "jose": "^6.2.18"
   }
 }

@@ -43,8 +43,13 @@ struct WebView: NSViewRepresentable {
         ) {
             // Only the account page itself may log the app in.
             let origin = message.frameInfo.securityOrigin
-            guard message.frameInfo.isMainFrame, origin.protocol == url.scheme,
-                origin.host == url.host(), origin.port == url.port ?? 0,
+            guard message.frameInfo.isMainFrame,
+                AccountPage.hasOrigin(
+                    scheme: origin.protocol,
+                    host: origin.host,
+                    port: origin.port,
+                    of: url
+                ),
                 let token = message.body as? String, !token.isEmpty
             else { return }
             onToken(token)

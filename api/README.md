@@ -14,6 +14,16 @@ npm run dev
 
 Then open http://localhost:3000 to register and log in.
 
+## Test
+
+```sh
+npm test
+```
+
+Needs a running Postgres, where it creates a throwaway database and drops it
+afterward. It uses `postgres://localhost:5432/postgres` unless
+`TEST_DATABASE_URL` says otherwise, and never reads `.env`.
+
 ## Deploy
 
 Build the `Dockerfile` in this folder. The container applies pending migrations,

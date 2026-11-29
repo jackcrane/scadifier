@@ -15,9 +15,15 @@ struct AccountClient {
     }
 
     let server: URL
+    private let session: URLSession
+
+    init(server: URL, session: URLSession = Self.cookieless) {
+        self.server = server
+        self.session = session
+    }
 
     /// No cookies: the token alone says who is asking.
-    private static let session: URLSession = {
+    static let cookieless: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -57,7 +63,7 @@ struct AccountClient {
             request.httpBody = Data("{}".utf8)
         }
 
-        let (data, response) = try await Self.session.data(for: request)
+        let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 { throw Failure.sessionEnded }
         guard (200..<300).contains(status) else { throw Failure.server(status: status) }

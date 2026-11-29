@@ -1,8 +1,15 @@
 import Foundation
 import Security
 
+/// Where the tokens are kept between launches.
+protocol CredentialStoring {
+    func load() -> AccountCredentials?
+    func save(_ credentials: AccountCredentials) throws
+    func delete()
+}
+
 /// Keeps the tokens in the Keychain, separately for each server.
-struct CredentialStore {
+struct CredentialStore: CredentialStoring {
     let server: URL
 
     private var query: [CFString: Any] {
