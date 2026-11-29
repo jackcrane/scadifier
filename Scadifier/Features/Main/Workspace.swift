@@ -174,7 +174,7 @@ final class Workspace {
 
     func open(recent entry: RecentFiles.Entry) {
         guard let url = RecentFiles.shared.resolve(entry) else {
-            RecentFiles.shared.remove(entry)
+            RecentFiles.shared.forget(path: entry.path)
             Self.report(CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: entry.path]))
             return
         }
@@ -187,33 +187,66 @@ final class Workspace {
     @discardableResult
     func save(_ tab: DocumentTab) -> Bool {
         guard let url = tab.url else { return saveAs(tab) }
-        if tab.changedOnDisk {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "“\(tab.name)” was changed by another application.")
-            alert.informativeText = String(localized: "Saving replaces those changes with what is here.")
-            alert.addButton(withTitle: String(localized: "Cancel"))
-            alert.addButton(withTitle: String(localized: "Save Anyway"))
-            guard alert.runModal() == .alertSecondButtonReturn else { return false }
-        }
+        guard confirmReplacingChanges(to: tab) else { return false }
         return write(tab, to: url)
+    }
+
+    /// `true` unless something else has written the file and the user minds.
+    private func confirmReplacingChanges(to tab: DocumentTab) -> Bool {
+        guard tab.changedOnDisk else { return true }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "“\(tab.name)” was changed by another application.")
+        alert.informativeText = String(localized: "Saving replaces those changes with what is here.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Save Anyway"))
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     @discardableResult
     func saveAs(_ tab: DocumentTab) -> Bool {
+        guard let url = chooseDestination(for: tab, to: NSSavePanel()) else { return false }
+        return write(tab, to: url)
+    }
+
+    /// A double click on a tab: a first save, or else a new name for the file.
+    func saveOrRename(_ tab: DocumentTab) {
+        select(tab)
+        guard let old = tab.url else {
+            saveAs(tab)
+            return
+        }
         let panel = NSSavePanel()
+        panel.title = String(localized: "Rename")
+        panel.prompt = String(localized: "Rename")
+        guard confirmReplacingChanges(to: tab),
+            let url = chooseDestination(for: tab, to: panel)
+        else { return }
+        do {
+            try tab.rename(to: url)
+        } catch {
+            Self.report(error)
+        }
+        // It may have failed only to remove the old file, with the new one written.
+        guard let now = tab.url, now.path != old.path else { return }
+        RecentFiles.shared.forget(path: old.path)
+        RecentFiles.shared.note(now)
+        follow(tab, with: agent)
+    }
+
+    private func chooseDestination(for tab: DocumentTab, to panel: NSSavePanel) -> URL? {
         panel.allowedContentTypes = Self.fileTypes
         panel.nameFieldStringValue = tab.url?.lastPathComponent ?? "\(tab.name).scad"
         panel.directoryURL = tab.url?.deletingLastPathComponent()
-        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
         // Two tabs on one file would overwrite each other.
         if let other = Self.all.flatMap(\.tabs).first(where: { $0.id != tab.id && $0.isFile(at: url) }) {
             let alert = NSAlert()
             alert.messageText = String(localized: "“\(other.name)” is open in another tab.")
             alert.informativeText = String(localized: "Close it first, or save under another name.")
             alert.runModal()
-            return false
+            return nil
         }
-        return write(tab, to: url)
+        return url
     }
 
     private func write(_ tab: DocumentTab, to url: URL) -> Bool {

@@ -40,7 +40,8 @@ Config/         Build settings (.xcconfig), Info.plist, entitlements
 
 Each window holds several `.scad` files, as tabs in the title bar. The File menu
 has New (⌘N), New Window (⇧⌘N), Open (⌘O), Open Recent, Close (⌘W), Save (⌘S)
-and Save As (⇧⌘S); ⌃Tab moves between tabs.
+and Save As (⇧⌘S); ⌃Tab moves between tabs. Double-clicking a tab saves a new file,
+or renames a saved one, which keeps its conversations.
 
 An assistant conversation belongs to the file it was first used on. While another
 file is in front it can be read but not written to. A first save keeps a file's

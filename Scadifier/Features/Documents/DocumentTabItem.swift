@@ -5,6 +5,8 @@ struct DocumentTabItem: View {
     let tab: DocumentTab
     let isSelected: Bool
     let select: () -> Void
+    /// A double click: save, or rename what is saved.
+    let rename: () -> Void
     let close: () -> Void
 
     @State private var isHovered = false
@@ -24,6 +26,9 @@ struct DocumentTabItem: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // Alongside, so that a single click selects without waiting for a second.
+            .simultaneousGesture(TapGesture(count: 2).onEnded(rename))
+            .accessibilityAction(named: tab.url == nil ? Text("Save") : Text("Rename"), rename)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityValue(tab.isEdited ? Text("Edited") : Text(verbatim: ""))
             // A dot for unsaved changes, which gives way to the close button.

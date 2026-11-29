@@ -44,8 +44,8 @@ final class RecentFiles {
         )
     }
 
-    func remove(_ entry: Entry) {
-        entries.removeAll { $0.path == entry.path }
+    func forget(path: String) {
+        entries.removeAll { $0.path == path }
         save()
     }
 

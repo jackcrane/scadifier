@@ -24,6 +24,13 @@ struct FileIdentity {
         return id
     }
 
+    /// So that another file made at the same path later is not taken for this one.
+    func forget(_ url: URL) {
+        var all = known
+        all[Self.path(of: url)] = nil
+        defaults.set(all, forKey: PreferenceKey.fileIdentities)
+    }
+
     func assign(_ id: String, to url: URL) {
         var all = known
         all[Self.path(of: url)] = id

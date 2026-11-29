@@ -108,6 +108,43 @@ final class DocumentTab: Identifiable {
         isEdited = false
     }
 
+    /// Saves under another name and does away with the old one. It stays the same
+    /// file, and keeps its conversations.
+    func rename(to destination: URL) throws {
+        guard let old = url, old.path != destination.path else { return try save(to: destination) }
+        let identity = FileIdentity()
+        // Only the capitals differ, on a disk that ignores them: both names are one file.
+        if Self.isSameItem(old, destination) {
+            guard Darwin.rename(old.path, destination.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            identity.forget(old)
+            identity.assign(fileID, to: destination)
+            url = destination
+            return try save(to: destination)
+        }
+        let accessed = destination.startAccessingSecurityScopedResource()
+        let text = String(decoding: Data(editor.text.utf8), as: UTF8.self)
+        do {
+            try Data(text.utf8).write(to: destination, options: .atomic)
+        } catch {
+            if accessed { destination.stopAccessingSecurityScopedResource() }
+            throw error
+        }
+        identity.forget(old)
+        identity.assign(fileID, to: destination)
+        url = destination
+        savedText = text
+        savedDate = Self.modificationDate(of: destination)
+        isEdited = false
+        // Last, so that there is never no copy. The old permission is needed for it.
+        defer {
+            release()
+            self.accessed = accessed ? destination : nil
+        }
+        try FileManager.default.removeItem(at: old)
+    }
+
     /// Gives back the sandbox's permission, once the tab is closed.
     func release() {
         accessed?.stopAccessingSecurityScopedResource()
@@ -117,6 +154,13 @@ final class DocumentTab: Identifiable {
     private func textChanged() {
         let edited = !editor.matches(savedText)
         if edited != isEdited { isEdited = edited }
+    }
+
+    private static func isSameItem(_ first: URL, _ second: URL) -> Bool {
+        func item(_ url: URL) -> NSObject? {
+            (try? FileManager.default.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? NSObject
+        }
+        return item(first).map { $0 == item(second) } ?? false
     }
 
     private static func modificationDate(of url: URL) -> Date? {

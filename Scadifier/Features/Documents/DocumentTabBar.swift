@@ -13,12 +13,14 @@ struct DocumentTabBar: View {
                 .font(.headline)
                 .padding(.horizontal, 12)
                 .frame(height: Self.tabHeight)
-            HStack(spacing: 2) {
+            // By their bottoms: centering would lift the selected tab off the rule.
+            HStack(alignment: .bottom, spacing: 2) {
                 ForEach(workspace.tabs) { tab in
                     DocumentTabItem(
                         tab: tab,
                         isSelected: tab.id == workspace.activeTab.id,
                         select: { workspace.select(tab) },
+                        rename: { workspace.saveOrRename(tab) },
                         close: { workspace.close(tab) }
                     )
                 }
