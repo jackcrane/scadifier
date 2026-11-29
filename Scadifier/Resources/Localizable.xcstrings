@@ -52,6 +52,9 @@
         }
       }
     },
+    "%lld images" : {
+
+    },
     "%lld lines added, %lld removed" : {
       "localizations" : {
         "en" : {
@@ -66,6 +69,9 @@
 
     },
     "•" : {
+
+    },
+    "1 image" : {
 
     },
     "2D shapes have no wall thickness." : {
@@ -456,6 +462,9 @@
     "Remove" : {
 
     },
+    "Remove Markup" : {
+
+    },
     "Rename" : {
 
     },
@@ -685,6 +694,9 @@
 
     },
     "You decide" : {
+
+    },
+    "Your markup" : {
 
     },
     "Your markup will be sent" : {

@@ -91,7 +91,6 @@ struct AISidebarView: View {
                 .padding(.horizontal, 8)
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
-            .withoutScrollEdgeEffect()
             .onScrollGeometryChange(for: ScrollPosition.self) { geometry in
                 ScrollPosition(
                     offset: geometry.contentOffset.y,

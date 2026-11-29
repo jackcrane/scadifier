@@ -10,9 +10,10 @@ struct SidebarView: View {
     var body: some View {
         panel
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background {
-                if selection == .ai { Color.sidebarGray.ignoresSafeArea() }
-            }
+            // The same gray behind every tab, and behind the bar above them.
+            .background { Color.sidebarGray.ignoresSafeArea() }
+            // Ours is the only glass.
+            .withoutScrollEdgeEffect()
             // Over the panel rather than above it, so what scrolls shows through.
             .safeAreaInset(edge: .top, spacing: 0) {
                 // One pane of glass for the tabs and what belongs under them.

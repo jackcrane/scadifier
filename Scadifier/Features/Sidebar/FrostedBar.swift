@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Color {
-    /// The sidebar's one gray, behind the conversation and its bars alike. Spelled
+    /// The sidebar's one gray, behind every panel and its bars alike. Spelled
     /// out, as the system's window background is white from macOS 26.
     static let sidebarGray = ThemeColor(0xEEEEF0, 0x242426).color
 }
