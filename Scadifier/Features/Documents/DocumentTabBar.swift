@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The sidebar's button and the app's name, then the open files as tabs, each as
+/// The app's name, then the open files as tabs, each as
 /// wide as its name. Tabs there is no room for are scrolled to. The selected tab
 /// opens onto the panes below it.
 struct DocumentTabBar: View {
@@ -10,16 +10,10 @@ struct DocumentTabBar: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            Button("Toggle Sidebar", systemImage: "sidebar.left") { workspace.toggleSidebar() }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .help("Show or hide the sidebar")
-                .frame(width: 28, height: Self.tabHeight)
-                .padding(.leading, 4)
             Text(verbatim: "Scadifier")
                 .font(.headline)
                 .fixedSize()
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 12)
                 .frame(height: Self.tabHeight)
             // As they are while they fit, so that the plus follows the last one.
             ViewThatFits(in: .horizontal) {
