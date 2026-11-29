@@ -11,6 +11,8 @@
         static func thread(model: String) -> LocalThread {
             var summary = ThreadSummary(id: id, model: model, thinkingLevel: "standard")
             summary.title = "Sample: headphone hook"
+            summary.tokens = 86_400
+            summary.costMicroUSD = 112_000
             var thread = LocalThread(summary: summary)
 
             func user(_ text: String) {

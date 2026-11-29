@@ -90,6 +90,9 @@ nonisolated struct ThreadSummary: Sendable, Equatable, Identifiable, Codable {
     var messageCount = 0
     var snippet: String?
     var costMicroUSD = 0
+    /// Every token of the conversation, cached or not. Optional, as conversations
+    /// saved before it was counted have none.
+    var tokens: Int?
 
     var displayTitle: String { title ?? String(localized: "New conversation") }
 
@@ -115,7 +118,11 @@ nonisolated struct ThreadSummary: Sendable, Equatable, Identifiable, Codable {
         lastOutcome = wire["last_outcome"]?.stringValue
         messageCount = wire["message_count"]?.intValue ?? 0
         snippet = wire["snippet"]?.stringValue
-        costMicroUSD = wire["usage_totals"]?["cost_micro_usd"]?.intValue ?? 0
+        let totals = wire["usage_totals"]
+        costMicroUSD = totals?["cost_micro_usd"]?.intValue ?? 0
+        tokens = ["input", "output", "cache_read", "cache_write"].reduce(0) {
+            $0 + (totals?[$1]?.intValue ?? 0)
+        }
     }
 }
 

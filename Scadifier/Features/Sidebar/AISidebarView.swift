@@ -190,28 +190,33 @@ struct AISidebarView: View {
         .foregroundStyle(.secondary)
     }
 
-    /// How long the run has taken and what it has used and cost, ticking while it goes.
+    /// How long the last prompt took, ticking while it runs, then what the whole
+    /// conversation has used and cost.
     @ViewBuilder private var runLine: some View {
-        if let run = model.run, run.threadID == model.thread?.summary.id {
-            TimelineView(.periodic(from: run.started, by: 1)) { context in
-                Text(summary(of: run, at: run.ended ?? context.date))
-                    .font(ChatStyle.detail.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        if let summary = model.thread?.summary {
+            let run = model.run.flatMap { $0.threadID == summary.id ? $0 : nil }
+            if run != nil || (summary.tokens ?? 0) > 0 {
+                TimelineView(.periodic(from: run?.started ?? .now, by: 1)) { context in
+                    Text(line(for: summary, run: run, now: context.date))
+                        .font(ChatStyle.detail.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
     }
 
-    private func summary(of run: AgentModel.Run, at end: Date) -> String {
-        let seconds = Int(end.timeIntervalSince(run.started))
-        let elapsed = Duration.seconds(max(seconds, 0)).formatted(.time(pattern: .minuteSecond))
-        let tokens = model.progress.inputTokens + model.progress.outputTokens
-        var parts = [
-            elapsed, String(localized: "\(tokens.formatted(.number.notation(.compactName))) tokens"),
-        ]
-        if showsCost, model.progress.costMicroUSD > 0 {
-            let cost = (Double(model.progress.costMicroUSD) / 1_000_000).formatted(.currency(code: "USD"))
+    private func line(for summary: ThreadSummary, run: AgentModel.Run?, now: Date) -> String {
+        var parts: [String] = []
+        if let run {
+            let seconds = Int((run.ended ?? now).timeIntervalSince(run.started))
+            parts.append(Duration.seconds(max(seconds, 0)).formatted(.time(pattern: .minuteSecond)))
+        }
+        let tokens = (summary.tokens ?? 0).formatted(.number.notation(.compactName))
+        parts.append(String(localized: "\(tokens) tokens"))
+        if showsCost, summary.costMicroUSD > 0 {
+            let cost = (Double(summary.costMicroUSD) / 1_000_000).formatted(.currency(code: "USD"))
             parts.append(String(localized: "est. \(cost)"))
         }
         return parts.joined(separator: " · ")

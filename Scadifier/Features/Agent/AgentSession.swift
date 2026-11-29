@@ -492,6 +492,7 @@ final class AgentSession {
         progress.outputTokens += count("output_tokens")
         progress.costMicroUSD += count("cost_micro_usd")
         thread.summary.costMicroUSD += count("cost_micro_usd")
+        thread.summary.tokens = (thread.summary.tokens ?? 0) + input + count("output_tokens")
     }
 
     private actor Latest {

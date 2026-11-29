@@ -18,7 +18,6 @@ final class AgentModel {
     private(set) var thread: LocalThread?
     private(set) var streaming: StreamAccumulator?
     private(set) var status: String?
-    private(set) var progress = AgentSession.Progress()
     /// The last run: whose it was, when it began and, once over, when it ended.
     private(set) var run: Run?
     /// A made-up conversation is on screen, for looking at. Nothing can be sent.
@@ -148,13 +147,11 @@ final class AgentModel {
         isSample = false
         thread = nil
         failure = nil
-        progress = AgentSession.Progress()
     }
 
     func open(_ id: String) async {
         isSample = false
         failure = nil
-        progress = AgentSession.Progress()
         if id == runningThreadID, let session {
             thread = session.thread
             return
@@ -264,12 +261,6 @@ final class AgentModel {
                 started: .now.addingTimeInterval(-seconds),
                 ended: .now
             )
-            progress = AgentSession.Progress(
-                costMicroUSD: 41_000,
-                inputTokens: 32_800,
-                outputTokens: 1_600,
-                contextTokens: 9_000
-            )
         }
     #endif
 
@@ -345,13 +336,10 @@ final class AgentModel {
         thread = local
         runningThreadID = id
         run = Run(threadID: id, started: .now)
-        progress = AgentSession.Progress()
         self.session = session
         failure = nil
-        session.onChange = { [weak self, weak session] changed in
-            guard let self else { return }
-            if self.thread?.summary.id == id { self.thread = changed }
-            if let session { self.progress = session.progress }
+        session.onChange = { [weak self] changed in
+            if self?.thread?.summary.id == id { self?.thread = changed }
         }
         session.onStream = { [weak self] in self?.streaming = $0 }
         session.onStatus = { [weak self] in self?.status = $0 }
