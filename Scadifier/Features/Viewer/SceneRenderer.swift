@@ -98,7 +98,7 @@ final class SceneRenderer {
     private var overlayBuffer: MTLBuffer?
     private var edgeBuffer: MTLBuffer?
     /// Set to color the mesh by wall thickness instead of in a render style.
-    private var field: (uniforms: Field, texture: MTLTexture)?
+    private var field: (uniforms: Field, texture: MTLTexture, across: MTLTexture)?
     /// The surface in the small triangles it is colored by, and what rays found.
     private var pieceBuffer: MTLBuffer?
     private var thinBuffer: MTLBuffer?
@@ -220,7 +220,9 @@ final class SceneRenderer {
         edgeBuffer = buffer(mesh.edges)
     }
 
-    private func field(of grid: ThicknessGrid) -> (uniforms: Field, texture: MTLTexture)? {
+    private func field(
+        of grid: ThicknessGrid
+    ) -> (uniforms: Field, texture: MTLTexture, across: MTLTexture)? {
         let descriptor = MTLTextureDescriptor()
         descriptor.textureType = .type3D
         descriptor.pixelFormat = .rg16Unorm
@@ -240,6 +242,20 @@ final class SceneRenderer {
                 bytesPerImage: row * descriptor.height
             )
         }
+        descriptor.pixelFormat = .rgba8Snorm
+        guard let across = device.makeTexture(descriptor: descriptor) else { return nil }
+        let wide = descriptor.width * MemoryLayout<SIMD4<Int8>>.stride
+        grid.across.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return }
+            across.replace(
+                region: MTLRegionMake3D(0, 0, 0, descriptor.width, descriptor.height, descriptor.depth),
+                mipmapLevel: 0,
+                slice: 0,
+                withBytes: base,
+                bytesPerRow: wide,
+                bytesPerImage: wide * descriptor.height
+            )
+        }
         let size = SIMD3<Float>(grid.counts) * grid.cellSize
         let colors = ThicknessColors.stops.map { SIMD4($0.x, $0.y, $0.z, 1) }
         let uniforms = Field(
@@ -248,9 +264,14 @@ final class SceneRenderer {
             low: colors[0],
             middle: colors[1],
             high: colors[2],
-            thin: SIMD4(grid.thinLimit, 1 / max(grid.maximumThickness, .leastNormalMagnitude), 0, 0)
+            thin: SIMD4(
+                grid.thinLimit,
+                1 / max(grid.maximumThickness, .leastNormalMagnitude),
+                0,
+                0
+            )
         )
-        return (uniforms, texture)
+        return (uniforms, texture, across)
     }
 
     private func buffer<Element>(_ elements: [Element]) -> MTLBuffer? {
@@ -488,7 +509,7 @@ final class SceneRenderer {
 
     /// The model's surface in thickness colors and, when it is cut, the face of the cut.
     private func drawThickness(
-        _ field: (uniforms: Field, texture: MTLTexture),
+        _ field: (uniforms: Field, texture: MTLTexture, across: MTLTexture),
         with encoder: MTLRenderCommandEncoder
     ) {
         guard let meshBuffer else { return }
@@ -498,6 +519,7 @@ final class SceneRenderer {
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Field>.stride, index: 2)
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<Field>.stride, index: 2)
         encoder.setFragmentTexture(field.texture, index: 0)
+        encoder.setFragmentTexture(field.across, index: 1)
         encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)
         func surface(_ pipeline: MTLRenderPipelineState, _ depth: MTLDepthStencilState) {
             encoder.setRenderPipelineState(pipeline)

@@ -5,6 +5,8 @@ nonisolated struct VisiblePoint: Sendable, Equatable {
     var position: SIMD3<Float>
     /// Into the model from a point of its surface; `nil` on the face of a cut.
     var inward: SIMD3<Float>?
+    /// Which way the face of a cut looks, for a point on one.
+    var cut: SIMD3<Float>?
 }
 
 nonisolated extension ThicknessGrid {
@@ -28,7 +30,7 @@ nonisolated extension ThicknessGrid {
         let isOnFace =
             cut > 0 && crossings.reduce(0) { $1.distance > cut ? $0 + $1.direction : $0 } != 0
 
-        let face = VisiblePoint(position: origin + ray * cut, inward: nil)
+        let face = VisiblePoint(position: origin + ray * cut, inward: nil, cut: normal)
         if section.isSliceOnly {
             return isOnFace ? face : nil
         }

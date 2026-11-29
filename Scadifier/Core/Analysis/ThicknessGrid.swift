@@ -12,6 +12,8 @@ nonisolated struct ThicknessGrid: Sendable {
         var index: SIMD3<Int32>
         /// From the cube's center to the closest point of the surface.
         var distance: Float
+        /// Into the model from the closest wall: the way across it.
+        var inward = SIMD3<Float>()
         /// Across the largest fitting sphere that reaches this cube.
         var thickness: Float = 0
     }
@@ -36,6 +38,9 @@ nonisolated struct ThicknessGrid: Sendable {
     var surface = TriangleTree([])
     /// Every cube's thickness, x changing fastest; 0 for cubes with none.
     var field: [Float] = []
+    /// For every cube in or beside the model, the way across its closest wall, in
+    /// `field`'s order, as signed bytes the renderer's texture takes.
+    var across: [SIMD4<Int8>] = []
     /// The surface in small triangles, three vertices to each, for coloring.
     var pieces: [Mesh.Vertex] = []
     /// What a ray found from each of `pieces`' vertices; no less than `thinLimit`
@@ -149,10 +154,13 @@ nonisolated struct ThicknessGrid: Sendable {
         }
 
         // What the coarser grid said about each of this one's cubes.
-        var before: [Float] = []
+        var before: [(thickness: Float, inward: SIMD3<Float>)] = []
         if let previous, partial != nil, !previous.field.isEmpty {
             before = try await inBatches(inside.count) { range in
-                range.map { previous.blend(at: measured.center(of: inside[$0])).thickness ?? 0 }
+                range.map { number in
+                    let center = measured.center(of: inside[number])
+                    return (previous.blend(at: center).thickness ?? 0, previous.inward(at: center))
+                }
             }
         }
 
@@ -195,6 +203,7 @@ nonisolated struct ThicknessGrid: Sendable {
         }
         grid.cells = gathered
         try grid.fitSpheres()
+        grid.spreadAcross()
         grid.finish(thinCubes: try grid.thinCubes())
         return grid
     }
@@ -202,17 +211,20 @@ nonisolated struct ThicknessGrid: Sendable {
     /// Goes only `share` of the way from what a coarser grid said to what has been
     /// measured so far, so the picture changes bit by bit.
     private mutating func move(
-        from before: [Float],
+        from before: [(thickness: Float, inward: SIMD3<Float>)],
         at inside: [SIMD3<Int32>],
         share: Float
     ) {
         var moved = [Float](repeating: 0, count: field.count)
         for (number, index) in inside.enumerated() {
             let slot = slot(index)
-            let (old, new) = (before[number], field[slot])
+            let (old, new) = (before[number].thickness, field[slot])
             moved[slot] = new == 0 ? old : old == 0 ? new : old + (new - old) * share
+            // Cubes not measured yet keep what the coarser grid said.
+            if across[slot] == .zero { across[slot] = Self.packed(before[number].inward) }
         }
         field = moved
+        spreadAcross()
     }
 
     /// Adds the thin walls and gets the result ready to draw.
@@ -242,8 +254,8 @@ nonisolated struct ThicknessGrid: Sendable {
                 let apart = simd_length(SIMD3<Float>(index &- last.index)) * cellSize
                 limit = (last.distance + apart) * 1.001 + cellSize * 1e-3
             }
-            let distance = surface.distance(to: center(of: index), within: limit)
-            result.append(Cell(index: index, distance: distance))
+            let wall = surface.closest(to: center(of: index), within: limit)
+            result.append(Cell(index: index, distance: wall.distance, inward: -wall.normal))
         }
         return result
     }
@@ -258,41 +270,108 @@ nonisolated struct ThicknessGrid: Sendable {
     /// The thickness shown at a point, matching the colors there. `nil` where
     /// nothing near it was measured.
     ///
-    /// Only small spheres reach into a sharp corner, so reading right at a surface
-    /// would show every edge as thin. From a surface this instead looks into the
-    /// wall until it comes out the other side, and takes the most it passes.
-    /// - Parameter inward: from a surface point, into the model; `nil` for a point
-    ///   on the face of a cut, which is read where it is.
-    func thickness(at point: SIMD3<Float>, inward: SIMD3<Float>? = nil) -> Float? {
-        guard let inward else { return blend(at: point).thickness }
-        if let thin = thinThickness(at: point, inward: inward) { return thin }
+    /// Only small spheres reach into a sharp corner, so reading right at one point
+    /// would show every edge as thin. Instead this looks along a line until out of
+    /// the model, and takes the most it passes.
+    ///
+    /// From a surface the line goes straight in. On a cut face it goes straight
+    /// through the face, as it would were that face a surface, so the two look
+    /// alike. A line running along a wall would read whatever is at its end, so a
+    /// cut face also looks across its closest wall and keeps the lesser.
+    /// - Parameters:
+    ///   - inward: from a surface point, into the model; `nil` for a point on the
+    ///     face of a cut.
+    ///   - cut: which way the face of the cut looks.
+    func thickness(
+        at point: SIMD3<Float>,
+        inward: SIMD3<Float>? = nil,
+        cut: SIMD3<Float>? = nil
+    ) -> Float? {
+        if let inward {
+            return thinThickness(at: point, inward: inward) ?? most(from: point, along: inward)
+        }
+        let here = blend(at: point).thickness
+        func through(_ direction: SIMD3<Float>) -> Float? {
+            guard simd_length(direction) > 0.5 else { return nil }
+            return [here, most(from: point, along: direction), most(from: point, along: -direction)]
+                .compactMap { $0 }
+                .max()
+        }
+        let readings = [cut.flatMap(through), through(self.inward(at: point))].compactMap { $0 }
+        return readings.min() ?? here
+    }
+
+    /// The most read going from `point` until out of the model.
+    private func most(from point: SIMD3<Float>, along direction: SIMD3<Float>) -> Float? {
         var best: Float?
         for number in 0...inwardSteps {
-            let sample = blend(at: point + inward * (Float(number) * inwardStep))
-            // The first samples sit on the surface, where little is inside yet.
+            let sample = blend(at: point + direction * (Float(number) * inwardStep))
+            // The first samples may sit on the surface, where little is inside yet.
             if number > 2, sample.inside < 0.5 { break }
             if let thickness = sample.thickness { best = max(best ?? 0, thickness) }
         }
         return best
     }
 
+    /// The way across the wall closest to the cube holding `point`.
+    private func inward(at point: SIMD3<Float>) -> SIMD3<Float> {
+        guard !across.isEmpty else { return .zero }
+        let index = SIMD3<Int32>(((point - origin) / cellSize).rounded(.down))
+        let found = across[slot(simd_clamp(index, SIMD3(repeating: 0), counts &- 1))]
+        return SIMD3(Float(found.x), Float(found.y), Float(found.z)) / 127
+    }
+
+    private static func packed(_ direction: SIMD3<Float>) -> SIMD4<Int8> {
+        let scaled = (direction * 127).rounded(.toNearestOrAwayFromZero)
+        return SIMD4(Int8(scaled.x), Int8(scaled.y), Int8(scaled.z), 0)
+    }
+
+    /// Gives cubes just outside the model their neighbor's direction, since a point
+    /// of the model near its surface can lie in one of them.
+    private mutating func spreadAcross() {
+        let measured = across
+        for slot in measured.indices where measured[slot] != .zero {
+            let index = SIMD3<Int32>(
+                Int32(slot % Int(counts.x)),
+                Int32(slot / Int(counts.x) % Int(counts.y)),
+                Int32(slot / Int(counts.x) / Int(counts.y))
+            )
+            for axis in 0..<3 {
+                for side in [-1, 1] as [Int32] {
+                    var other = index
+                    other[axis] += side
+                    guard other[axis] >= 0, other[axis] < counts[axis] else { continue }
+                    let next = self.slot(other)
+                    if measured[next] == .zero { across[next] = measured[slot] }
+                }
+            }
+        }
+    }
+
+    /// The eight cubes around a point and how much each counts in a blend there, as
+    /// the renderer's texture sampler has it.
+    private func forEachNeighbor(of point: SIMD3<Float>, _ body: (Int, Float) -> Void) {
+        let position = (point - origin) / cellSize - 0.5
+        let base = position.rounded(.down)
+        let part = position - base
+        for corner in 0..<8 {
+            let step = SIMD3<Int32>(Int32(corner & 1), Int32(corner >> 1 & 1), Int32(corner >> 2 & 1))
+            let index = simd_clamp(SIMD3<Int32>(base) &+ step, SIMD3(repeating: 0), counts &- 1)
+            var share: Float = 1
+            for axis in 0..<3 { share *= step[axis] == 1 ? part[axis] : 1 - part[axis] }
+            body(slot(index), share)
+        }
+    }
+
     /// The cubes around a point blended as the renderer's texture sampler does, and
     /// what share of that blend is inside the model.
     fileprivate func blend(at point: SIMD3<Float>) -> (thickness: Float?, inside: Float) {
         guard !field.isEmpty else { return (nil, 0) }
-        let position = (point - origin) / cellSize - 0.5
-        let base = position.rounded(.down)
-        let part = position - base
         var total: Float = 0
         var weight: Float = 0
-        for corner in 0..<8 {
-            let step = SIMD3<Int32>(Int32(corner & 1), Int32(corner >> 1 & 1), Int32(corner >> 2 & 1))
-            let index = simd_clamp(SIMD3<Int32>(base) &+ step, SIMD3(repeating: 0), counts &- 1)
-            let value = field[slot(index)]
-            if value == 0 { continue }
-            var share: Float = 1
-            for axis in 0..<3 { share *= step[axis] == 1 ? part[axis] : 1 - part[axis] }
-            total += value * share
+        forEachNeighbor(of: point) { slot, share in
+            if field[slot] == 0 { return }
+            total += field[slot] * share
             weight += share
         }
         return (weight > 0.001 ? total / weight : nil, weight)
@@ -389,6 +468,8 @@ nonisolated struct ThicknessGrid: Sendable {
             cells[number].thickness = result[slot(cells[number].index)]
         }
         field = result
+        across = [SIMD4<Int8>](repeating: .zero, count: total)
+        for cell in cells { across[slot(cell.index)] = Self.packed(cell.inward) }
     }
 
     /// The cube size that cuts a box of `size` into about `count` cubes.

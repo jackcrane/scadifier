@@ -268,7 +268,7 @@ nonisolated enum ViewerShaders {
             // What a ray found and 1, or zeros where it found no thin wall. Blended
             // apart, so a corner without one does not pull the others' values up.
             float2 thin;
-            // 0 for the face of a cut, which keeps its true colors.
+            // 0 for the face of a cut.
             float lit;
         };
 
@@ -311,35 +311,69 @@ nonisolated enum ViewerShaders {
             Measured out;
             out.world = corners[id].xyz;
             out.position = uniforms.viewProjection * float4(out.world, 1);
-            out.normal = float3(0, 0, 1);
+            // Lit like a surface facing the cut away side, so colors compare.
+            out.normal = (uniforms.view * float4(-uniforms.section.xyz, 0)).xyz;
             out.inward = float3(0);
             out.thin = float2(0);
             out.lit = 0;
             return out;
         }
 
+        // The most read along a line from `from` until out of the model; -1 if none.
+        static float mostAlong(
+            float3 from,
+            float3 direction,
+            constant Field &field,
+            texture3d<float> values
+        ) {
+            constexpr sampler smooth(filter::linear, address::clamp_to_edge);
+            float most = -1;
+            int steps = int(field.origin.w);
+            for (int i = 0; i <= steps; i++) {
+                float3 point = from + direction * (float(i) * field.size.w);
+                float3 place = (point - field.origin.xyz) / field.size.xyz;
+                // Red holds the thickness, green how much of the blend had one.
+                float2 found = values.sample(smooth, place, level(0)).rg;
+                if (i > 2 && found.g < 0.5) break;
+                if (found.g > 0.001) most = max(most, found.r / found.g);
+            }
+            return most;
+        }
+
         fragment float4 thicknessFragment(
             Measured in [[stage_in]],
             constant Uniforms &uniforms [[buffer(1)]],
             constant Field &field [[buffer(2)]],
-            texture3d<float> values [[texture(0)]]
+            texture3d<float> values [[texture(0)]],
+            texture3d<float> acrossWall [[texture(1)]]
         ) {
             if (in.lit != 0 && dot(uniforms.section.xyz, in.world) + uniforms.section.w < 0) {
                 discard_fragment();
             }
             constexpr sampler smooth(filter::linear, address::clamp_to_edge);
-            // A cut face is read where it is. From a surface, look into the wall until
-            // out the other side and take the most passed, or every sharp edge would
-            // read thin. The same as ThicknessGrid.thickness(at:inward:).
-            int steps = in.lit == 0 ? 0 : int(field.origin.w);
-            float t = -1;
-            for (int i = 0; i <= steps; i++) {
-                float3 point = in.world + in.inward * (float(i) * field.size.w);
-                float3 place = (point - field.origin.xyz) / field.size.xyz;
-                // Red holds the thickness, green how much of the blend had one.
-                float2 found = values.sample(smooth, place, level(0)).rg;
-                if (i > 2 && found.g < 0.5) break;
-                if (found.g > 0.001) t = max(t, found.r / found.g);
+            // Read along a line until out of the model, taking the most passed, or
+            // every sharp edge would read thin. The same as
+            // ThicknessGrid.thickness(at:inward:cut:).
+            float t;
+            if (in.lit != 0) {
+                t = mostAlong(in.world, in.inward, field, values);
+            } else {
+                // A cut face: straight through it, as were it a surface, but no more
+                // than across the closest wall, lest the line run along a wall.
+                float3 place = (in.world - field.origin.xyz) / field.size.xyz;
+                float2 here = values.sample(smooth, place, level(0)).rg;
+                float own = here.g > 0.001 ? here.r / here.g : -1;
+                float3 face = uniforms.section.xyz;
+                t = max(own, max(mostAlong(in.world, face, field, values),
+                                 mostAlong(in.world, -face, field, values)));
+                // Not blended: between two walls their ways would cancel out.
+                constexpr sampler exact(filter::nearest, address::clamp_to_edge);
+                float3 across = acrossWall.sample(exact, place, level(0)).xyz;
+                if (length(across) > 0.5) {
+                    float wall = max(own, max(mostAlong(in.world, across, field, values),
+                                              mostAlong(in.world, -across, field, values)));
+                    t = min(t, wall);
+                }
             }
             // A wall thin enough for the ray is what the ray says.
             if (in.lit != 0 && in.thin.y > 0.5) t = saturate(in.thin.x / in.thin.y * field.thin.y);
@@ -348,6 +382,10 @@ nonisolated enum ViewerShaders {
                 : mix(field.middle.rgb, field.high.rgb, t * 2 - 1);
             // Grey where the wall is too thin for any cube to have landed in it.
             if (t < 0) color = float3(0.6);
+            float3 n = normalize(in.normal);
+            if (n.z < 0) n = -n;
+            // Gentler than the model's lighting, so the colors still read true.
+            float light = 0.62 + 0.4 * max(dot(n, normalize(float3(-0.4, 0.55, 0.73))), 0.0);
             if (in.lit == 0) {
                 // The cut face: hatched, in lines as fine as the model's edges.
                 float3 axis = abs(uniforms.section.xyz);
@@ -356,12 +394,8 @@ nonisolated enum ViewerShaders {
                 float away = abs(diagonal - round(diagonal / field.hatch.w) * field.hatch.w);
                 float pixels = away / max(fwidth(diagonal), 1e-6);
                 float cover = saturate(uniforms.lineWidth * 0.5 + 0.5 - pixels);
-                return float4(mix(color, field.hatch.rgb, cover), 1);
+                return float4(mix(color * light, field.hatch.rgb, cover), 1);
             }
-            float3 n = normalize(in.normal);
-            if (n.z < 0) n = -n;
-            // Gentler than the model's lighting, so the colors still read true.
-            float light = 0.62 + 0.4 * max(dot(n, normalize(float3(-0.4, 0.55, 0.73))), 0.0);
             return float4(color * light, 1);
         }
 

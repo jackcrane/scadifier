@@ -98,15 +98,60 @@ struct ThicknessTests {
         #expect(abs(grid.maximumThickness - 8) <= grid.cellSize * 1.001)
     }
 
-    /// Only small spheres reach into a sharp corner, so reading right there says
-    /// thinner than the part is. Looking into the wall from the surface does not.
-    @Test func surfacesNearSharpEdgesReadTheWallBehindThem() async throws {
+    /// Only small spheres reach into a sharp corner, so reading a point alone would
+    /// say thinner than the part is. Reading across the wall does not, whether from
+    /// the surface or from a cut through the same place.
+    @Test func surfacesAndCutsNearSharpEdgesReadTheWallBehindThem() async throws {
         let grid = try await measure(box([0, 0, 0], [10, 10, 10]))
-        let beside = SIMD3<Float>(0.2, 5, 0)
-        let atThePoint = try #require(grid.thickness(at: beside))
-        #expect(atThePoint < 4, "read \(atThePoint) beside an edge")
-        let looking = try #require(grid.thickness(at: beside, inward: [0, 0, 1]))
-        #expect(abs(looking - 10) <= grid.cellSize * 1.001, "read \(looking)")
+        // On the surface beside an edge, and just inside it on a cut.
+        let readings = [
+            grid.thickness(at: [0.2, 5, 0], inward: [0, 0, 1]),
+            grid.thickness(at: [0.2, 5, 0.05]),
+            grid.thickness(at: [0.2, 5, 5]),
+        ]
+        for reading in readings {
+            let thickness = try #require(reading)
+            #expect(abs(thickness - 10) <= grid.cellSize * 1.001, "read \(thickness)")
+        }
+    }
+
+    /// A cut face through a part reads what the surface beside it does.
+    @Test func aCutFaceReadsLikeTheSurfaceBesideIt() async throws {
+        let grid = try await measure(box([0, 0, 0], [10, 10, 2]) + box([0, 0, 5], [10, 10, 13]))
+        for height: Float in [0.3, 1.7, 5.4, 9, 12.6] {
+            // Just inside the side at x = 0, against that side.
+            let surface = try #require(grid.thickness(at: [0, 5, height], inward: [1, 0, 0]))
+            let cut = try #require(grid.thickness(at: [0.05, 5, height], cut: [1, 0, 0]))
+            #expect(abs(cut - surface) <= grid.cellSize / 2, "cut \(cut), side \(surface) at \(height)")
+        }
+    }
+
+    /// A wall that widens along its length must be read across, not along into the
+    /// thick end.
+    @Test func aCutThroughATaperingWallReadsItsWidthThere() async throws {
+        // A wedge, 1 wide at one end and 7 at the other, 30 long and 20 high.
+        var vertices = box([0, 0, 0], [30, 1, 20])
+        for number in vertices.indices where vertices[number].y == 1 {
+            vertices[number].y = 1 + vertices[number].x / 5
+        }
+        let grid = try await measure(vertices)
+        for x: Float in [8, 12, 16] {
+            let width = 1 + x / 5
+            for part: Float in [0.3, 0.5, 0.7] {
+                let thickness = try #require(grid.thickness(at: [x, width * part, 10]))
+                #expect(abs(thickness - width) < 1.2, "read \(thickness) at \(x), width \(width)")
+            }
+        }
+    }
+
+    /// Straight through the face of this cut runs down the fin into the block.
+    @Test func aCutAcrossAFinDoesNotReadTheBlockUnderIt() async throws {
+        // A fin 2 thick standing on a block 8 tall, sharing the face between them.
+        let block = box([0, 0, 0], [20, 20, 8])
+        let fin = box([9, 0, 8], [11, 20, 20])
+        let grid = try await measure(block + fin)
+        let thickness = try #require(grid.thickness(at: [9.5, 10, 16], cut: [0, 0, 1]))
+        #expect(abs(thickness - 2) <= grid.cellSize * 1.5, "read \(thickness)")
     }
 
     /// Looking inward stops at the far side, so a thick part across a gap does not

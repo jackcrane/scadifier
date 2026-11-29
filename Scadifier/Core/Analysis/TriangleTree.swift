@@ -156,9 +156,22 @@ nonisolated struct TriangleTree: Sendable {
 
     /// Distance from `p` to the closest triangle; `limit` if none is closer than that.
     func distance(to p: SIMD3<Float>, within limit: Float = .infinity) -> Float {
-        var best = limit * limit
+        closest(to: p, within: limit).distance
+    }
+
+    /// The closest triangle to `p` as well as how far it is. `normal` is out of its
+    /// front; zero if none is closer than `limit`.
+    func closest(
+        to p: SIMD3<Float>,
+        within limit: Float = .infinity
+    ) -> (distance: Float, normal: SIMD3<Float>) {
+        var best = (squared: limit * limit, triangle: -1)
         if !nodes.isEmpty { search(0, p, &best) }
-        return best.squareRoot()
+        guard best.triangle >= 0 else { return (best.squared.squareRoot(), .zero) }
+        let triangle = triangles[best.triangle]
+        let normal = simd_cross(triangle.b - triangle.a, triangle.c - triangle.a)
+        let length = simd_length(normal)
+        return (best.squared.squareRoot(), length > 0 ? normal / length : .zero)
     }
 
     /// Every triangle the ray passes through, nearest first.
@@ -215,11 +228,12 @@ nonisolated struct TriangleTree: Sendable {
         return nearest
     }
 
-    private func search(_ index: Int, _ p: SIMD3<Float>, _ best: inout Float) {
+    private func search(_ index: Int, _ p: SIMD3<Float>, _ best: inout (squared: Float, triangle: Int)) {
         let node = nodes[index]
         guard let (first, second) = node.children else {
-            for triangle in triangles[node.range] {
-                best = min(best, triangle.distanceSquared(to: p))
+            for number in node.range {
+                let squared = triangles[number].distanceSquared(to: p)
+                if squared < best.squared { best = (squared, number) }
             }
             return
         }
@@ -227,7 +241,7 @@ nonisolated struct TriangleTree: Sendable {
         var near = (first, nodes[first].distanceSquared(to: p))
         var far = (second, nodes[second].distanceSquared(to: p))
         if far.1 < near.1 { swap(&near, &far) }
-        if near.1 < best { search(near.0, p, &best) }
-        if far.1 < best { search(far.0, p, &best) }
+        if near.1 < best.squared { search(near.0, p, &best) }
+        if far.1 < best.squared { search(far.0, p, &best) }
     }
 }

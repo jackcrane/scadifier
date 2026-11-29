@@ -207,7 +207,7 @@ final class WallThicknessModel {
         {
             next = Readout(
                 location: hover.location,
-                thickness: grid.thickness(at: point.position, inward: point.inward)
+                thickness: grid.thickness(at: point.position, inward: point.inward, cut: point.cut)
             )
         }
         if readout != next { readout = next }
