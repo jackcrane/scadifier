@@ -13,6 +13,18 @@ nonisolated enum ContentBlock {
         ["type": "image", "source": ["type": "scadifier_image", "image_id": .string(id)]]
     }
 
+    /// A PDF, kept the same way.
+    static func document(_ id: String, title: String) -> JSONValue {
+        [
+            "type": "document", "title": .string(title),
+            "source": ["type": "scadifier_image", "image_id": .string(id)],
+        ]
+    }
+
+    static func documentTitle(_ block: JSONValue) -> String? {
+        block["type"]?.stringValue == "document" ? block["title"]?.stringValue : nil
+    }
+
     static func toolResult(_ id: String, _ content: [JSONValue], isError: Bool = false) -> JSONValue {
         var block: [String: JSONValue] = [
             "type": "tool_result", "tool_use_id": .string(id), "content": .array(content),
@@ -25,13 +37,25 @@ nonisolated enum ContentBlock {
         block["type"]?.stringValue == "image" ? block["source"]?["image_id"]?.stringValue : nil
     }
 
-    /// Every image a message refers to, including those inside tool results.
-    static func imageIDs(in content: [JSONValue]) -> [String] {
+    /// Every stored file a message refers to, pictures and PDFs alike, including
+    /// those inside tool results.
+    static func fileIDs(in content: [JSONValue]) -> [String] {
         content.flatMap { block in
-            if let id = imageID(block) { return [id] }
-            return block["content"]?.arrayValue.map { imageIDs(in: $0) } ?? []
+            if let id = block["source"]?["image_id"]?.stringValue { return [id] }
+            return block["content"]?.arrayValue.map { fileIDs(in: $0) } ?? []
         }
     }
+}
+
+/// A PDF the user attached.
+nonisolated struct AttachedDocument: Sendable, Equatable {
+    /// The server takes no file larger than this.
+    static let maximumBytes = 8 * 1024 * 1024
+
+    var name: String
+    var data: Data
+
+    static func isPDF(_ data: Data) -> Bool { data.starts(with: Data("%PDF-".utf8)) }
 }
 
 /// A tool call the model asked for.

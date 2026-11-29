@@ -239,6 +239,34 @@ describe("messages proxy", () => {
     assert.equal(provider.requests.at(-1).body.messages[0].content[0].source.type, "base64");
   });
 
+  it("sends an attached PDF as a document, and only as one", async () => {
+    const token = await user();
+    const id = await newThread(token);
+    const upload = await call(token, "POST", `/threads/${id}/images?source=user_attachment`, Buffer.from("%PDF-1.7"), {
+      "Content-Type": "application/pdf",
+    });
+    const { image_id } = await upload.json();
+    const send = (type) =>
+      call(
+        token,
+        "POST",
+        "/messages",
+        {
+          ...request,
+          messages: [{ role: "user", content: [{ type, source: { type: "scadifier_image", image_id } }] }],
+        },
+        { "X-Agent-Thread-Id": id },
+      );
+    assert.equal((await send("image")).status, 400);
+    assert.equal((await send("document")).status, 200);
+    const [sent] = provider.requests.at(-1).body.messages[0].content;
+    assert.equal(sent.source.media_type, "application/pdf");
+    const fake = await call(token, "POST", `/threads/${id}/images`, Buffer.from("hello"), {
+      "Content-Type": "application/pdf",
+    });
+    assert.equal(fake.status, 400);
+  });
+
   it("passes upstream errors through, and answers its own for the quota and kill switch", async () => {
     const token = await user();
     provider.status = 529;

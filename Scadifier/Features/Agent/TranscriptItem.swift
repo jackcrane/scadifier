@@ -4,7 +4,7 @@ import Foundation
 /// reopened conversation looks as it did.
 struct TranscriptItem: Identifiable, Equatable {
     enum Content: Equatable {
-        case user(String, images: [String])
+        case user(String, images: [String], documents: [String])
         case assistant(String, interrupted: Bool)
         case tool(name: String, title: String, detail: String, images: [String], failed: Bool, running: Bool)
         /// A question; `answer` is `nil` while it waits.
@@ -40,8 +40,14 @@ struct TranscriptItem: Identifiable, Equatable {
                     .filter { !$0.hasPrefix(ContentBlock.contextTag) }
                     .joined(separator: "\n")
                 let images = message.content.compactMap(ContentBlock.imageID)
-                if !text.isEmpty || !images.isEmpty {
-                    items.append(TranscriptItem(id: message.id, content: .user(text, images: images)))
+                let documents = message.content.compactMap(ContentBlock.documentTitle)
+                if !text.isEmpty || !images.isEmpty || !documents.isEmpty {
+                    items.append(
+                        TranscriptItem(
+                            id: message.id,
+                            content: .user(text, images: images, documents: documents)
+                        )
+                    )
                 }
             case .assistant:
                 for (index, block) in message.content.enumerated() {
@@ -67,7 +73,7 @@ struct TranscriptItem: Identifiable, Equatable {
         let failed = result?["is_error"]?.boolValue == true
         if call.name == "ask_user" { return .question(call, answer: result == nil ? nil : text) }
         if call.name == "request_markup" {
-            return .markupRequest(call, images: ContentBlock.imageIDs(in: blocks), isAnswered: result != nil)
+            return .markupRequest(call, images: ContentBlock.fileIDs(in: blocks), isAnswered: result != nil)
         }
         if call.name == "finish_task", result != nil, !failed {
             let answer = try? JSONValue.parse(Data(text.utf8))
@@ -82,7 +88,7 @@ struct TranscriptItem: Identifiable, Equatable {
             name: call.name,
             title: title(of: call, result: text, failed: failed),
             detail: text,
-            images: ContentBlock.imageIDs(in: blocks),
+            images: ContentBlock.fileIDs(in: blocks),
             failed: failed,
             running: result == nil
         )

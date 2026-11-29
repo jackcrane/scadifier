@@ -13,11 +13,13 @@ export function eachBlock(messages, visit) {
   }
 }
 
-export const isReference = (block) => block?.type === "image" && block.source?.type === "scadifier_image";
+/** A picture or a PDF kept in the thread, named rather than sent inline. */
+export const isReference = (block) =>
+  (block?.type === "image" || block?.type === "document") && block.source?.type === "scadifier_image";
 
 /**
- * Replaces references to stored images with their bytes, in place. Returns the ids
- * of any that are not this user's, in this thread.
+ * Replaces references to stored files with their bytes, in place. Returns the ids of
+ * any that are not this user's, in this thread, or not the kind the block says.
  */
 export async function resolveImages(messages, userId, threadId) {
   const blocks = [];
@@ -31,7 +33,10 @@ export async function resolveImages(messages, userId, threadId) {
         .where(and(eq(image.userId, userId), eq(image.threadId, threadId), inArray(image.id, ids)))
     : [];
   const found = new Map(rows.map((row) => [row.id, row]));
-  const missing = ids.filter((id) => !found.has(id));
+  const wrongKind = (block) =>
+    (block.type === "document") !== (found.get(block.source.image_id)?.mime === "application/pdf");
+  const missing = [...new Set(blocks.filter(wrongKind).map((block) => String(block.source.image_id)))];
+  missing.push(...ids.filter((id) => !found.has(id) && !missing.includes(id)));
   if (missing.length) return missing;
   for (const block of blocks) {
     const row = found.get(block.source.image_id);

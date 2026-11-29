@@ -71,7 +71,7 @@ Under `/v1/agent`, authorized by the access token. Set `ANTHROPIC_API_KEY`;
 | `POST`, `GET /threads`                   | Create, list and search              |
 | `GET`, `PATCH`, `DELETE /threads/:id`    | Read, rename, archive, pin, delete   |
 | `POST /threads/:id/messages`             | Append                               |
-| `POST /threads/:id/images`, `GET …/:img` | Pictures the messages refer to       |
+| `POST /threads/:id/images`, `GET …/:img` | Pictures and PDFs messages refer to  |
 | `POST /threads/:id/runs`                 | Claim a thread                       |
 | `POST /runs/:id/heartbeat`, `…/end`      | Keep or release the claim            |
 

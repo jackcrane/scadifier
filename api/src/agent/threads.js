@@ -334,9 +334,10 @@ threads.post("/:id/images", async (c) => {
   const row = await owned(c);
   if (!row) return notFound(c);
   const mime = c.req.header("content-type");
-  if (!["image/png", "image/jpeg"].includes(mime)) return invalid(c, "Send a PNG or JPEG.");
+  if (!["image/png", "image/jpeg", "application/pdf"].includes(mime)) return invalid(c, "Send a PNG, JPEG or PDF.");
   const data = Buffer.from(await c.req.arrayBuffer());
-  if (!data.length || data.length > limits.imageBytes) return invalid(c, "That image is empty or too large.");
+  if (!data.length || data.length > limits.imageBytes) return invalid(c, "That file is empty or too large.");
+  if (mime === "application/pdf" && data.subarray(0, 5).toString() !== "%PDF-") return invalid(c, "That is not a PDF.");
   const id = `img_${createHash("sha256").update(data).digest("hex")}`;
 
   const [{ used }] = await db

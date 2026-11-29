@@ -18,6 +18,8 @@
 
 ## Done differently
 
+- **PDF attachments (asked for since).** Up to 8 MB each, kept in the thread's image
+  store and sent as `document` blocks. They are sent again with every turn.
 - **Markup (asked for since).** The viewer's pen draws on a held view. What is drawn
   goes with the next message as a picture and the model coordinates under it, and the
   `request_markup` tool lets the model ask for it. It stands in for "Ask about this

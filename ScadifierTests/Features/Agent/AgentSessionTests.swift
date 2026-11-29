@@ -138,6 +138,17 @@ struct AgentSessionTests {
         #expect(sent[1]["content"]?.arrayValue?.first == thinking)
     }
 
+    @Test func sendsAnAttachedPDFAsADocument() async throws {
+        let backend = ScriptedBackend([])
+        let session = session(backend)
+        let pdf = AttachedDocument(name: "drawing.pdf", data: Data("%PDF-1.7".utf8))
+        try await session.run(.message("make this", images: [], documents: [pdf]))
+        let content = session.thread.messages[0].content
+        #expect(content.compactMap(ContentBlock.documentTitle) == ["drawing.pdf"])
+        #expect(ContentBlock.fileIDs(in: content).count == 1)
+        #expect(content.compactMap(ContentBlock.imageID).isEmpty)
+    }
+
     @Test func waitsForMarkupAndAnswersWithThePicture() async throws {
         let backend = ScriptedBackend([[call("m", "request_markup", ["message": "Circle the face."])]])
         let first = session(backend)
@@ -148,7 +159,7 @@ struct AgentSessionTests {
         try await second.run(.markup(MarkupCapture(image: Data("png".utf8), note: "Stroke 1: top face.")))
         let answer = second.thread.messages[2].content[0]
         #expect(answer["tool_use_id"] == "m")
-        #expect(ContentBlock.imageIDs(in: [answer]).count == 1)
+        #expect(ContentBlock.fileIDs(in: [answer]).count == 1)
         #expect(answer["content"]?.text.contains("Stroke 1") == true)
     }
 

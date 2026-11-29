@@ -20,7 +20,12 @@ final class AgentSession {
 
     enum Input {
         /// `markup` is what the user drew on the model, if anything.
-        case message(String, images: [Data], markup: MarkupCapture? = nil)
+        case message(
+            String,
+            images: [Data],
+            markup: MarkupCapture? = nil,
+            documents: [AttachedDocument] = []
+        )
         case answers(JSONValue)
         /// The answer to a request to mark up the model; `nil` if the user would not.
         case markup(MarkupCapture?)
@@ -245,7 +250,7 @@ final class AgentSession {
                 answer([ContentBlock.text("The user chose not to mark up the model.")])
             }
             content.append(ContentBlock.text(context()))
-        case .message(let text, let images, var markup):
+        case .message(let text, let images, var markup, let documents):
             if question?.name == "request_markup", let capture = markup {
                 // What was asked for, with words to go with it.
                 answer([
@@ -258,6 +263,9 @@ final class AgentSession {
             }
             content.append(ContentBlock.text(context()))
             content += images.map(image)
+            content += documents.map {
+                ContentBlock.document(cache.store(image: $0.data), title: $0.name)
+            }
             if let markup {
                 content.append(image(markup.image))
                 // Tagged as context, so the conversation shows the picture and not this.

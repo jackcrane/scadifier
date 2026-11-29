@@ -38,9 +38,9 @@ nonisolated struct ThreadCache: Sendable {
     func delete(_ id: String) {
         guard let thread = load(id), let file = file(id) else { return }
         try? FileManager.default.removeItem(at: file)
-        let kept = Set(all().flatMap { $0.messages.flatMap { ContentBlock.imageIDs(in: $0.content) } })
+        let kept = Set(all().flatMap { $0.messages.flatMap { ContentBlock.fileIDs(in: $0.content) } })
         for message in thread.messages {
-            for image in ContentBlock.imageIDs(in: message.content) where !kept.contains(image) {
+            for image in ContentBlock.fileIDs(in: message.content) where !kept.contains(image) {
                 if let url = imageFile(image) { try? FileManager.default.removeItem(at: url) }
             }
         }
@@ -62,7 +62,7 @@ nonisolated struct ThreadCache: Sendable {
         return images.appending(path: id)
     }
 
-    /// Keeps a PNG, and returns the id the server will give it too.
+    /// Keeps a PNG or PDF, and returns the id the server will give it too.
     func store(image data: Data) -> String {
         let id = Self.imageID(for: data)
         try? FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)

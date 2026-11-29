@@ -14,8 +14,15 @@ struct TranscriptRowView: View {
 
     @ViewBuilder private var content: some View {
         switch item.content {
-        case .user(let text, let images):
+        case .user(let text, let images, let documents):
             VStack(alignment: .trailing, spacing: 4) {
+                ForEach(Array(documents.enumerated()), id: \.offset) { _, name in
+                    Label(name, systemImage: "doc.richtext")
+                        .font(ChatStyle.detail)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 if !images.isEmpty {
                     folded(images, title: images.count == 1 ? "1 image" : "\(images.count) images")
                 }

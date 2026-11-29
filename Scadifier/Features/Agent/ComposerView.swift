@@ -29,16 +29,16 @@ struct ComposerView: View {
                 ScrollView(.horizontal) {
                     HStack {
                         ForEach(model.attachments) { attachment in
-                            if let image = NSImage(data: attachment.data) {
-                                Button {
-                                    model.attachments.removeAll { $0.id == attachment.id }
-                                } label: {
-                                    Image(nsImage: image).resizable().scaledToFit().frame(height: 44)
-                                }
-                                .buttonStyle(.plain)
-                                .help("Remove")
-                                .accessibilityLabel("Attached image. Removes it.")
+                            Button {
+                                model.attachments.removeAll { $0.id == attachment.id }
+                            } label: {
+                                chip(attachment)
                             }
+                            .buttonStyle(.plain)
+                            .help("Remove")
+                            .accessibilityLabel(
+                                "Attached \(attachment.documentName ?? "image"). Removes it."
+                            )
                         }
                     }
                 }
@@ -65,10 +65,10 @@ struct ComposerView: View {
                     return .handled
                 }
             HStack(spacing: 8) {
-                Button("Attach Image", systemImage: "paperclip") { isChoosingImage = true }
+                Button("Attach Image or PDF", systemImage: "paperclip") { isChoosingImage = true }
                     .labelStyle(.iconOnly)
                     .buttonStyle(GhostButtonStyle())
-                    .help("Attach an image")
+                    .help("Attach an image or PDF")
                 picker
                 Spacer()
                 if model.isRunning {
@@ -92,7 +92,7 @@ struct ComposerView: View {
             urls.forEach(attach)
             return !urls.isEmpty
         }
-        .fileImporter(isPresented: $isChoosingImage, allowedContentTypes: [.image]) { result in
+        .fileImporter(isPresented: $isChoosingImage, allowedContentTypes: [.image, .pdf]) { result in
             if case .success(let url) = result { attach(url) }
         }
     }
@@ -125,9 +125,23 @@ struct ComposerView: View {
         .accessibilityValue(model.model?.name ?? "")
     }
 
+    @ViewBuilder private func chip(_ attachment: AgentModel.Attachment) -> some View {
+        if let name = attachment.documentName {
+            Label(name, systemImage: "doc.richtext")
+                .font(ChatStyle.detail)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: 150)
+                .padding(6)
+                .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+        } else if let image = NSImage(data: attachment.data) {
+            Image(nsImage: image).resizable().scaledToFit().frame(height: 44)
+        }
+    }
+
     private func attach(_ url: URL) {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        if let data = try? Data(contentsOf: url) { model.attach(data) }
+        if let data = try? Data(contentsOf: url) { model.attach(data, named: url.lastPathComponent) }
     }
 }

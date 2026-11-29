@@ -28,14 +28,14 @@ struct ThreadSync {
         guard !pending.isEmpty else { return }
 
         // A picture goes up before the message that refers to it.
-        for image in pending.flatMap({ ContentBlock.imageIDs(in: $0.content) })
+        for image in pending.flatMap({ ContentBlock.fileIDs(in: $0.content) })
         where !thread.uploadedImages.contains(image) {
             guard let data = cache.image(image) else { continue }
             try await client.send(
                 "POST",
                 "threads/\(id)/images",
                 raw: data,
-                headers: ["Content-Type": "image/png"]
+                headers: ["Content-Type": AttachedDocument.isPDF(data) ? "application/pdf" : "image/png"]
             )
             thread.uploadedImages.insert(image)
         }
@@ -86,7 +86,7 @@ struct ThreadSync {
     }
 
     func fetchImages(of thread: LocalThread) async throws {
-        for image in thread.messages.flatMap({ ContentBlock.imageIDs(in: $0.content) })
+        for image in thread.messages.flatMap({ ContentBlock.fileIDs(in: $0.content) })
         where cache.image(image) == nil {
             let data = try await client.send("GET", "threads/\(thread.summary.id)/images/\(image)")
             _ = cache.store(image: data)
@@ -100,7 +100,7 @@ struct ThreadSync {
             } else {
                 thread.messages.append(message)
             }
-            thread.uploadedImages.formUnion(ContentBlock.imageIDs(in: message.content))
+            thread.uploadedImages.formUnion(ContentBlock.fileIDs(in: message.content))
         }
         // Stored order first; what is still to be sent stays at the end.
         thread.messages = thread.messages.enumerated().sorted { a, b in

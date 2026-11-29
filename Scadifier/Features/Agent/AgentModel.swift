@@ -13,6 +13,8 @@ final class AgentModel {
     struct Attachment: Identifiable {
         let id = UUID()
         var data: Data
+        /// Set for a PDF; the rest are pictures.
+        var documentName: String?
     }
 
     private(set) var thread: LocalThread?
@@ -323,7 +325,14 @@ final class AgentModel {
         let markup = takeMarkup()
         // A drawing can speak for itself.
         if text.isEmpty { text = String(localized: "See what I marked on the model.") }
-        let input = AgentSession.Input.message(text, images: attachments.map(\.data), markup: markup)
+        let input = AgentSession.Input.message(
+            text,
+            images: attachments.filter { $0.documentName == nil }.map(\.data),
+            markup: markup,
+            documents: attachments.compactMap { attachment in
+                attachment.documentName.map { AttachedDocument(name: $0, data: attachment.data) }
+            }
+        )
         draft = ""
         attachments = []
         start(input)
@@ -338,9 +347,25 @@ final class AgentModel {
         task?.cancel()
     }
 
-    func attach(_ data: Data) {
-        guard attachments.count < 4, let png = AgentRenderer.attachment(data) else { return }
-        attachments.append(Attachment(data: png))
+    /// Takes a picture or a PDF for the next message.
+    func attach(_ data: Data, named name: String) {
+        guard attachments.count < 4 else {
+            failure = String(localized: "Four attachments is the most one message takes.")
+            return
+        }
+        if AttachedDocument.isPDF(data) {
+            guard data.count <= AttachedDocument.maximumBytes else {
+                failure = String(localized: "\(name) is over 8 MB, which is too large to attach.")
+                return
+            }
+            attachments.append(Attachment(data: data, documentName: name))
+        } else if let png = AgentRenderer.attachment(data) {
+            attachments.append(Attachment(data: png))
+        } else {
+            failure = String(localized: "\(name) is not a picture or a PDF.")
+            return
+        }
+        failure = nil
     }
 
     private func start(_ input: AgentSession.Input) {
@@ -406,10 +431,12 @@ final class AgentModel {
             guard let self else { return }
             // A message that never left goes back to where it was typed.
             if failure != nil, session.thread.messages.count == local.messages.count,
-                case .message(let text, let images, _) = input, self.draft.isEmpty
+                case .message(let text, let images, _, let documents) = input, self.draft.isEmpty
             {
                 self.draft = text
-                self.attachments = images.map { Attachment(data: $0) }
+                self.attachments =
+                    images.map { Attachment(data: $0) }
+                    + documents.map { Attachment(data: $0.data, documentName: $0.name) }
             }
             self.runningThreadID = nil
             self.run?.ended = .now

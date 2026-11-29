@@ -20,7 +20,10 @@ export function scrub(input) {
   }
   if (Array.isArray(input)) return input.map(scrub);
   if (!input || typeof input !== "object") return input;
-  if (input.type === "image") return { type: "image_ref", image_id: input.source?.image_id };
+  // Files are named, never copied: a PDF's pages are content of their own.
+  if (input.type === "image" || input.type === "document") {
+    return { type: `${input.type}_ref`, image_id: input.source?.image_id };
+  }
   return Object.fromEntries(
     Object.entries(input)
       .filter(([key]) => key !== "signature" && key !== "cache_control")
