@@ -51,8 +51,7 @@ struct ComposerView: View {
             HStack(spacing: 8) {
                 Button("Attach a file", systemImage: "paperclip") { isChoosingImage = true }
                     .labelStyle(.titleAndIcon)
-                    .buttonStyle(.bordered)
-                    .imageScale(.medium)
+                    .buttonStyle(GhostButtonStyle())
                     .help("Attach an image")
                 Spacer()
                 if model.isRunning {

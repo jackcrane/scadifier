@@ -59,16 +59,7 @@
     "2D shapes have no wall thickness." : {
 
     },
-    "A 30 mm cube with a 10 mm hole through the middle" : {
-
-    },
-    "A box 80 × 50 × 30 mm with a lid and 2 mm walls" : {
-
-    },
     "A run is in progress." : {
-
-    },
-    "A wall-mounted headphone hook, 40 mm wide, that holds 300 g" : {
 
     },
     "Account" : {
@@ -104,6 +95,12 @@
     "Assumptions" : {
 
     },
+    "Attach a file" : {
+
+    },
+    "Attach an image" : {
+
+    },
     "Attached image. Removes it." : {
 
     },
@@ -114,12 +111,6 @@
 
     },
     "Axis" : {
-
-    },
-    "Balanced" : {
-
-    },
-    "Best quality" : {
 
     },
     "Can't load the login page" : {
@@ -239,9 +230,6 @@
 
     },
     "Failed" : {
-
-    },
-    "Fastest" : {
 
     },
     "Filter" : {
@@ -377,9 +365,6 @@
     "Off" : {
 
     },
-    "OK" : {
-
-    },
     "Open Settings…" : {
 
     },
@@ -468,9 +453,6 @@
 
     },
     "Retrying…" : {
-
-    },
-    "Round the vertical corners of this model" : {
 
     },
     "Running" : {

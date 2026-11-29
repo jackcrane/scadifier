@@ -144,7 +144,6 @@ nonisolated struct LocalThread: Sendable, Equatable, Codable {
 nonisolated struct AgentModelInfo: Sendable, Equatable, Identifiable {
     var id: String
     var name: String
-    var tier: String
     var contextWindow: Int
     /// Request fields for each thinking setting the model allows.
     var thinkingLevels: [String: JSONValue]
@@ -155,18 +154,8 @@ nonisolated struct AgentModelInfo: Sendable, Equatable, Identifiable {
         }
         self.id = id
         self.name = name
-        tier = wire["tier"]?.stringValue ?? ""
         contextWindow = wire["context_window"]?.intValue ?? 200_000
         thinkingLevels = wire["thinking_levels"]?.objectValue ?? [:]
-    }
-
-    var hint: String {
-        switch tier {
-        case "max": String(localized: "Best quality")
-        case "balanced": String(localized: "Balanced")
-        case "fast": String(localized: "Fastest")
-        default: ""
-        }
     }
 
     /// The request fields for a setting, or the nearest one this model has.

@@ -43,7 +43,7 @@ const adaptive = (effort) => ({ thinking: { type: "adaptive" }, output_config: {
 export const models = [
   {
     id: "claude-opus-5-5",
-    display_name: "Claude Opus 5.5",
+    display_name: "Opus",
     tier: "max",
     vision: true,
     context_window: 1_000_000,
@@ -52,7 +52,7 @@ export const models = [
   },
   {
     id: "claude-sonnet-5-5",
-    display_name: "Claude Sonnet 5.5",
+    display_name: "Sonnet",
     tier: "balanced",
     vision: true,
     context_window: 1_000_000,
@@ -64,7 +64,7 @@ export const models = [
   },
   {
     id: "claude-haiku-5-5",
-    display_name: "Claude Haiku 5.5",
+    display_name: "Haiku",
     tier: "fast",
     vision: true,
     context_window: 1_000_000,

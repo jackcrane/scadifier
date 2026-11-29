@@ -10,13 +10,6 @@ struct AISidebarView: View {
     @State private var isConfirmingNewChat = false
     @AppStorage(PreferenceKey.agentShowsCost) private var showsCost = true
 
-    private static let examples: [String] = [
-        String(localized: "A wall-mounted headphone hook, 40 mm wide, that holds 300 g"),
-        String(localized: "A box 80 × 50 × 30 mm with a lid and 2 mm walls"),
-        String(localized: "A 30 mm cube with a 10 mm hole through the middle"),
-        String(localized: "Round the vertical corners of this model"),
-    ]
-
     var body: some View {
         if model.account.isLoggedIn {
             panel
@@ -47,6 +40,7 @@ struct AISidebarView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
+            runLine
             ComposerView(model: model)
             statusLine
         }
@@ -91,15 +85,19 @@ struct AISidebarView: View {
             .buttonStyle(.borderless)
             HStack(spacing: 4) {
                 Picker("Model", selection: $model.modelID) {
-                    ForEach(model.models) { info in
-                        Text("\(info.name) · \(info.hint)").tag(info.id)
+                    Section("Model") {
+                        ForEach(model.models) { info in
+                            Text(info.name).tag(info.id)
+                        }
                     }
                 }
                 if let info = model.model, info.thinkingLevels.count > 1 {
                     Picker("Thinking", selection: $model.thinkingLevel) {
-                        if info.thinkingLevels["off"] != nil { Text("Off").tag("off") }
-                        Text("Standard").tag("standard")
-                        Text("Deep").tag("deep")
+                        Section("Thinking") {
+                            if info.thinkingLevels["off"] != nil { Text("Off").tag("off") }
+                            Text("Standard").tag("standard")
+                            Text("Deep").tag("deep")
+                        }
                     }
                     .fixedSize()
                 }
@@ -163,8 +161,6 @@ struct AISidebarView: View {
                         ForEach(items) { item in
                             TranscriptRowView(item: item, model: model, isLast: item.id == items.last?.id)
                         }
-                    } else {
-                        empty
                     }
                     if model.isShowingRunningThread { live }
                     Color.clear.frame(height: 1).id("end")
@@ -198,37 +194,28 @@ struct AISidebarView: View {
         .foregroundStyle(.secondary)
     }
 
-    private var empty: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Self.examples, id: \.self) { example in
-                Button {
-                    model.draft = example
-                } label: {
-                    Text(example)
-                        .font(.callout)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
-                        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.plain)
+    /// How long the run has taken and what it has used, ticking while it goes.
+    @ViewBuilder private var runLine: some View {
+        if let run = model.run, run.threadID == model.thread?.summary.id {
+            TimelineView(.periodic(from: run.started, by: 1)) { context in
+                let seconds = Int((run.ended ?? context.date).timeIntervalSince(run.started))
+                let elapsed = Duration.seconds(max(seconds, 0)).formatted(.time(pattern: .minuteSecond))
+                let tokens = model.progress.inputTokens + model.progress.outputTokens
+                Text("\(elapsed) · \(tokens.formatted(.number.notation(.compactName))) tokens")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.top, 8)
     }
 
     @ViewBuilder private var statusLine: some View {
         let total = model.thread?.summary.costMicroUSD ?? 0
         HStack(spacing: 8) {
-            if model.progress.inputTokens > 0 {
+            if model.progress.contextTokens > 0, let window = model.model?.contextWindow {
                 Text(
-                    "\((model.progress.inputTokens + model.progress.outputTokens).formatted(.number.notation(.compactName))) tokens"
+                    "context \(Double(model.progress.contextTokens) / Double(window), format: .percent.precision(.fractionLength(0)))"
                 )
-                if let window = model.model?.contextWindow {
-                    Text(
-                        "context \(Double(model.progress.contextTokens) / Double(window), format: .percent.precision(.fractionLength(0)))"
-                    )
-                }
             }
             if showsCost, total > 0 {
                 Text("est. \(Double(total) / 1_000_000, format: .currency(code: "USD"))")

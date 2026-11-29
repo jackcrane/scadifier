@@ -13,6 +13,8 @@ final class AgentModel {
     private(set) var streaming: StreamAccumulator?
     private(set) var status: String?
     private(set) var progress = AgentSession.Progress()
+    /// The last run: whose it was, when it began and, once over, when it ended.
+    private(set) var run: (threadID: String, started: Date, ended: Date?)?
     private(set) var failure: String?
     private(set) var models: [AgentModelInfo] = []
     private(set) var threads: [ThreadSummary] = []
@@ -316,6 +318,8 @@ final class AgentModel {
         let id = local.summary.id
         thread = local
         runningThreadID = id
+        run = (id, .now, nil)
+        progress = AgentSession.Progress()
         self.session = session
         failure = nil
         session.onChange = { [weak self, weak session] changed in
@@ -342,6 +346,7 @@ final class AgentModel {
                 self.attachments = images.map { Attachment(data: $0) }
             }
             self.runningThreadID = nil
+            self.run?.ended = .now
             self.session = nil
             self.streaming = nil
             self.status = nil
