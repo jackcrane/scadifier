@@ -108,7 +108,7 @@ describe("agent authorization", () => {
 
   it("lists models with vision", async () => {
     const body = await (await call(await user(), "GET", "/models")).json();
-    assert.equal(body.default, "claude-sonnet-5-5");
+    assert.equal(body.default, "claude-haiku-5-5");
     assert.ok(body.models.every((model) => model.vision));
   });
 

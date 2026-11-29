@@ -72,11 +72,6 @@ struct AISidebarView: View {
                 .disabled(model.thread?.isOnServer != true)
                 .help("Rename")
                 Spacer(minLength: 4)
-                #if DEBUG
-                    Button("Show Sample Conversation", systemImage: "flask") { model.showSample() }
-                        .help("Show a made-up conversation. Nothing is sent.")
-                        .disabled(model.isRunning)
-                #endif
                 Button("History", systemImage: "clock.arrow.circlepath") { showsHistory = true }
                     .popover(isPresented: $showsHistory) {
                         ThreadHistoryView(model: model) { showsHistory = false }
@@ -150,9 +145,19 @@ struct AISidebarView: View {
                     if let thread = model.thread {
                         let items = TranscriptItem.items(from: thread.messages)
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                            TranscriptRowView(item: item, model: model, isLast: item.id == items.last?.id)
+                            TranscriptRowView(item: item, model: model)
                                 .padding(.top, Self.space(above: index, in: items))
                         }
+                    }
+                    if model.canUndoRun {
+                        Button("Undo run") { model.undoRun() }
+                            .buttonStyle(.plain)
+                            .font(ChatStyle.detail)
+                            .foregroundStyle(.secondary)
+                            .pointerStyle(.link)
+                            .help("Put the code back as it was before the last run")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.top, 4)
                     }
                     if model.isShowingRunningThread {
                         VStack(alignment: .leading, spacing: ChatStyle.gap) { live }

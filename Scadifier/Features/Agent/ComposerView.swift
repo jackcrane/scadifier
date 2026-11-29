@@ -84,17 +84,32 @@ struct ComposerView: View {
         }
     }
 
+    /// A menu rather than a picker, which cannot be colored to match the paperclip.
     private var picker: some View {
-        Picker("Model", selection: $model.modelID) {
-            Section("Model") {
-                ForEach(model.models) { info in
-                    Text(info.name).tag(info.id)
+        Menu {
+            Picker("Model", selection: $model.modelID) {
+                Section("Model") {
+                    ForEach(model.models) { info in
+                        Text(info.name).tag(info.id)
+                    }
                 }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 3) {
+                Text(model.model?.name ?? "")
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
         }
-        .labelsHidden()
-        .controlSize(.small)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
+        .accessibilityLabel("Model")
+        .accessibilityValue(model.model?.name ?? "")
     }
 
     private func attach(_ url: URL) {

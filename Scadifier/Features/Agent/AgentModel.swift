@@ -20,9 +20,6 @@ final class AgentModel {
     private(set) var status: String?
     /// The last run: whose it was, when it began and, once over, when it ended.
     private(set) var run: Run?
-    /// A made-up conversation is on screen, for looking at. Nothing can be sent.
-    private(set) var isSample = false
-    @ObservationIgnored private var sampleImages: [String: NSImage] = [:]
     private(set) var failure: String?
     private(set) var models: [AgentModelInfo] = []
     private(set) var threads: [ThreadSummary] = []
@@ -35,9 +32,9 @@ final class AgentModel {
     var search = ""
     var showsArchived = false
 
-    var modelID: String {
-        didSet { UserDefaults.standard.set(modelID, forKey: PreferenceKey.agentModel) }
-    }
+    /// The picker's choice. Every new conversation starts with the default again.
+    var modelID = ""
+    @ObservationIgnored private var defaultModelID = ""
 
     @ObservationIgnored let account: AccountModel
     @ObservationIgnored private let project: any AgentProject
@@ -47,7 +44,6 @@ final class AgentModel {
     init(project: any AgentProject, account: AccountModel = .shared) {
         self.project = project
         self.account = account
-        modelID = UserDefaults.standard.string(forKey: PreferenceKey.agentModel) ?? ""
     }
 
     var model: AgentModelInfo? { models.first { $0.id == modelID } }
@@ -63,7 +59,7 @@ final class AgentModel {
     }
 
     var canSend: Bool {
-        account.isLoggedIn && !isRunning && !isSample && runningElsewhere == nil && model != nil
+        account.isLoggedIn && !isRunning && runningElsewhere == nil && model != nil
     }
 
     var question: ToolUse? {
@@ -85,11 +81,32 @@ final class AgentModel {
         return checkpoint.text != project.projectText
     }
 
+    /// Puts the code back as it was before the last run, and says so in the conversation.
     func undoRun() {
-        guard let thread, let id = thread.runStartCheckpoint,
-            let checkpoint = thread.checkpoints.first(where: { $0.id == id })
+        guard !isRunning, var local = thread, let id = local.runStartCheckpoint,
+            let checkpoint = local.checkpoints.first(where: { $0.id == id })
         else { return }
         project.replaceProject(with: checkpoint.text)
+        // For the user only: the model sees that the file changed.
+        local.messages.append(
+            AgentMessage(
+                role: .user,
+                content: [
+                    ContentBlock.text(String(localized: "Run undone. The code is back as it was before it."))
+                ],
+                kind: .systemNote
+            )
+        )
+        local.runStartCheckpoint = nil
+        thread = local
+        guard let cache, let client else { return }
+        cache.save(local)
+        Task {
+            var sent = local
+            // Offline, it goes up with whatever is sent next.
+            try? await ThreadSync(client: client, cache: cache).push(&sent, runID: nil)
+            if thread == local { thread = sent }
+        }
     }
 
     // MARK: Server
@@ -106,7 +123,7 @@ final class AgentModel {
     }
 
     func image(_ id: String) -> NSImage? {
-        sampleImages[id] ?? cache?.image(id).flatMap(NSImage.init(data:))
+        cache?.image(id).flatMap(NSImage.init(data:))
     }
 
     /// Whose conversations are in memory.
@@ -133,7 +150,8 @@ final class AgentModel {
         do {
             let answer = try await client.json("GET", "models")
             models = (answer["models"]?.arrayValue ?? []).compactMap(AgentModelInfo.init(wire:))
-            if model == nil { modelID = answer["default"]?.stringValue ?? models.first?.id ?? "" }
+            defaultModelID = answer["default"]?.stringValue ?? models.first?.id ?? ""
+            if model == nil { modelID = defaultModelID }
             failure = nil
         } catch {
             failure = error.localizedDescription
@@ -144,13 +162,12 @@ final class AgentModel {
 
     /// Nothing is made until the first message is sent.
     func newChat() {
-        isSample = false
         thread = nil
+        modelID = defaultModelID
         failure = nil
     }
 
     func open(_ id: String) async {
-        isSample = false
         failure = nil
         if id == runningThreadID, let session {
             thread = session.thread
@@ -248,21 +265,6 @@ final class AgentModel {
         threads.removeAll { $0.id == summary.id }
         if thread?.summary.id == summary.id { newChat() }
     }
-
-    #if DEBUG
-        func showSample() {
-            newChat()
-            isSample = true
-            sampleImages = SampleConversation.images()
-            thread = SampleConversation.thread(model: modelID)
-            let seconds = 74.0
-            run = Run(
-                threadID: SampleConversation.id,
-                started: .now.addingTimeInterval(-seconds),
-                ended: .now
-            )
-        }
-    #endif
 
     // MARK: Runs
 

@@ -18,6 +18,8 @@
 
 ## Done differently
 
+- **New conversations always start with Haiku**, rather than the last model chosen.
+- **History rows** show no snippet or model badge; the snippet is the row's tooltip.
 - **OTLP is hand-written, in the JSON encoding**, not `http/protobuf`: no new
   dependency, and the TracePlus receiver takes JSON. `OTEL_EXPORTER_OTLP_PROTOCOL`
   is ignored. `OTEL_TRACES_SAMPLER` too: everything is sent. Telemetry is off unless

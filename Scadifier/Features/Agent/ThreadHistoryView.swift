@@ -12,43 +12,27 @@ struct ThreadHistoryView: View {
     @AppStorage(PreferenceKey.agentShowsCost) private var showsCost = true
 
     var body: some View {
-        VStack(spacing: 6) {
-            TextField("Search", text: $model.search)
-                .textFieldStyle(.roundedBorder)
-            Picker("Show", selection: $model.showsArchived) {
-                Text("Active").tag(false)
-                Text("Archived").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+        VStack(spacing: 0) {
+            search
+            Divider()
             if model.threads.isEmpty {
-                Text("No conversations.")
+                Text(model.showsArchived ? "Nothing archived." : "No conversations yet.")
+                    .font(ChatStyle.detail)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(selection: $selection) {
-                    ForEach(Self.groups(model.threads), id: \.title) { group in
-                        Section(group.title) {
-                            ForEach(group.threads) { row($0) }
-                        }
-                    }
-                    if model.nextCursor != nil {
-                        ProgressView()
-                            .controlSize(.small)
-                            .frame(maxWidth: .infinity)
-                            .task(id: model.nextCursor) { await model.refreshThreads(more: true) }
-                    }
-                }
-                .onDeleteCommand { deleting = model.threads.first { $0.id == selection } }
-                .onKeyPress(.return) {
-                    guard let selection else { return .ignored }
-                    open(selection)
-                    return .handled
-                }
+                list
             }
+            Divider()
+            Button(model.showsArchived ? "Back to conversations" : "Show archived") {
+                model.showsArchived.toggle()
+            }
+            .buttonStyle(.plain)
+            .font(ChatStyle.detail)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 7)
         }
-        .padding(10)
-        .frame(width: 340, height: 420)
+        .frame(width: 300, height: 360)
         .task(id: "\(model.showsArchived) \(model.search)") {
             // Wait for typing to pause.
             try? await Task.sleep(for: .milliseconds(model.search.isEmpty ? 0 : 300))
@@ -67,6 +51,50 @@ struct ThreadHistoryView: View {
         }
     }
 
+    private var search: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: $model.search)
+                .textFieldStyle(.plain)
+        }
+        .font(ChatStyle.body)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+
+    private var list: some View {
+        List(selection: $selection) {
+            // Headings are plain rows: section headers draw a bar of their own.
+            ForEach(Self.groups(model.threads), id: \.title) { group in
+                Text(group.title)
+                    .font(ChatStyle.heading)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(group.threads) { thread in
+                    row(thread).listRowSeparator(.hidden)
+                }
+            }
+            if model.nextCursor != nil {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
+                    .task(id: model.nextCursor) { await model.refreshThreads(more: true) }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .onDeleteCommand { deleting = model.threads.first { $0.id == selection } }
+        .onKeyPress(.return) {
+            guard let selection else { return .ignored }
+            open(selection)
+            return .handled
+        }
+    }
+
     private func isPresent<T>(_ value: Binding<T?>) -> Binding<Bool> {
         Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
     }
@@ -81,30 +109,28 @@ struct ThreadHistoryView: View {
             open(thread.id)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
+                Text(thread.displayTitle)
+                    .font(
+                        .system(
+                            size: 12,
+                            weight: thread.id == model.thread?.summary.id ? .semibold : .regular
+                        )
+                    )
+                    .lineLimit(1)
                 HStack(spacing: 4) {
-                    Text(thread.displayTitle).lineLimit(1)
-                    Spacer()
+                    Text(details(of: thread)).foregroundStyle(.secondary)
                     state(of: thread)
                 }
-                if let snippet = thread.snippet {
-                    Text(snippet).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                HStack(spacing: 4) {
-                    Text(thread.updatedAt, format: .relative(presentation: .named))
-                    Text(model.models.first { $0.id == thread.model }?.name ?? thread.model)
-                    if showsCost, thread.costMicroUSD > 0 {
-                        Text(
-                            "est. \(Double(thread.costMicroUSD) / 1_000_000, format: .currency(code: "USD"))"
-                        )
-                    }
-                }
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .font(ChatStyle.detail)
+                .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .tag(thread.id)
+        .help(thread.snippet ?? "")
         .contextMenu {
             Button("Rename…") {
                 title = thread.displayTitle
@@ -121,17 +147,27 @@ struct ThreadHistoryView: View {
         }
     }
 
+    private func details(of thread: ThreadSummary) -> String {
+        var parts = [
+            thread.updatedAt.formatted(.relative(presentation: .named)),
+            model.models.first { $0.id == thread.model }?.name ?? thread.model,
+        ]
+        if showsCost, thread.costMicroUSD > 0 {
+            parts.append((Double(thread.costMicroUSD) / 1_000_000).formatted(.currency(code: "USD")))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Only what is out of the ordinary is marked, in words.
     @ViewBuilder private func state(of thread: ThreadSummary) -> some View {
         if thread.id == model.runningThreadID || thread.runState == "running" {
-            ProgressView().controlSize(.mini).accessibilityLabel("Running")
+            Text("· Running").foregroundStyle(.tint)
         } else if thread.runState == "awaiting_user" {
-            Image(systemName: "questionmark.circle.fill")
-                .foregroundStyle(.tint)
-                .accessibilityLabel("Awaiting your answer")
-        } else if ["error", "interrupted", "unverified"].contains(thread.lastOutcome) {
-            Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-                .accessibilityLabel(thread.lastOutcome == "unverified" ? "Unverified" : "Failed")
+            Text("· Needs your answer").foregroundStyle(.tint)
+        } else if thread.lastOutcome == "unverified" {
+            Text("· Unverified").foregroundStyle(.orange)
+        } else if thread.lastOutcome == "error" || thread.lastOutcome == "interrupted" {
+            Text("· Interrupted").foregroundStyle(.orange)
         }
     }
 

@@ -31,7 +31,7 @@ export const config = {
     return number("AGENT_IMAGE_QUOTA_BYTES", 500 * 1024 * 1024);
   },
   titleModel: "claude-haiku-5-5",
-  defaultModel: "claude-sonnet-5-5",
+  defaultModel: "claude-haiku-5-5",
 };
 
 const adaptive = (effort) => ({ thinking: { type: "adaptive" }, output_config: { effort } });

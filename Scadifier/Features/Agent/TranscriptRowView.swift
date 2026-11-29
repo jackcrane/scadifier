@@ -4,7 +4,6 @@ import SwiftUI
 struct TranscriptRowView: View {
     let item: TranscriptItem
     let model: AgentModel
-    var isLast = false
     @AppStorage(PreferenceKey.agentShowsDetails) private var showsDetails = false
     @State private var isExpanded: Bool?
     @State private var enlarged: String?
@@ -17,7 +16,7 @@ struct TranscriptRowView: View {
         switch item.content {
         case .user(let text, let images):
             VStack(alignment: .trailing, spacing: 4) {
-                thumbnails(images)
+                pictures(images)
                 if !text.isEmpty {
                     Text(text)
                         .textSelection(.enabled)
@@ -46,7 +45,7 @@ struct TranscriptRowView: View {
         case .question(let call, let answer):
             if answer == nil, model.question?.id == call.id {
                 QuestionCardView(call: call) { model.answer($0) }
-                    .disabled(!model.canSend && !model.isSample)
+                    .disabled(!model.canSend)
             } else {
                 answered(call, answer: answer)
             }
@@ -88,29 +87,50 @@ struct TranscriptRowView: View {
                     Text(title).lineLimit(1)
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.system(size: 8, weight: .semibold))
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 4)
+                    if !expanded {
+                        ForEach(images, id: \.self) { id in
+                            if let image = model.image(id) { thumbnail(image) }
+                        }
+                    }
                 }
                 .font(ChatStyle.detail)
                 .foregroundStyle(failed ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            // Under the title, not under the symbol.
-            Group {
-                thumbnails(images)
-                if expanded, !detail.isEmpty {
-                    Text(String(detail.prefix(4000)))
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .chatCard()
+            if expanded {
+                // Under the title, not under the symbol.
+                Group {
+                    pictures(images)
+                    if !detail.isEmpty {
+                        Text(String(detail.prefix(4000)))
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .chatCard()
+                    }
                 }
+                .padding(.leading, 19)
             }
-            .padding(.leading, 19)
         }
     }
 
-    @ViewBuilder private func thumbnails(_ ids: [String]) -> some View {
+    /// A render at a glance.
+    private func thumbnail(_ image: NSImage) -> some View {
+        Image(nsImage: image)
+            .resizable()
+            .scaledToFit()
+            .padding(1)
+            .frame(width: 40, height: 28)
+            .background(.white, in: RoundedRectangle(cornerRadius: 5))
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.15)))
+            .accessibilityLabel("Picture of the model")
+    }
+
+    /// Pictures as wide as the panel, each opening larger still.
+    @ViewBuilder private func pictures(_ ids: [String]) -> some View {
         ForEach(ids, id: \.self) { id in
             if let image = model.image(id) {
                 Button {
@@ -119,7 +139,6 @@ struct TranscriptRowView: View {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxHeight: 96)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.12)))
                 }
@@ -250,11 +269,6 @@ struct TranscriptRowView: View {
                     }
                 }
                 .font(ChatStyle.detail)
-            }
-            if isLast, model.canUndoRun {
-                Button("Undo Run") { model.undoRun() }
-                    .controlSize(.small)
-                    .help("Put the code back as it was before the last run")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
