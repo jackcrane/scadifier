@@ -1,0 +1,31 @@
+{
+  "name": "scadifier-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "npm run db:migrate && node --env-file-if-exists=.env --watch src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "db:migrate": "node --env-file-if-exists=.env src/db/migrate.js",
+    "db:generate": "drizzle-kit generate",
+    "auth:generate": "auth generate --config src/auth.js --output src/db/schema.js --yes",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "auth": "^1.7.29",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0"
+  }
+}
