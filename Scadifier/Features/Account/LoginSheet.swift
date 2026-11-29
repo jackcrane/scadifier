@@ -36,6 +36,6 @@ struct LoginSheet: View {
             }
             .padding()
         }
-        .frame(width: 400, height: 500)
+        .frame(width: 300, height: 390)
     }
 }
