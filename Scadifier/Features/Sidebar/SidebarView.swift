@@ -8,12 +8,14 @@ struct SidebarView: View {
     @SceneStorage("sidebarTab") private var selection = SidebarTab.outline
 
     var body: some View {
-        VStack(spacing: 0) {
-            SidebarTabBar(selection: $selection)
-            panel
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-        .focusedSceneValue(\.sidebarTab, $selection)
+        panel
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // Over the panel rather than above it, so what scrolls shows through.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SidebarTabBar(selection: $selection)
+                    .frostedBar(.top)
+            }
+            .focusedSceneValue(\.sidebarTab, $selection)
     }
 
     @ViewBuilder private var panel: some View {

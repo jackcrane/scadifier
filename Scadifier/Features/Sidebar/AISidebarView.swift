@@ -22,7 +22,17 @@ struct AISidebarView: View {
         }
     }
 
+    /// The conversation fills the panel and scrolls under the bars at both ends.
     private var panel: some View {
+        transcript
+            .safeAreaInset(edge: .top, spacing: 0) { topBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+            .task(id: model.account.userID) {
+                await model.adoptAccount()
+            }
+    }
+
+    private var topBar: some View {
         VStack(spacing: 6) {
             header
             if model.isShowingRunningThread, !model.plan.isEmpty { planList }
@@ -32,7 +42,14 @@ struct AISidebarView: View {
                 banner("Another conversation is running.")
                 Button("Stop Current Run") { model.stop() }.controlSize(.small)
             }
-            transcript
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 6)
+        .frostedBar([])
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 6) {
             if let failure = model.failure {
                 Text(failure)
                     .font(.caption)
@@ -44,9 +61,8 @@ struct AISidebarView: View {
             ComposerView(model: model)
         }
         .padding([.horizontal, .bottom], 8)
-        .task(id: model.account.userID) {
-            await model.adoptAccount()
-        }
+        .padding(.top, 6)
+        .frostedBar(.bottom)
     }
 
     private func banner(_ text: LocalizedStringKey) -> some View {
@@ -166,6 +182,7 @@ struct AISidebarView: View {
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .onChange(of: model.thread?.messages.count) { scroll.scrollTo("end") }
