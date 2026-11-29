@@ -5,6 +5,8 @@ struct AISidebarView: View {
     @Bindable var model: AgentModel
 
     @AppStorage(PreferenceKey.agentShowsCost) private var showsCost = true
+    /// Whether the conversation keeps to its end as it grows: until scrolled up.
+    @State private var follows = true
 
     var body: some View {
         if model.account.isLoggedIn {
@@ -52,6 +54,12 @@ struct AISidebarView: View {
         return ChatStyle.gap
     }
 
+    private struct ScrollPosition: Equatable {
+        var offset: CGFloat
+        /// How much of the conversation is out of sight below.
+        var below: CGFloat
+    }
+
     private var transcript: some View {
         ScrollViewReader { scroll in
             ScrollView {
@@ -84,8 +92,29 @@ struct AISidebarView: View {
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .withoutScrollEdgeEffect()
-            .onChange(of: model.thread?.messages.count) { scroll.scrollTo("end") }
-            .onChange(of: model.streaming?.content) { scroll.scrollTo("end") }
+            .onScrollGeometryChange(for: ScrollPosition.self) { geometry in
+                ScrollPosition(
+                    offset: geometry.contentOffset.y,
+                    below: geometry.contentSize.height + geometry.contentInsets.bottom
+                        - geometry.contentOffset.y - geometry.containerSize.height
+                )
+            } action: { old, new in
+                if new.below < 24 {
+                    follows = true
+                } else if new.offset < old.offset - 0.5 {
+                    follows = false
+                }
+            }
+            // Another conversation, or a new prompt, starts at the end again.
+            .onChange(of: model.thread?.summary.id) { follows = true }
+            .onChange(of: model.runningThreadID) {
+                if model.runningThreadID != nil {
+                    follows = true
+                    scroll.scrollTo("end")
+                }
+            }
+            .onChange(of: model.thread?.messages.count) { if follows { scroll.scrollTo("end") } }
+            .onChange(of: model.streaming?.content) { if follows { scroll.scrollTo("end") } }
         }
     }
 

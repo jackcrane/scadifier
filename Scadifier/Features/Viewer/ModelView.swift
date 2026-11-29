@@ -7,13 +7,16 @@ import simd
 /// Drag turns the model, Option-drag or right-drag moves it, and scrolling on a
 /// trackpad moves it too. Pinching or a mouse wheel zooms; double-click fits.
 ///
-/// While marking up, dragging draws and the camera holds still.
+/// While marking up, dragging draws and the camera holds still. What was drawn stays
+/// once the pen is put away, until the view moves out from under it.
 final class ModelView: MTKView, MTKViewDelegate {
     private let renderer: SceneRenderer
 
     var camera = OrbitCamera() {
         didSet {
             guard camera != oldValue else { return }
+            // Strokes are on the screen, not the model: moving would leave them behind.
+            if !isMarkingUp, !strokes.isEmpty { strokes = [] }
             needsDisplay = true
             dimensionOverlay.look(through: camera)
             reportHover()
@@ -26,12 +29,11 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
     private let dimensionOverlay: DimensionOverlayView
     private let markupOverlay = MarkupOverlayView()
-    /// The pen tool. Turning it off discards what was drawn.
+    /// The pen tool.
     var isMarkingUp = false {
         didSet {
             guard isMarkingUp != oldValue else { return }
             flight?.cancel()
-            if !isMarkingUp { strokes = [] }
             window?.invalidateCursorRects(for: self)
         }
     }

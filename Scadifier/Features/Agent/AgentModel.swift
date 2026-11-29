@@ -291,10 +291,15 @@ final class AgentModel {
         viewer?.isMarkingUp = true
     }
 
+    func clearMarkup() {
+        viewer?.clearMarkup()
+    }
+
     /// What is drawn, which goes with whatever is sent next; the pen is then put away.
     private func takeMarkup() -> MarkupCapture? {
         guard let viewer, viewer.hasMarkup, let capture = viewer.captureMarkup() else { return nil }
         viewer.isMarkingUp = false
+        viewer.clearMarkup()
         return capture
     }
 
@@ -306,6 +311,7 @@ final class AgentModel {
     func skipMarkup() {
         guard canSend else { return }
         viewer?.isMarkingUp = false
+        clearMarkup()
         start(.markup(nil))
     }
 

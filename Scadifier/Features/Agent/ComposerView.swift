@@ -15,9 +15,15 @@ struct ComposerView: View {
     private var box: some View {
         VStack(alignment: .leading, spacing: 6) {
             if model.hasMarkup {
-                Label("Your markup will be sent", systemImage: "pencil.tip")
-                    .font(ChatStyle.detail)
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Label("Your markup will be sent", systemImage: "pencil.tip")
+                    Spacer()
+                    Button("Remove Markup", systemImage: "xmark.circle.fill") { model.clearMarkup() }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                }
+                .font(ChatStyle.detail)
+                .foregroundStyle(.secondary)
             }
             if !model.attachments.isEmpty {
                 ScrollView(.horizontal) {

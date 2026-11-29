@@ -22,6 +22,8 @@ final class Workspace {
         // A different model altogether wants framing afresh.
         agent.onRewrite = { [weak self] in self?.viewer.fitNextRender() }
         agent.viewer = viewer
+        viewer.isMarkupRequested = { [weak agent] in agent?.question?.name == "request_markup" }
+        viewer.sendRequestedMarkup = { [weak agent] in agent?.sendMarkup() }
         return agent
     }()
 

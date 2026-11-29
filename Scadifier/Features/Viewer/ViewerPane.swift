@@ -37,6 +37,7 @@ struct ViewerPane: View {
             }
             .disabled(viewer.isMarkingUp)
             Button {
+                // Only Done sends: the pencil just puts the pen away.
                 viewer.isMarkingUp.toggle()
             } label: {
                 Image(systemName: "pencil.tip")
@@ -81,16 +82,19 @@ struct ViewerPane: View {
 
     private var markupHint: some View {
         HStack(spacing: 8) {
-            Text("Draw on the model, then send it to the assistant.")
+            // The pen is also for the user's own use: instructions only when asked.
+            if viewer.isMarkupRequested() {
+                Text("Draw on the model, then send it to the assistant.")
+            }
             Button("Clear") { viewer.clearMarkup() }
                 .disabled(!viewer.hasMarkup)
-            Button("Done") { viewer.isMarkingUp = false }
+            Button("Done") { viewer.finishMarkup() }
         }
         .font(.callout)
         .controlSize(.small)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: ChatStyle.radius))
         .padding(8)
     }
 

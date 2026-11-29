@@ -39,6 +39,15 @@ final class ViewerModel {
         didSet { view?.isMarkingUp = isMarkingUp }
     }
     private(set) var hasMarkup = false
+    /// Whether the assistant is waiting for something to be drawn, and how to send it.
+    @ObservationIgnored var isMarkupRequested: () -> Bool = { false }
+    @ObservationIgnored var sendRequestedMarkup: () -> Void = {}
+
+    /// Puts the pen away. If the drawing was asked for, it goes at once.
+    func finishMarkup() {
+        if isMarkupRequested(), hasMarkup { sendRequestedMarkup() }
+        isMarkingUp = false
+    }
 
     func clearMarkup() {
         view?.clearMarkup()

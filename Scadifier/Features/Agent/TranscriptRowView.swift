@@ -16,7 +16,9 @@ struct TranscriptRowView: View {
         switch item.content {
         case .user(let text, let images):
             VStack(alignment: .trailing, spacing: 4) {
-                pictures(images)
+                if !images.isEmpty {
+                    folded(images, title: images.count == 1 ? "1 image" : "\(images.count) images")
+                }
                 if !text.isEmpty {
                     Text(text)
                         .textSelection(.enabled)
@@ -167,8 +169,9 @@ struct TranscriptRowView: View {
                 .foregroundStyle(isWaiting ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             Text(call.input["message"]?.stringValue ?? "")
                 .fixedSize(horizontal: false, vertical: true)
-            pictures(images)
-            if isAnswered, images.isEmpty {
+            if !images.isEmpty {
+                folded(images, title: "Your markup")
+            } else if isAnswered {
                 Text("Not marked").font(ChatStyle.detail).foregroundStyle(.secondary)
             }
             if isWaiting {
@@ -187,6 +190,33 @@ struct TranscriptRowView: View {
             }
         }
         .chatCard()
+    }
+
+    /// A row naming some pictures, with a glance at them; opening it shows them large.
+    private func folded(_ images: [String], title: LocalizedStringKey) -> some View {
+        let expanded = isExpanded ?? false
+        return VStack(alignment: .leading, spacing: 4) {
+            Button {
+                isExpanded = !expanded
+            } label: {
+                HStack(spacing: 5) {
+                    Text(title)
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 8, weight: .semibold))
+                    Spacer(minLength: 4)
+                    if !expanded {
+                        ForEach(images, id: \.self) { id in
+                            if let image = model.image(id) { thumbnail(image) }
+                        }
+                    }
+                }
+                .font(ChatStyle.detail)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if expanded { pictures(images) }
+        }
     }
 
     private func answered(_ call: ToolUse, answer: String?) -> some View {
