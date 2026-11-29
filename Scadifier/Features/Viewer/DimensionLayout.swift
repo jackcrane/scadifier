@@ -7,7 +7,15 @@ import simd
 /// where it crowds the model and those before it least, and left out if there is no
 /// such room. Points are measured from the view's top left corner.
 nonisolated struct DimensionLayout {
+    /// Where one dimension was put among the places it could go.
+    struct Choice: Hashable, Sendable {
+        var first, second, third, fourth: Int
+    }
+
     struct Annotation: Sendable {
+        /// Tells which dimension of the model this is.
+        var id: Int
+        var choice: Choice
         var text: String
         /// The middle of the text.
         var label: CGPoint
@@ -29,6 +37,23 @@ nonisolated struct DimensionLayout {
     private static let arrow: CGFloat = 9
     /// Shorter on screen than this and a dimension cannot be read.
     private static let shortest: CGFloat = 14
+    /// How much better another place must score for a dimension to move there, so
+    /// that they hold still while the model is turned.
+    private static let loyalty: CGFloat = 80
+
+    private enum Line {
+        case dimension, extensionLine, leader
+    }
+
+    private struct Segment {
+        var a, b: CGPoint
+        var kind: Line
+    }
+
+    /// What is already known to be seen or hidden, as many places share points.
+    private final class Sight {
+        var isVisible: [SIMD3<Float>: Bool] = [:]
+    }
 
     private let dimensions: ModelDimensions
     private let camera: OrbitCamera
@@ -36,17 +61,22 @@ nonisolated struct DimensionLayout {
     private let transform: simd_float4x4
     private var coverage: Coverage
     private var labels: [CGRect]
-    private var drawn: [(CGPoint, CGPoint, isDimension: Bool)] = []
+    private var drawn: [Segment] = []
+    private let previous: [Int: Choice]
+    private let sight = Sight()
 
-    /// - Parameter reserved: parts of the view that something else covers.
+    /// - Parameters:
+    ///   - reserved: parts of the view that something else covers.
+    ///   - previous: what was shown a moment ago, to stay close to.
     static func annotations(
         for dimensions: ModelDimensions,
         camera: OrbitCamera,
         size: CGSize,
-        reserved: [CGRect] = []
+        reserved: [CGRect] = [],
+        previous: [Annotation] = []
     ) -> [Annotation] {
         guard !dimensions.surface.isEmpty, size.width > 50, size.height > 50 else { return [] }
-        var layout = DimensionLayout(dimensions, camera, size, reserved)
+        var layout = DimensionLayout(dimensions, camera, size, reserved, previous)
         return layout.place()
     }
 
@@ -54,8 +84,10 @@ nonisolated struct DimensionLayout {
         _ dimensions: ModelDimensions,
         _ camera: OrbitCamera,
         _ size: CGSize,
-        _ reserved: [CGRect]
+        _ reserved: [CGRect],
+        _ previous: [Annotation]
     ) {
+        self.previous = Dictionary(previous.map { ($0.id, $0.choice) }) { first, _ in first }
         self.dimensions = dimensions
         self.camera = camera
         self.size = size
@@ -85,13 +117,17 @@ nonisolated struct DimensionLayout {
     }
 
     private func isVisible(_ point: SIMD3<Float>) -> Bool {
+        if let known = sight.isVisible[point] { return known }
         let toward = camera.isOrthographic ? camera.back : simd_normalize(camera.eye - point)
         let nudge = max(simd_distance(dimensions.maximum, dimensions.minimum) * 1e-3, 1e-4)
-        return dimensions.triangles.nearestCrossing(
-            from: point + toward * nudge,
-            along: toward,
-            within: .greatestFiniteMagnitude
-        ) == nil
+        let isVisible =
+            dimensions.triangles.nearestCrossing(
+                from: point + toward * nudge,
+                along: toward,
+                within: .greatestFiniteMagnitude
+            ) == nil
+        sight.isVisible[point] = isVisible
+        return isVisible
     }
 
     private func anyVisible(_ points: [SIMD3<Float>]) -> Bool {
@@ -101,30 +137,33 @@ nonisolated struct DimensionLayout {
 
     private mutating func place() -> [Annotation] {
         // The largest are the most important, the overall size above all.
-        let seen = dimensions.linear
-            .filter { dimension in
+        let seen = dimensions.linear.enumerated()
+            .filter { _, dimension in
                 guard let points = ends(dimension) else { return false }
                 return distance(points.0, points.1) >= Self.shortest
                     && anyVisible(dimension.start) && anyVisible(dimension.end)
             }
             .sorted {
-                ($0.kind == .overall ? 1 : 0, $0.length) > ($1.kind == .overall ? 1 : 0, $1.length)
+                ($0.element.kind == .overall ? 1 : 0, $0.element.length)
+                    > ($1.element.kind == .overall ? 1 : 0, $1.element.length)
             }
         var result: [Annotation] = []
         // Smaller ones first, nearest the model, so that longer ones go outside them
         // and extension lines do not cross dimension lines.
         let chosen = seen.prefix(Self.linearLimit).sorted {
-            ($0.kind == .overall ? 1 : 0, $0.length) < ($1.kind == .overall ? 1 : 0, $1.length)
+            ($0.element.kind == .overall ? 1 : 0, $0.element.length)
+                < ($1.element.kind == .overall ? 1 : 0, $1.element.length)
         }
-        for dimension in chosen {
-            if let annotation = place(dimension) { result.append(annotation) }
+        for (id, dimension) in chosen {
+            if let annotation = place(dimension, id: id) { result.append(annotation) }
         }
-        let rounds = dimensions.rounds.sorted {
-            $0.radius * Float($0.count).squareRoot() > $1.radius * Float($1.count).squareRoot()
+        let rounds = dimensions.rounds.enumerated().sorted {
+            $0.element.radius * Float($0.element.count).squareRoot()
+                > $1.element.radius * Float($1.element.count).squareRoot()
         }
         var count = 0
-        for round in rounds where count < Self.roundLimit {
-            if let annotation = place(round) {
+        for (index, round) in rounds where count < Self.roundLimit {
+            if let annotation = place(round, id: dimensions.linear.count + index) {
                 result.append(annotation)
                 count += 1
             }
@@ -147,11 +186,11 @@ nonisolated struct DimensionLayout {
     private struct Candidate {
         var annotation: Annotation
         var label: CGRect
-        var segments: [(CGPoint, CGPoint, isDimension: Bool)]
+        var segments: [Segment]
         var score: CGFloat
     }
 
-    private mutating func place(_ dimension: ModelDimensions.Linear) -> Annotation? {
+    private mutating func place(_ dimension: ModelDimensions.Linear, id: Int) -> Annotation? {
         let axis = dimension.axis
         let others = [(axis + 1) % 3, (axis + 2) % 3]
         var best: Candidate?
@@ -167,16 +206,20 @@ nonisolated struct DimensionLayout {
                 let values = dimension.end.map { $0[flat] }
                 heights = Set([values.min(), values.max()].compactMap { $0 }).sorted()
             }
-            for height in heights {
+            for (level, height) in heights.enumerated() {
                 guard
                     let start = anchor(dimension.start, out: out, flat: flat, height: height),
                     let end = anchor(dimension.end, out: out, flat: flat, height: height)
                 else { continue }
                 for sign in [Float(1), -1] {
                     for tier in 0..<Self.tiers {
+                        let choice = Choice(first: out, second: level, third: Int(sign), fourth: tier)
                         guard
                             let candidate = candidate(
                                 dimension,
+                                id: id,
+                                choice: choice,
+                                below: best?.score ?? .infinity,
                                 out: out,
                                 flat: flat,
                                 height: height,
@@ -185,7 +228,7 @@ nonisolated struct DimensionLayout {
                                 anchors: (start(sign), end(sign))
                             )
                         else { continue }
-                        if candidate.score < best?.score ?? .infinity { best = candidate }
+                        best = candidate
                     }
                 }
             }
@@ -212,6 +255,9 @@ nonisolated struct DimensionLayout {
 
     private func candidate(
         _ dimension: ModelDimensions.Linear,
+        id: Int,
+        choice: Choice,
+        below limit: CGFloat,
         out: Int,
         flat: Int,
         height: Float,
@@ -219,6 +265,9 @@ nonisolated struct DimensionLayout {
         tier: Int,
         anchors: (SIMD3<Float>, SIMD3<Float>)
     ) -> Candidate? {
+        // The least this place could score: nothing below adds less than nothing.
+        let bonus = previous[id] == choice ? Self.loyalty : 0
+        guard CGFloat(tier) * 12 - bonus < limit else { return nil }
         let axis = dimension.axis
         let edge = sign > 0 ? dimensions.maximum[out] : dimensions.minimum[out]
         func point(_ along: Float, _ away: Float) -> SIMD3<Float> {
@@ -247,7 +296,6 @@ nonisolated struct DimensionLayout {
 
         var from = anchors.0
         var to = anchors.1
-        let visible = [from, to].filter(isVisible).count
         from[axis] = dimension.from
         to[axis] = dimension.to
         from[flat] = height
@@ -270,29 +318,22 @@ nonisolated struct DimensionLayout {
         // How much of the line the text takes up, which depends on its slope.
         let gap = abs(direction.dx) * width + abs(direction.dy) * Self.textHeight + 4
         let center: CGPoint
-        var segments: [(CGPoint, CGPoint, isDimension: Bool)] = []
+        var segments: [Segment] = []
         var arrows: [(tip: CGPoint, direction: CGVector)]
         if length >= gap + Self.arrow * 2 {
             center = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
-            segments.append((a, offset(center, direction, -gap / 2), true))
-            segments.append((offset(center, direction, gap / 2), b, true))
+            segments.append(Segment(a: a, b: offset(center, direction, -gap / 2), kind: .dimension))
+            segments.append(Segment(a: offset(center, direction, gap / 2), b: b, kind: .dimension))
             arrows = [(a, CGVector(dx: -direction.dx, dy: -direction.dy)), (b, direction)]
         } else {
             // No room between: arrows outside, pointing in, and the text past one end.
             let tail = Self.arrow * 1.8
             center = offset(b, direction, tail + gap / 2)
-            segments.append((offset(a, direction, -tail), a, true))
-            segments.append((a, b, true))
-            segments.append((b, offset(b, direction, tail), true))
+            segments.append(Segment(a: offset(a, direction, -tail), b: a, kind: .dimension))
+            segments.append(Segment(a: a, b: b, kind: .dimension))
+            segments.append(Segment(a: b, b: offset(b, direction, tail), kind: .dimension))
             arrows = [(a, direction), (b, CGVector(dx: -direction.dx, dy: -direction.dy))]
         }
-        // Extension lines through solid material would dimension what is hidden.
-        let buried = [(from, point(dimension.from, away)), (to, point(dimension.to, away))].map {
-            origin,
-            end in
-            (1...8).filter { !isVisible(simd_mix(origin, end, SIMD3(repeating: Float($0) / 9))) }.count
-        }
-        guard buried.allSatisfy({ $0 <= 1 }) else { return nil }
         var extensionLength: CGFloat = 0
         for (origin, end) in [(p, a), (q, b)] {
             let reach = distance(origin, end)
@@ -302,27 +343,47 @@ nonisolated struct DimensionLayout {
             extensionLength += reach
             let ray = CGVector(dx: (end.x - origin.x) / reach, dy: (end.y - origin.y) / reach)
             // A visible gap at the model, and a little past the dimension line.
-            segments.append((offset(origin, ray, 3), offset(end, ray, 5), false))
+            segments.append(
+                Segment(a: offset(origin, ray, 3), b: offset(end, ray, 5), kind: .extensionLine)
+            )
         }
 
         let label = rect(center, width)
         guard fits(label), !covers(segments), !runsAlong(segments) else { return nil }
-        let onModel = segments.filter(\.isDimension).map { coverage.share(of: $0.0, $0.1) }.max() ?? 0
+        let onModel =
+            segments.filter { $0.kind == .dimension }
+            .map { coverage.share(of: $0.a, $0.b) }.max() ?? 0
         let labelOnModel = coverage.share(of: label)
         // Inside the outline is a last resort, and not at all if mostly there.
         guard onModel < 0.6, labelOnModel < 0.5 else { return nil }
         var score = onModel * 200 + labelOnModel * 200
         score += CGFloat(crossings(segments)) * 25
-        score += segments.filter { !$0.isDimension }.reduce(0) { $0 + coverage.share(of: $1.0, $1.1) } * 30
+        score +=
+            segments.filter { $0.kind == .extensionLine }
+            .reduce(0) { $0 + coverage.share(of: $1.a, $1.b) } * 30
         score += CGFloat(tier) * 12 + extensionLength * 0.1
-        score += CGFloat(2 - visible) * 30 + CGFloat(buried.reduce(0, +)) * 6
         // Reads best below and to the sides, as on a drawing.
         score += (center.y < base.y - 4 ? 3 : 0) + (1 - sine) * 20
+        score -= bonus
+        // Casting rays costs the most, and can only add to the score.
+        guard score < limit else { return nil }
+        // Extension lines through solid material would dimension what is hidden.
+        let buried = [(from, point(dimension.from, away)), (to, point(dimension.to, away))].map {
+            origin,
+            end in
+            (1...8).filter { !isVisible(simd_mix(origin, end, SIMD3(repeating: Float($0) / 9))) }.count
+        }
+        guard buried.allSatisfy({ $0 <= 1 }) else { return nil }
+        let visible = [anchors.0, anchors.1].filter(isVisible).count
+        score += CGFloat(2 - visible) * 30 + CGFloat(buried.reduce(0, +)) * 6
+        guard score < limit else { return nil }
         return Candidate(
             annotation: Annotation(
+                id: id,
+                choice: choice,
                 text: text,
                 label: center,
-                lines: segments.map { ($0.0, $0.1) },
+                lines: segments.map { ($0.a, $0.b) },
                 arrows: arrows
             ),
             label: label,
@@ -333,11 +394,11 @@ nonisolated struct DimensionLayout {
 
     // MARK: - Diameters and radii
 
-    private mutating func place(_ round: ModelDimensions.Round) -> Annotation? {
+    private mutating func place(_ round: ModelDimensions.Round, id: Int) -> Annotation? {
         var best: Candidate?
         let text = round.text
         let width = Self.width(of: text)
-        for circle in round.circles.prefix(12) {
+        for (number, circle) in round.circles.prefix(12).enumerated() {
             let toward = camera.isOrthographic ? camera.back : simd_normalize(camera.eye - circle.center)
             // Nearly edge on, a circle does not look like one.
             let facing = abs(simd_dot(circle.normal, toward))
@@ -353,23 +414,30 @@ nonisolated struct DimensionLayout {
                 // Level and upright leaders read as part of the model.
                 let slant = min(abs(ray.dx), abs(ray.dy))
                 guard slant > 0.25 else { continue }
-                for reach: CGFloat in [26, 44, 68, 98, 136] {
+                for (length, reach) in ([26, 44, 68, 98, 136] as [CGFloat]).enumerated() {
                     let elbow = offset(tip, ray, reach)
                     let side: CGFloat = ray.dx < 0 ? -1 : 1
                     let shoulder = CGPoint(x: elbow.x + side * 8, y: elbow.y)
                     let center = CGPoint(x: shoulder.x + side * (width / 2 + 2), y: shoulder.y)
                     let label = rect(center, width)
-                    let segments = [(tip, elbow, false), (elbow, shoulder, false)]
-                    guard fits(label), !covers(segments) else { continue }
+                    let segments = [
+                        Segment(a: tip, b: elbow, kind: .leader),
+                        Segment(a: elbow, b: shoulder, kind: .leader),
+                    ]
+                    guard fits(label), !covers(segments), !runsAlong(segments) else { continue }
                     var score = coverage.share(of: label) * 150 + CGFloat(crossings(segments)) * 30
                     score += coverage.share(of: tip, elbow) * 20 + reach * 0.2
                     score += CGFloat(1 - facing) * 30 + (0.71 - slant) * 15
+                    let choice = Choice(first: number, second: index, third: length, fourth: 0)
+                    if previous[id] == choice { score -= Self.loyalty }
                     if score < best?.score ?? .infinity {
                         best = Candidate(
                             annotation: Annotation(
+                                id: id,
+                                choice: choice,
                                 text: text,
                                 label: center,
-                                lines: segments.map { ($0.0, $0.1) },
+                                lines: segments.map { ($0.a, $0.b) },
                                 arrows: [(tip, CGVector(dx: -ray.dx, dy: -ray.dy))]
                             ),
                             label: label,
@@ -409,12 +477,12 @@ nonisolated struct DimensionLayout {
     private func fits(_ label: CGRect) -> Bool {
         CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2).contains(label)
             && !labels.contains { $0.insetBy(dx: -4, dy: -3).intersects(label) }
-            && !drawn.contains { touches($0.0, $0.1, label) }
+            && !drawn.contains { touches($0.a, $0.b, label) }
     }
 
     /// Whether new lines would strike through text already there.
-    private func covers(_ segments: [(CGPoint, CGPoint, isDimension: Bool)]) -> Bool {
-        segments.contains { segment in labels.contains { touches(segment.0, segment.1, $0) } }
+    private func covers(_ segments: [Segment]) -> Bool {
+        segments.contains { segment in labels.contains { touches(segment.a, segment.b, $0) } }
     }
 
     private func touches(_ a: CGPoint, _ b: CGPoint, _ rect: CGRect) -> Bool {
@@ -436,38 +504,50 @@ nonisolated struct DimensionLayout {
         return low < high
     }
 
-    /// Whether a dimension line would lie on top of, or crowd, a line beside it.
-    private func runsAlong(_ segments: [(CGPoint, CGPoint, isDimension: Bool)]) -> Bool {
+    /// Whether new lines would lie along lines already there, reading as one line, or
+    /// a dimension line would crowd another beside it. Extension lines may share a
+    /// line, as those from one datum do.
+    private func runsAlong(_ segments: [Segment]) -> Bool {
         segments.contains { segment in
-            let length = distance(segment.0, segment.1)
-            guard segment.isDimension, length > 1 else { return false }
+            let length = distance(segment.a, segment.b)
+            guard length > 1 else { return false }
             let u = CGVector(
-                dx: (segment.1.x - segment.0.x) / length,
-                dy: (segment.1.y - segment.0.y) / length
+                dx: (segment.b.x - segment.a.x) / length,
+                dy: (segment.b.y - segment.a.y) / length
             )
+            func place(_ point: CGPoint) -> (along: CGFloat, off: CGFloat) {
+                let d = CGVector(dx: point.x - segment.a.x, dy: point.y - segment.a.y)
+                return (d.dx * u.dx + d.dy * u.dy, d.dy * u.dx - d.dx * u.dy)
+            }
             return drawn.contains { other in
-                guard other.isDimension else { return false }
-                func place(_ point: CGPoint) -> (along: CGFloat, off: CGFloat) {
-                    let d = CGVector(dx: point.x - segment.0.x, dy: point.y - segment.0.y)
-                    return (d.dx * u.dx + d.dy * u.dy, d.dy * u.dx - d.dx * u.dy)
-                }
-                let (a, b) = (place(other.0), place(other.1))
-                return abs(a.off) < 12 && abs(b.off) < 12
-                    && min(length, max(a.along, b.along)) - max(0, min(a.along, b.along)) > 2
+                if segment.kind == .extensionLine, other.kind == .extensionLine { return false }
+                let otherLength = distance(other.a, other.b)
+                guard otherLength > 1 else { return false }
+                let (a, b) = (place(other.a), place(other.b))
+                // The sine of the angle between them: only near parallel lines matter.
+                guard abs(b.off - a.off) < otherLength * 0.17 else { return false }
+                let low = max(0, min(a.along, b.along))
+                let high = min(length, max(a.along, b.along))
+                let isPair = segment.kind == .dimension && other.kind == .dimension
+                // End to end also reads as one line, except along a chain of dimensions.
+                guard high - low > (isPair ? 2 : -10) else { return false }
+                // How far apart they are where they pass each other.
+                let t = b.along == a.along ? 0 : ((low + high) / 2 - a.along) / (b.along - a.along)
+                return abs(a.off + (b.off - a.off) * t) < (isPair ? 12 : 7)
             }
         }
     }
 
-    private func crossings(_ segments: [(CGPoint, CGPoint, isDimension: Bool)]) -> Int {
+    private func crossings(_ segments: [Segment]) -> Int {
         func side(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> CGFloat {
             (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
         }
         var count = 0
         for new in segments {
             // Extension lines may cross each other freely.
-            for old in drawn where new.isDimension || old.isDimension {
-                if side(new.0, new.1, old.0) * side(new.0, new.1, old.1) < 0,
-                    side(old.0, old.1, new.0) * side(old.0, old.1, new.1) < 0
+            for old in drawn where new.kind != .extensionLine || old.kind != .extensionLine {
+                if side(new.a, new.b, old.a) * side(new.a, new.b, old.b) < 0,
+                    side(old.a, old.b, new.a) * side(old.a, old.b, new.b) < 0
                 {
                     count += 1
                 }

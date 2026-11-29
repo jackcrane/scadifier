@@ -2,8 +2,8 @@ import AppKit
 
 /// Draws dimensions over the 3D view. Clicks pass through to the view beneath.
 ///
-/// They are laid out in the background once the view holds still, and hidden while
-/// it moves, so they do not jump about as the model turns.
+/// They are laid out in the background, one layout at a time, and stay on screen
+/// while the model moves, each new layout taking the place of the last.
 final class DimensionOverlayView: NSView {
     private let theme: ViewerTheme
     private var annotations: [DimensionLayout.Annotation] = []
@@ -12,13 +12,16 @@ final class DimensionOverlayView: NSView {
     private var isFlat = false
     private var camera = OrbitCamera()
     private var task: Task<Void, Never>?
-    private static let settleTime = Duration.milliseconds(150)
+    /// Set when what is shown no longer matches the view.
+    private var isStale = false
     /// The corner the view's own controls take up.
     private static let controls = CGSize(width: 130, height: 36)
 
     init(theme: ViewerTheme) {
         self.theme = theme
         super.init(frame: .zero)
+        // Views do not clip by default, and lines would run over the editor.
+        clipsToBounds = true
         isHidden = true
         autoresizingMask = [.width, .height]
     }
@@ -35,6 +38,8 @@ final class DimensionOverlayView: NSView {
         self.mesh = mesh
         self.isFlat = isFlat
         dimensions = nil
+        // What is shown belongs to the old model.
+        clear()
         update()
     }
 
@@ -45,7 +50,9 @@ final class DimensionOverlayView: NSView {
 
     override var isHidden: Bool {
         didSet {
-            if isHidden != oldValue { update() }
+            guard isHidden != oldValue else { return }
+            if isHidden { clear() }
+            update()
         }
     }
 
@@ -60,37 +67,55 @@ final class DimensionOverlayView: NSView {
         needsDisplay = true
     }
 
-    /// Clears what is drawn and lays out afresh once nothing has changed for a moment.
-    private func update() {
+    private func clear() {
         task?.cancel()
-        if !annotations.isEmpty {
-            annotations = []
-            needsDisplay = true
+        task = nil
+        annotations = []
+        needsDisplay = true
+    }
+
+    /// Lays out afresh. A layout already under way is left to finish and be shown,
+    /// then another follows, so dimensions keep up however fast the view changes.
+    private func update() {
+        isStale = true
+        guard task == nil, !isHidden, !mesh.vertices.isEmpty else { return }
+        task = Task { [weak self] in
+            while !Task.isCancelled, let self, self.isStale {
+                self.isStale = false
+                await self.layOut()
+            }
+            // A cancelled task has already been let go of, and may have a successor.
+            if !Task.isCancelled { self?.task = nil }
         }
-        guard !isHidden, !mesh.vertices.isEmpty else { return }
+    }
+
+    private func layOut() async {
         let size = bounds.size
+        let camera = camera
         let reserved = CGRect(
             x: size.width - Self.controls.width,
             y: 0,
             width: Self.controls.width,
             height: Self.controls.height
         )
-        task = Task { [weak self, mesh, isFlat, camera, known = dimensions] in
-            try? await Task.sleep(for: Self.settleTime)
+        let measured: ModelDimensions
+        if let dimensions {
+            measured = dimensions
+        } else {
+            measured = await Self.measure(mesh, isFlat: isFlat)
             guard !Task.isCancelled else { return }
-            let dimensions: ModelDimensions
-            if let known {
-                dimensions = known
-            } else {
-                dimensions = await Self.measure(mesh, isFlat: isFlat)
-            }
-            guard !Task.isCancelled else { return }
-            self?.dimensions = dimensions
-            let annotations = await Self.layOut(dimensions, camera: camera, size: size, reserved: reserved)
-            guard !Task.isCancelled else { return }
-            self?.annotations = annotations
-            self?.needsDisplay = true
+            dimensions = measured
         }
+        let found = await Self.layOut(
+            measured,
+            camera: camera,
+            size: size,
+            reserved: reserved,
+            previous: annotations
+        )
+        guard !Task.isCancelled else { return }
+        annotations = found
+        needsDisplay = true
     }
 
     @concurrent
@@ -103,9 +128,16 @@ final class DimensionOverlayView: NSView {
         _ dimensions: ModelDimensions,
         camera: OrbitCamera,
         size: CGSize,
-        reserved: CGRect
+        reserved: CGRect,
+        previous: [DimensionLayout.Annotation]
     ) async -> [DimensionLayout.Annotation] {
-        DimensionLayout.annotations(for: dimensions, camera: camera, size: size, reserved: [reserved])
+        DimensionLayout.annotations(
+            for: dimensions,
+            camera: camera,
+            size: size,
+            reserved: [reserved],
+            previous: previous
+        )
     }
 
     override func draw(_ dirtyRect: NSRect) {

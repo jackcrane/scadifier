@@ -88,6 +88,9 @@
     "Dark" : {
 
     },
+    "Dimensions" : {
+
+    },
     "Editor" : {
 
     },
@@ -185,6 +188,9 @@
     "Position" : {
 
     },
+    "Preparing model…" : {
+
+    },
     "Progress" : {
 
     },
@@ -201,9 +207,6 @@
 
     },
     "Render Style" : {
-
-    },
-    "Preparing model…" : {
 
     },
     "Rendering" : {
@@ -266,10 +269,10 @@
     "Viewport" : {
 
     },
-    "Wall Thickness" : {
+    "Wall thickness" : {
 
     },
-    "Wall thickness" : {
+    "Wall Thickness" : {
 
     },
     "Wireframe" : {

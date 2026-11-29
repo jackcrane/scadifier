@@ -58,13 +58,14 @@ nonisolated struct ModelDimensions: Sendable {
     var triangles = TriangleTree([])
     var surface: [Triangle] = []
 
-    /// Millimeters to two places, without trailing zeros, as ASME writes metric sizes.
+    /// To three places, enough for the eighths of an inch, without trailing zeros.
     static func format(_ value: Float) -> String {
-        let hundredths = Int((Double(abs(value)) * 100).rounded())
-        let (whole, part) = hundredths.quotientAndRemainder(dividingBy: 100)
-        if part == 0 { return "\(whole)" }
-        if part % 10 == 0 { return "\(whole).\(part / 10)" }
-        return "\(whole).\(part / 10)\(part % 10)"
+        let thousandths = Int((Double(abs(value)) * 1000).rounded())
+        let (whole, part) = thousandths.quotientAndRemainder(dividingBy: 1000)
+        guard part != 0 else { return "\(whole)" }
+        var digits = String(String(1000 + part).dropFirst())
+        while digits.hasSuffix("0") { digits.removeLast() }
+        return "\(whole).\(digits)"
     }
 
     init() {}
