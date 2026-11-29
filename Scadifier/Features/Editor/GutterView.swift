@@ -9,6 +9,8 @@ final class GutterView: NSView {
     /// marker can still be clicked to highlight it.
     private static let highlightWidth: CGFloat = 10
     private static let foldWidth: CGFloat = 12
+    /// Between the numbers and the fold controls.
+    private static let foldGap: CGFloat = 5
     private static let tagColor = NSColor(srgbRed: 1, green: 0.4, blue: 0, alpha: 1)  // #ff6600
 
     /// Where the pointer is, while it is over the gutter.
@@ -19,7 +21,7 @@ final class GutterView: NSView {
     /// Width needed for the current number of lines.
     var preferredWidth: CGFloat {
         guard let editor else { return 0 }
-        return Self.markerWidth + Self.highlightWidth + numberWidth(editor) + 6 + Self.foldWidth
+        return Self.markerWidth + Self.highlightWidth + numberWidth(editor) + 3 + Self.foldGap + Self.foldWidth
     }
 
     /// Width of the column of line numbers.
@@ -81,7 +83,7 @@ final class GutterView: NSView {
             }
             label.draw(
                 at: NSPoint(
-                    x: bounds.width - Self.foldWidth - 3 - size.width,
+                    x: bounds.width - Self.foldWidth - Self.foldGap - size.width,
                     y: rect.minY + (lineHeight - size.height) / 2
                 ),
                 withAttributes: attributes
@@ -117,7 +119,7 @@ final class GutterView: NSView {
         isPreview: Bool
     ) {
         let left = hasMarker ? Self.markerWidth + 1 : 2
-        let right = bounds.width - Self.foldWidth + 3
+        let right = bounds.width - Self.foldWidth - Self.foldGap + 6
         let frame = NSRect(x: left, y: top + 0.5, width: right - left, height: height - 1)
         let point: CGFloat = 5
         let radius: CGFloat = 4
@@ -196,7 +198,7 @@ final class GutterView: NSView {
     /// diagnostic marker.
     private func togglesHighlight(at point: NSPoint, hasMarker: Bool) -> Bool {
         guard let editor else { return false }
-        let numbers = bounds.width - Self.foldWidth - 3 - numberWidth(editor)
+        let numbers = bounds.width - Self.foldWidth - Self.foldGap - numberWidth(editor)
         return point.x < numbers && !(hasMarker && point.x <= Self.markerWidth)
     }
 
