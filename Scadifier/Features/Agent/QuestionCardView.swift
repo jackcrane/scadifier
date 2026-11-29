@@ -16,12 +16,12 @@ struct QuestionCardView: View {
     private var questions: [JSONValue] { call.input["questions"]?.arrayValue ?? [] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Label("Waiting for your answer", systemImage: "questionmark.circle.fill")
-                .font(.caption.weight(.semibold))
+                .font(ChatStyle.heading)
                 .foregroundStyle(.tint)
             if let context = call.input["context"]?.stringValue {
-                Text(context).font(.callout).foregroundStyle(.secondary)
+                Text(context).foregroundStyle(.secondary)
             }
             ForEach(questions.indices, id: \.self) { index in
                 question(questions[index])
@@ -38,8 +38,9 @@ struct QuestionCardView: View {
             }
             .controlSize(.small)
         }
-        .padding(10)
-        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .font(ChatStyle.body)
+        .controlSize(.small)
+        .chatCard()
     }
 
     @ViewBuilder private func question(_ value: JSONValue) -> some View {
@@ -53,7 +54,7 @@ struct QuestionCardView: View {
         VStack(alignment: .leading, spacing: 5) {
             if let header = value["header"]?.stringValue {
                 Text(header)
-                    .font(.caption2.weight(.semibold))
+                    .font(ChatStyle.heading)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(.tint.opacity(0.15), in: Capsule())
@@ -79,7 +80,7 @@ struct QuestionCardView: View {
                         VStack(alignment: .leading) {
                             Text(label)
                             if let description = options[index]["description"]?.stringValue {
-                                Text(description).font(.caption).foregroundStyle(.secondary)
+                                Text(description).font(ChatStyle.detail).foregroundStyle(.secondary)
                             }
                         }
                         Spacer(minLength: 0)
@@ -120,7 +121,7 @@ struct QuestionCardView: View {
                 )
             )
             .toggleStyle(.checkbox)
-            .font(.caption)
+            .font(ChatStyle.detail)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(value["question"]?.stringValue ?? "")

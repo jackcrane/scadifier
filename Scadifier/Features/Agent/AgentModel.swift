@@ -4,6 +4,12 @@ import Observation
 /// What a window's assistant panel shows and does.
 @Observable
 final class AgentModel {
+    struct Run {
+        var threadID: String
+        var started: Date
+        var ended: Date?
+    }
+
     struct Attachment: Identifiable {
         let id = UUID()
         var data: Data
@@ -14,7 +20,10 @@ final class AgentModel {
     private(set) var status: String?
     private(set) var progress = AgentSession.Progress()
     /// The last run: whose it was, when it began and, once over, when it ended.
-    private(set) var run: (threadID: String, started: Date, ended: Date?)?
+    private(set) var run: Run?
+    /// A made-up conversation is on screen, for looking at. Nothing can be sent.
+    private(set) var isSample = false
+    @ObservationIgnored private var sampleImages: [String: NSImage] = [:]
     private(set) var failure: String?
     private(set) var models: [AgentModelInfo] = []
     private(set) var threads: [ThreadSummary] = []
@@ -30,9 +39,6 @@ final class AgentModel {
     var modelID: String {
         didSet { UserDefaults.standard.set(modelID, forKey: PreferenceKey.agentModel) }
     }
-    var thinkingLevel: String {
-        didSet { UserDefaults.standard.set(thinkingLevel, forKey: PreferenceKey.agentThinking) }
-    }
 
     @ObservationIgnored let account: AccountModel
     @ObservationIgnored private let project: any AgentProject
@@ -43,7 +49,6 @@ final class AgentModel {
         self.project = project
         self.account = account
         modelID = UserDefaults.standard.string(forKey: PreferenceKey.agentModel) ?? ""
-        thinkingLevel = UserDefaults.standard.string(forKey: PreferenceKey.agentThinking) ?? "standard"
     }
 
     var model: AgentModelInfo? { models.first { $0.id == modelID } }
@@ -59,7 +64,7 @@ final class AgentModel {
     }
 
     var canSend: Bool {
-        account.isLoggedIn && !isRunning && runningElsewhere == nil && model != nil
+        account.isLoggedIn && !isRunning && !isSample && runningElsewhere == nil && model != nil
     }
 
     var question: ToolUse? {
@@ -102,7 +107,7 @@ final class AgentModel {
     }
 
     func image(_ id: String) -> NSImage? {
-        cache?.image(id).flatMap(NSImage.init(data:))
+        sampleImages[id] ?? cache?.image(id).flatMap(NSImage.init(data:))
     }
 
     /// Whose conversations are in memory.
@@ -140,12 +145,14 @@ final class AgentModel {
 
     /// Nothing is made until the first message is sent.
     func newChat() {
+        isSample = false
         thread = nil
         failure = nil
         progress = AgentSession.Progress()
     }
 
     func open(_ id: String) async {
+        isSample = false
         failure = nil
         progress = AgentSession.Progress()
         if id == runningThreadID, let session {
@@ -159,7 +166,6 @@ final class AgentModel {
         guard local != nil else { return }
         thread = local
         modelID = local!.summary.model
-        thinkingLevel = local!.summary.thinkingLevel
         do {
             let sync = ThreadSync(client: client, cache: cache)
             // What was written offline goes up before the rest comes down.
@@ -246,6 +252,27 @@ final class AgentModel {
         if thread?.summary.id == summary.id { newChat() }
     }
 
+    #if DEBUG
+        func showSample() {
+            newChat()
+            isSample = true
+            sampleImages = SampleConversation.images()
+            thread = SampleConversation.thread(model: modelID)
+            let seconds = 74.0
+            run = Run(
+                threadID: SampleConversation.id,
+                started: .now.addingTimeInterval(-seconds),
+                ended: .now
+            )
+            progress = AgentSession.Progress(
+                costMicroUSD: 41_000,
+                inputTokens: 32_800,
+                outputTokens: 1_600,
+                contextTokens: 9_000
+            )
+        }
+    #endif
+
     // MARK: Runs
 
     func send() {
@@ -285,7 +312,7 @@ final class AgentModel {
                 summary: ThreadSummary(
                     id: UUID().uuidString.lowercased(),
                     model: model.id,
-                    thinkingLevel: thinkingLevel
+                    thinkingLevel: "standard"
                 )
             )
         let compiler = CompilerAccess.backend() as? OpenSCADBackend
@@ -299,7 +326,6 @@ final class AgentModel {
         )
         var setup = AgentSession.Setup(
             model: model,
-            thinkingLevel: thinkingLevel,
             system: prompt,
             tools: tools
         )
@@ -318,7 +344,7 @@ final class AgentModel {
         let id = local.summary.id
         thread = local
         runningThreadID = id
-        run = (id, .now, nil)
+        run = Run(threadID: id, started: .now)
         progress = AgentSession.Progress()
         self.session = session
         failure = nil

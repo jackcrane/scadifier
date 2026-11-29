@@ -177,8 +177,8 @@ struct ModelHistoryTests {
         #expect(content[0]["is_error"] == true)
     }
 
-    @Test func keepsOnlyTheLatestRenders() {
-        let thread = (1...3).flatMap { n in
+    @Test func neverChangesWhatWasAlreadySent() {
+        let thread = (1...4).flatMap { n in
             [
                 AgentMessage(role: .assistant, content: [call("r\(n)", "render_views")]),
                 AgentMessage(
@@ -187,9 +187,9 @@ struct ModelHistoryTests {
                 ),
             ]
         }
-        let sent = ModelHistory.messages(from: thread)
-        let kept = sent.flatMap { ContentBlock.imageIDs(in: $0["content"]?.arrayValue ?? []) }
-        #expect(kept == ["img_2", "img_3"])
+        let earlier = ModelHistory.messages(from: Array(thread.prefix(4)))
+        let later = ModelHistory.messages(from: thread)
+        #expect(Array(later.prefix(earlier.count)) == earlier)
     }
 }
 

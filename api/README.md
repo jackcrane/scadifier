@@ -79,6 +79,13 @@ Every call to the model is written to the `ai_usage` table with an estimated cos
 from `src/agent/pricing.js`. Logs never hold message content. The rate limit is
 kept in memory, so it counts per process.
 
+## Telemetry
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces, logs and metrics as OTLP over
+HTTP, JSON-encoded. The app's spans arrive through
+`POST /v1/telemetry/otlp/v1/traces` and are passed on. Logs include what the model
+was sent and answered unless `AGENT_TRACE_CONTENT` is `manifest` or `off`.
+
 ## Changing the schema
 
 `src/db/schema.js` is generated from `src/auth.js`; the agent's tables are

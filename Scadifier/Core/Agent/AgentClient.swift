@@ -52,7 +52,8 @@ nonisolated struct AgentClient: Sendable {
         headers: [String: String],
         token: String
     ) -> URLRequest {
-        var url = server.appending(path: "v1/agent/\(path)")
+        // Telemetry has an endpoint of its own beside the assistant's.
+        var url = server.appending(path: path.hasPrefix("telemetry/") ? "v1/\(path)" : "v1/agent/\(path)")
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -130,12 +131,14 @@ nonisolated struct AgentClient: Sendable {
         _ body: JSONValue,
         threadID: String,
         runID: String?,
+        traceparent: String? = nil,
         attempts: Int = 5,
         retrying: @Sendable (Int) async -> Void = { _ in },
         update: @Sendable (StreamAccumulator) async -> Void
     ) async throws -> StreamAccumulator {
         var headers = ["X-Agent-Thread-Id": threadID]
         headers["X-Agent-Run-Id"] = runID
+        headers["traceparent"] = traceparent
         let payload = body.data()
         var attempt = 1
         while true {

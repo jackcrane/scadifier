@@ -19,6 +19,7 @@ private final class ScriptedBackend: AgentBackend {
     var turns: [[JSONValue]]
     private(set) var requests: [JSONValue] = []
     private(set) var ended: [String] = []
+    private(set) var exported: [JSONValue] = []
 
     init(_ turns: [[JSONValue]]) {
         self.turns = turns
@@ -27,6 +28,9 @@ private final class ScriptedBackend: AgentBackend {
     func start(_ thread: inout LocalThread, model: String) async throws -> String { "run" }
     func push(_ thread: inout LocalThread, runID: String) async throws {}
     func heartbeat(_ runID: String) async {}
+    func export(_ spans: JSONValue) async {
+        exported.append(spans)
+    }
     func end(_ runID: String, outcome: String, pendingToolUseID: String?, stats: JSONValue) async {
         ended.append(outcome)
     }
@@ -35,6 +39,7 @@ private final class ScriptedBackend: AgentBackend {
         _ body: JSONValue,
         threadID: String,
         runID: String,
+        traceparent: String,
         retrying: @escaping @Sendable (Int) async -> Void,
         update: @escaping @Sendable (StreamAccumulator) async -> Void
     ) async throws -> StreamAccumulator {
@@ -75,7 +80,7 @@ struct AgentSessionTests {
             tools: AgentTools(project: project, compiler: nil, renderer: nil, cache: cache),
             project: project,
             cache: cache,
-            setup: .init(model: model, thinkingLevel: "standard", system: "s", tools: [])
+            setup: .init(model: model, system: "s", tools: [])
         )
     }
 
@@ -131,5 +136,16 @@ struct AgentSessionTests {
         try await session(backend).run(.message("hi", images: []))
         let sent = try #require(backend.requests.last?["messages"]?.arrayValue)
         #expect(sent[1]["content"]?.arrayValue?.first == thinking)
+    }
+
+    @Test func tracesTheRunAndItsToolsWithoutTheirContent() async throws {
+        let backend = ScriptedBackend([[call("a", "read_file", ["path": "main.scad"])]])
+        try await session(backend).run(.message("secret words", images: []))
+        let sent = JSONValue.array(backend.exported).text
+        #expect(sent.contains("invoke_agent scadifier-modeler"))
+        #expect(sent.contains("execute_tool read_file"))
+        #expect(sent.contains("chat m"))
+        #expect(!sent.contains("secret words"))
+        #expect(!sent.contains("cube(10)"))
     }
 }

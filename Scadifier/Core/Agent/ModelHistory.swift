@@ -1,11 +1,12 @@
 import Foundation
 
-/// Builds the messages the model is sent from the thread as stored. The thread keeps
-/// everything; this trims old pictures and keeps the conversation well formed.
+/// Builds the messages the model is sent from the thread as stored, keeping the
+/// conversation well formed.
+///
+/// What has been sent once is sent the same way ever after. The model's thinking is
+/// bound to everything before it, so changing an earlier message, even to drop an
+/// old picture, makes the API refuse the request.
 nonisolated enum ModelHistory {
-    /// Renders older than this many are replaced with a note.
-    static let rendersKept = 2
-
     static func messages(from thread: [AgentMessage]) -> [JSONValue] {
         var turns: [(role: AgentMessage.Role, content: [JSONValue])] = []
         for message in thread where !message.incomplete && message.kind != .systemNote {
@@ -41,37 +42,11 @@ nonisolated enum ModelHistory {
             index += 1
         }
 
-        trimRenders(&turns)
         return turns.map { ["role": .string($0.role.rawValue), "content": .array($0.content)] }
     }
 
     static func interrupted(_ id: String) -> JSONValue {
         ContentBlock.toolResult(id, [ContentBlock.text("Cancelled before it finished.")], isError: true)
-    }
-
-    private static func trimRenders(_ turns: inout [(role: AgentMessage.Role, content: [JSONValue])]) {
-        let renderCalls = Set(
-            turns.flatMap { $0.content.compactMap(ToolUse.init) }
-                .filter { $0.name == "render_views" }.map(\.id)
-        )
-        var seen = 0
-        for turn in turns.indices.reversed() where turns[turn].role == .user {
-            for block in turns[turn].content.indices.reversed() {
-                let value = turns[turn].content[block]
-                guard let id = value["tool_use_id"]?.stringValue, renderCalls.contains(id),
-                    let content = value["content"]?.arrayValue,
-                    content.contains(where: { ContentBlock.imageID($0) != nil })
-                else { continue }
-                seen += 1
-                guard seen > rendersKept else { continue }
-                turns[turn].content[block]["content"] = .array(
-                    content.map {
-                        ContentBlock.imageID($0) == nil
-                            ? $0 : ContentBlock.text("[render omitted. Re-render if needed]")
-                    }
-                )
-            }
-        }
     }
 
     /// Marks the end of the history for the prompt cache.

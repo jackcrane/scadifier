@@ -5,6 +5,7 @@ struct AgentSettingsView: View {
     @AppStorage(PreferenceKey.agentBudget) private var budget = 2.0
     @AppStorage(PreferenceKey.agentShowsCost) private var showsCost = true
     @AppStorage(PreferenceKey.agentShowsDetails) private var showsDetails = false
+    @AppStorage(PreferenceKey.agentSharesDiagnostics) private var sharesDiagnostics = true
 
     var body: some View {
         Form {
@@ -15,6 +16,7 @@ struct AgentSettingsView: View {
             }
             Toggle("Show estimated cost", isOn: $showsCost)
             Toggle("Show tool details", isOn: $showsDetails)
+            Toggle("Share diagnostics", isOn: $sharesDiagnostics)
         }
     }
 }

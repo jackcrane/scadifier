@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
+import { log } from "../telemetry/otel.js";
 import { thread, usage as ledger } from "../db/agent-schema.js";
 import { config } from "./config.js";
 import { costMicroUSD, priceTable, tokenCounts } from "./pricing.js";
@@ -21,7 +22,7 @@ export const overQuota = async (userId) => (await spentThisMonth(userId)) >= con
 export async function record({ userId, threadId, runId, operation, model, usage, ...call }) {
   const counts = tokenCounts(usage);
   const cost = costMicroUSD(model, usage);
-  if (cost === null) console.error(JSON.stringify({ level: "error", event: "unknown_model_price", model }));
+  if (cost === null) log("unknown_model_price", { model }, "ERROR");
   await db.insert(ledger).values({
     id: randomUUID(),
     userId,

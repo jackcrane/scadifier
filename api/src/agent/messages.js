@@ -1,9 +1,11 @@
 // POST /v1/agent/messages: checks the request, forwards it to Anthropic and
 // streams the answer back, counting what it cost. Logs never hold content.
+import { log as appLog } from "../telemetry/otel.js";
 import { findModel, config } from "./config.js";
 import { fail, hashUser } from "./auth.js";
 import { resolveImages } from "./images.js";
 import { overQuota, record } from "./ledger.js";
+import { observeChat } from "./observe.js";
 import { usageReader } from "./stream.js";
 
 const allowedFields = new Set([
@@ -72,15 +74,25 @@ export async function postMessages(c) {
 
   const threadId = c.req.header("X-Agent-Thread-Id") || null;
   const runId = c.req.header("X-Agent-Run-Id") || null;
-  const missing = await resolveImages(body.messages, userId, threadId);
-  if (missing.length) return fail(c, 400, "unknown_image", "An image is not in this thread.", { image_ids: missing });
-
   body.max_tokens = Math.min(body.max_tokens, config.maxOutputTokens);
   body.metadata = { user_id: hashUser(userId) };
+  const betas = [];
+  // Thinking is bound to what came before it. An app update can change the prompt of
+  // a conversation under way: drop what no longer fits instead of failing.
+  if (body.thinking?.type === "adaptive") {
+    body.thinking.block_binding = { prefix_mismatch_behavior: "drop_block" };
+    betas.push("thinking-binding-controls-2026-08-01");
+  }
+
+  const call = { userId, threadId, runId, operation: "agent_turn", model: body.model };
+  // Before the pictures go in: what is logged names them instead.
+  const references = structuredClone(body.messages);
+  const missing = await resolveImages(body.messages, userId, threadId);
+  if (missing.length) return fail(c, 400, "unknown_image", "An image is not in this thread.", { image_ids: missing });
+  const chat = observeChat({ ...call, body: { ...body, messages: references } });
 
   const started = Date.now();
   const abort = new AbortController();
-  const call = { userId, threadId, runId, operation: "agent_turn", model: body.model };
   let upstream;
   try {
     upstream = await fetch(`${config.anthropicURL}/v1/messages`, {
@@ -89,24 +101,28 @@ export async function postMessages(c) {
         "content-type": "application/json",
         "x-api-key": config.anthropicKey,
         "anthropic-version": config.anthropicVersion,
+        ...(betas.length && { "anthropic-beta": betas.join(",") }),
       },
       body: JSON.stringify(body),
       signal: AbortSignal.any([abort.signal, c.req.raw.signal]),
     });
   } catch (error) {
-    log({ ...call, status: 502, error: error.name });
+    log({ ...call, status: 502, error: error.name }, "ERROR");
+    chat.finish({ status: 502, errorType: error.name });
     return fail(c, 502, "upstream_unreachable", "The AI provider could not be reached.");
   }
   const requestId = upstream.headers.get("request-id");
 
   if (!upstream.ok) {
-    log({ ...call, status: upstream.status, requestId });
+    const text = await upstream.text();
+    log({ ...call, status: upstream.status, requestId }, "ERROR");
+    chat.finish({ status: upstream.status, requestId, errorType: errorType(text, upstream.status) });
     await record({ ...call, status: upstream.status, upstreamRequestId: requestId, latencyMs: Date.now() - started });
     // Status and body as they came, so the app can tell what to retry.
     const headers = { "content-type": upstream.headers.get("content-type") || "application/json" };
     const retryAfter = upstream.headers.get("retry-after");
     if (retryAfter) headers["retry-after"] = retryAfter;
-    return new Response(await upstream.text(), { status: upstream.status, headers });
+    return new Response(text, { status: upstream.status, headers });
   }
 
   const reader = upstream.body.getReader();
@@ -117,6 +133,13 @@ export async function postMessages(c) {
     settled ??= (async () => {
       const { usage, complete, firstTokenAt } = counter.result;
       log({ ...call, status: upstream.status, requestId, complete, ms: Date.now() - started });
+      chat.finish({
+        status: upstream.status,
+        usage,
+        requestId,
+        result: counter.result,
+        errorType: complete ? undefined : "stream_incomplete",
+      });
       return record({
         ...call,
         usage,
@@ -132,7 +155,8 @@ export async function postMessages(c) {
   };
   const report = (controller, figures) => {
     const separator = counter.isMidEvent ? "\n\n" : "";
-    const event = `${separator}event: scadifier_usage\ndata: ${JSON.stringify(figures)}\n\n`;
+    const data = JSON.stringify({ ...figures, trace_id: chat.span.traceId });
+    const event = `${separator}event: scadifier_usage\ndata: ${data}\n\n`;
     controller.enqueue(new TextEncoder().encode(event));
   };
 
@@ -151,7 +175,7 @@ export async function postMessages(c) {
       try {
         report(controller, await settle());
       } catch (error) {
-        console.error(JSON.stringify({ level: "error", event: "ledger_failed", message: error.message }));
+        appLog("ledger_failed", { message: error.message }, "ERROR");
       }
       try {
         controller.close();
@@ -174,6 +198,15 @@ export async function postMessages(c) {
   });
 }
 
-function log({ userId, ...fields }) {
-  console.log(JSON.stringify({ level: "info", event: "agent_call", user: hashUser(userId), ...fields }));
+/** The provider's name for what went wrong, never its words. */
+function errorType(text, status) {
+  try {
+    return JSON.parse(text).error?.type || String(status);
+  } catch {
+    return String(status);
+  }
+}
+
+function log({ userId, ...fields }, severity) {
+  appLog("agent_call", { user: hashUser(userId), ...fields }, severity);
 }

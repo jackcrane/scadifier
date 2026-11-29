@@ -136,6 +136,8 @@ nonisolated struct LocalThread: Sendable, Equatable, Codable {
     var runStartCheckpoint: String?
     /// The project's text as the last run left it.
     var lastText: String?
+    /// The trace of the run that stopped to ask something, for the next to link to.
+    var waitingTrace: String?
 
     var lastSeq: Int { messages.compactMap(\.seq).max() ?? 0 }
 }

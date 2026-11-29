@@ -8,11 +8,8 @@ struct ComposerView: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        VStack(spacing: 4) {
-            box
-            pickers
-        }
-        .disabled(model.runningElsewhere != nil || (model.isRunning && !model.isShowingRunningThread))
+        box
+            .disabled(model.runningElsewhere != nil || (model.isRunning && !model.isShowingRunningThread))
     }
 
     private var box: some View {
@@ -57,9 +54,11 @@ struct ComposerView: View {
                     return .handled
                 }
             HStack(spacing: 8) {
-                Button("Attach a file", systemImage: "paperclip") { isChoosingImage = true }
+                Button("Attach Image", systemImage: "paperclip") { isChoosingImage = true }
+                    .labelStyle(.iconOnly)
                     .buttonStyle(GhostButtonStyle())
                     .help("Attach an image")
+                picker
                 Spacer()
                 if model.isRunning {
                     Button("Stop", systemImage: "stop.circle.fill") { model.stop() }
@@ -85,30 +84,17 @@ struct ComposerView: View {
         }
     }
 
-    private var pickers: some View {
-        HStack(spacing: 4) {
-            Picker("Model", selection: $model.modelID) {
-                Section("Model") {
-                    ForEach(model.models) { info in
-                        Text(info.name).tag(info.id)
-                    }
+    private var picker: some View {
+        Picker("Model", selection: $model.modelID) {
+            Section("Model") {
+                ForEach(model.models) { info in
+                    Text(info.name).tag(info.id)
                 }
-            }
-            .fixedSize()
-            if let info = model.model, info.thinkingLevels.count > 1 {
-                Picker("Thinking", selection: $model.thinkingLevel) {
-                    Section("Thinking") {
-                        if info.thinkingLevels["off"] != nil { Text("Off").tag("off") }
-                        Text("Standard").tag("standard")
-                        Text("Deep").tag("deep")
-                    }
-                }
-                .fixedSize()
             }
         }
         .labelsHidden()
         .controlSize(.small)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize()
     }
 
     private func attach(_ url: URL) {

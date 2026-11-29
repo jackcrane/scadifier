@@ -8,6 +8,9 @@ let server;
 let upstream;
 /** What the stand-in for Anthropic was last asked, and what it answers. */
 const provider = { requests: [], status: 200 };
+/** What a stand-in collector was sent. */
+const exported = [];
+let collector;
 
 const events = [
   ["message_start", { message: { usage: { input_tokens: 1000, cache_read_input_tokens: 10_000, output_tokens: 1 } } }],
@@ -33,6 +36,16 @@ before(async () => {
     });
   });
   await new Promise((resolve) => upstream.listen(0, resolve));
+  collector = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      exported.push({ path: request.url, body });
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => collector.listen(0, resolve));
+  process.env.OTEL_EXPORTER_OTLP_ENDPOINT = `http://127.0.0.1:${collector.address().port}`;
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${upstream.address().port}`;
   process.env.ANTHROPIC_API_KEY = "test-key";
   server = await startTestServer();
@@ -40,6 +53,7 @@ before(async () => {
 after(async () => {
   await server?.stop();
   upstream?.close();
+  collector?.close();
 });
 
 let accounts = 0;
@@ -196,6 +210,14 @@ describe("messages proxy", () => {
     assert.equal(thread.usage_totals.cost_micro_usd, 8000);
   });
 
+  it("asks for thinking that no longer fits to be dropped", async () => {
+    const token = await user();
+    await (await call(token, "POST", "/messages", { ...request, thinking: { type: "adaptive" } })).text();
+    const sent = provider.requests.at(-1);
+    assert.equal(sent.body.thinking.block_binding.prefix_mismatch_behavior, "drop_block");
+    assert.equal(sent.headers["anthropic-beta"], "thinking-binding-controls-2026-08-01");
+  });
+
   it("resolves only this thread's images", async () => {
     const token = await user();
     const id = await newThread(token);
@@ -229,5 +251,55 @@ describe("messages proxy", () => {
     process.env.AGENT_DISABLED = "true";
     assert.equal((await call(token, "POST", "/messages", request)).status, 503);
     delete process.env.AGENT_DISABLED;
+  });
+});
+
+describe("telemetry", () => {
+  const all = (path) => exported.filter((e) => e.path === path).map((e) => e.body).join("");
+
+  it("exports traces, logs and metrics, with no secrets or pictures", async () => {
+    const { flush } = await import("../src/telemetry/otel.js");
+    const token = await user();
+    const traceparent = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
+    const body = { ...request, messages: [{ role: "user", content: "key sk-ant-abcdefghij1234" }] };
+    const response = await call(token, "POST", "/messages", body, { traceparent });
+    await response.text();
+    assert.equal(response.headers.get("x-trace-id"), "a".repeat(32));
+    await flush(true);
+    assert.match(all("/v1/traces"), /chat claude-sonnet-5-5/);
+    assert.ok(all("/v1/traces").includes("a".repeat(32)));
+    assert.match(all("/v1/logs"), /gen_ai.output.messages/);
+    assert.match(all("/v1/metrics"), /scadifier.cost.micro_usd/);
+    for (const { body: sent } of exported) {
+      assert.doesNotMatch(sent, /sk-ant-abc|test-key|Bearer |data:image/);
+    }
+  });
+
+  it("relays the app's spans, deciding who sent them and dropping the rest", async () => {
+    const span = {
+      traceId: "c".repeat(32),
+      spanId: "d".repeat(16),
+      name: "execute_tool edit_file",
+      startTimeUnixNano: "1000000000",
+      endTimeUnixNano: "2000000000",
+      attributes: [
+        { key: "gen_ai.tool.name", value: { stringValue: "edit_file" } },
+        { key: "scadifier.user.id", value: { stringValue: "forged" } },
+        { key: "source_code", value: { stringValue: "cube(1);" } },
+      ],
+    };
+    const send = (token) =>
+      server.app.request(`${baseURL}/v1/telemetry/otlp/v1/traces`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+        body: JSON.stringify({ resourceSpans: [{ scopeSpans: [{ spans: [span] }] }] }),
+      });
+    assert.equal((await send()).status, 401);
+    exported.length = 0;
+    assert.equal((await send(await user())).status, 200);
+    const sent = all("/v1/traces");
+    assert.match(sent, /execute_tool edit_file/);
+    assert.match(sent, /scadifier-app/);
+    assert.doesNotMatch(sent, /forged|source_code|cube\(1\)/);
   });
 });

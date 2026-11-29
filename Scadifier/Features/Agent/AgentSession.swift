@@ -13,7 +13,6 @@ final class AgentSession {
 
     struct Setup {
         var model: AgentModelInfo
-        var thinkingLevel: String
         var system: String
         var tools: [JSONValue]
         var limits = Limits()
@@ -40,6 +39,9 @@ final class AgentSession {
     private let cache: ThreadCache
     private let setup: Setup
     private var runID: String?
+    private var trace = AgentTrace()
+    private var turnCount = 0
+    private var toolCount = 0
 
     var onChange: (LocalThread) -> Void = { _ in }
     var onStream: (StreamAccumulator?) -> Void = { _ in }
@@ -79,8 +81,11 @@ final class AgentSession {
         let message = userMessage(input, question: question)
         thread.messages.append(message)
         thread.runStartCheckpoint = tools.checkpoint()
+        trace = AgentTrace(link: thread.waitingTrace)
+        thread.waitingTrace = nil
+        trace.set("gen_ai.conversation.id", .string(thread.summary.id))
+        trace.set("gen_ai.request.model", .string(setup.model.id))
         thread.summary.model = setup.model.id
-        thread.summary.thinkingLevel = setup.thinkingLevel
         saveThread()
 
         var outcome = "error"
@@ -97,6 +102,8 @@ final class AgentSession {
             throw error
         }
         self.runID = runID
+        trace.set("scadifier.run.id", .string(runID))
+        tools.trace = trace
         let heartbeat = Task { [backend] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
@@ -128,6 +135,15 @@ final class AgentSession {
         thread.lastText = project.projectText
         thread.summary.lastOutcome = outcome
         thread.summary.runState = pending == nil ? "idle" : "awaiting_user"
+        trace.set("scadifier.run.outcome", .string(outcome))
+        trace.set("scadifier.run.turns", .int(turnCount))
+        trace.set("scadifier.run.tool_calls", .int(toolCount))
+        trace.set("gen_ai.usage.input_tokens", .int(progress.inputTokens))
+        trace.set("gen_ai.usage.output_tokens", .int(progress.outputTokens))
+        trace.set("scadifier.cost.micro_usd", .int(progress.costMicroUSD))
+        trace.endRoot()
+        // A trace never stays open while a person thinks: the next run links to it.
+        if pending != nil { thread.waitingTrace = trace.reference }
         saveThread()
         guard let runID else { return }
         // A task of its own, which the cancellation does not reach.
@@ -142,7 +158,12 @@ final class AgentSession {
                     "output_tokens": .int(progress.outputTokens),
                 ]
             )
+            await export()
         }.value
+    }
+
+    private func export() async {
+        if let spans = trace.export() { await backend.export(spans) }
     }
 
     private func push() async throws {
@@ -265,7 +286,7 @@ final class AgentSession {
             "tools": .array(setup.tools),
             "messages": .array(ModelHistory.caching(ModelHistory.messages(from: thread.messages))),
         ]
-        body.merge(setup.model.fields(forThinking: setup.thinkingLevel)) { $1 }
+        body.merge(setup.model.fields(forThinking: "standard")) { $1 }
         return .object(body)
     }
 
@@ -321,6 +342,12 @@ final class AgentSession {
                 } else if call.name == "ask_user", question == nil, !finished {
                     if call.input["questions"]?.arrayValue?.isEmpty == false {
                         question = call
+                        var span = trace.span("execute_tool ask_user")
+                        span.attributes = [
+                            "gen_ai.tool.name": "ask_user", "gen_ai.tool.call.id": .string(call.id),
+                            "scadifier.human_wait": true,
+                        ]
+                        trace.end(span)
                     } else {
                         results.append(
                             ContentBlock.toolResult(
@@ -340,7 +367,21 @@ final class AgentSession {
                     )
                 } else {
                     onStatus(call.name)
+                    toolCount += 1
+                    var span = trace.span("execute_tool \(call.name)")
+                    tools.span = span
                     let result = await tools.run(call)
+                    span.failed = result.isError
+                    span.attributes = [
+                        "gen_ai.tool.name": .string(call.name), "gen_ai.tool.call.id": .string(call.id),
+                        "scadifier.tool.outcome": result.isError ? "error" : "ok",
+                        "scadifier.tool.input_bytes": .int(call.input.data().count),
+                        "scadifier.tool.output_bytes": .int(JSONValue.array(result.content).data().count),
+                    ]
+                    if call.name == "finish_task" {
+                        span.attributes["scadifier.gate.accepted"] = .bool(!result.isError)
+                    }
+                    trace.end(span)
                     results.append(ContentBlock.toolResult(call.id, result.content, isError: result.isError))
                     if call.name == "finish_task", !result.isError { finished = true }
                 }
@@ -349,6 +390,7 @@ final class AgentSession {
             try Task.checkCancellation()
             try await push()
 
+            await export()
             if let question { return ("awaiting_user", question.id) }
             if finished { return (tools.isUnverified ? "unverified" : "finished", nil) }
             if progress.costMicroUSD >= setup.limits.costMicroUSD {
@@ -368,21 +410,48 @@ final class AgentSession {
     private func turn() async throws -> (message: AgentMessage, stopReason: String?) {
         guard let runID else { throw CancellationError() }
         let latest = Latest()
+        turnCount += 1
+        var span = trace.span("chat \(setup.model.id)", isClient: true)
+        span.attributes = [
+            "gen_ai.request.model": .string(setup.model.id), "scadifier.turn.index": .int(turnCount),
+        ]
+        var retries = 0
+        var firstToken: Date?
+        defer {
+            span.attributes["scadifier.retries"] = .int(retries)
+            if let firstToken {
+                span.attributes["scadifier.ttft_ms"] = .int(
+                    Int(firstToken.timeIntervalSince(span.start) * 1000)
+                )
+            }
+            trace.end(span)
+        }
         let stream: StreamAccumulator
         do {
-            stream = try await backend.turn(request(), threadID: thread.summary.id, runID: runID) {
-                [weak self] attempt in
+            stream = try await backend.turn(
+                request(),
+                threadID: thread.summary.id,
+                runID: runID,
+                traceparent: trace.traceparent(span)
+            ) { [weak self] attempt in
+                await latest.retried()
                 await self?.retrying(attempt)
             } update: { [weak self] value in
                 await latest.set(value)
                 await self?.streamed(value)
             }
         } catch {
+            span.failed = true
+            retries = await latest.retries
             keepPartial(await latest.value)
             throw error
         }
         onStream(nil)
         record(stream.usage)
+        retries = await latest.retries
+        firstToken = await latest.firstToken
+        span.attributes["scadifier.stop_reason"] = stream.stopReason.map(JSONValue.string)
+        span.failed = !stream.isComplete || stream.failure != nil
         guard stream.isComplete, stream.failure == nil else {
             keepPartial(stream)
             throw AgentClient.Failure.interrupted(
@@ -427,6 +496,14 @@ final class AgentSession {
 
     private actor Latest {
         var value: StreamAccumulator?
-        func set(_ new: StreamAccumulator) { value = new }
+        var firstToken: Date?
+        var retries = 0
+
+        func set(_ new: StreamAccumulator) {
+            if !new.content.isEmpty, firstToken == nil { firstToken = .now }
+            value = new
+        }
+
+        func retried() { retries += 1 }
     }
 }

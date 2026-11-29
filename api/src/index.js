@@ -1,12 +1,13 @@
 import { serve } from "@hono/node-server";
 import { app } from "./app.js";
 import { env } from "./env.js";
+import { enabled, flush, log } from "./telemetry/otel.js";
 
 const server = serve({ fetch: app.fetch, port: env.port }, ({ port }) => {
-  console.log(`Listening on port ${port}`);
+  log("listening", { port, telemetry: enabled() ? process.env.OTEL_EXPORTER_OTLP_ENDPOINT : "off" });
 });
 
 // Cloud hosts send SIGTERM on redeploy.
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => server.close(() => process.exit(0)));
+  process.once(signal, () => server.close(() => flush(true).finally(() => process.exit(0))));
 }

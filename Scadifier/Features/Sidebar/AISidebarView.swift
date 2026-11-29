@@ -42,7 +42,6 @@ struct AISidebarView: View {
             }
             runLine
             ComposerView(model: model)
-            statusLine
         }
         .padding([.horizontal, .bottom], 8)
         .task(id: model.account.userID) {
@@ -73,6 +72,11 @@ struct AISidebarView: View {
                 .disabled(model.thread?.isOnServer != true)
                 .help("Rename")
                 Spacer(minLength: 4)
+                #if DEBUG
+                    Button("Show Sample Conversation", systemImage: "flask") { model.showSample() }
+                        .help("Show a made-up conversation. Nothing is sent.")
+                        .disabled(model.isRunning)
+                #endif
                 Button("History", systemImage: "clock.arrow.circlepath") { showsHistory = true }
                     .popover(isPresented: $showsHistory) {
                         ThreadHistoryView(model: model) { showsHistory = false }
@@ -113,7 +117,7 @@ struct AISidebarView: View {
                     }
                 }
             }
-            .font(.caption)
+            .font(ChatStyle.detail)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxHeight: 110)
@@ -131,17 +135,29 @@ struct AISidebarView: View {
         }
     }
 
+    private static func space(above index: Int, in items: [TranscriptItem]) -> CGFloat {
+        guard index > 0 else { return 0 }
+        if case .tool = items[index].content, case .tool = items[index - 1].content {
+            return ChatStyle.stepGap
+        }
+        return ChatStyle.gap
+    }
+
     private var transcript: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     if let thread = model.thread {
                         let items = TranscriptItem.items(from: thread.messages)
-                        ForEach(items) { item in
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             TranscriptRowView(item: item, model: model, isLast: item.id == items.last?.id)
+                                .padding(.top, Self.space(above: index, in: items))
                         }
                     }
-                    if model.isShowingRunningThread { live }
+                    if model.isShowingRunningThread {
+                        VStack(alignment: .leading, spacing: ChatStyle.gap) { live }
+                            .padding(.top, ChatStyle.gap)
+                    }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,10 +174,11 @@ struct AISidebarView: View {
         ForEach(blocks.indices, id: \.self) { index in
             if let call = ToolUse(blocks[index]) {
                 Label(call.name, systemImage: "wrench.and.screwdriver")
-                    .font(.caption)
+                    .font(ChatStyle.detail)
                     .foregroundStyle(.secondary)
             } else if let text = blocks[index]["text"]?.stringValue {
                 Text(TranscriptRowView.markdown(text))
+                    .font(ChatStyle.body)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -169,44 +186,35 @@ struct AISidebarView: View {
             ProgressView().controlSize(.mini)
             Text(model.status == "retrying" ? "Retrying…" : "Working…")
         }
-        .font(.caption)
+        .font(ChatStyle.detail)
         .foregroundStyle(.secondary)
     }
 
-    /// How long the run has taken and what it has used, ticking while it goes.
+    /// How long the run has taken and what it has used and cost, ticking while it goes.
     @ViewBuilder private var runLine: some View {
         if let run = model.run, run.threadID == model.thread?.summary.id {
             TimelineView(.periodic(from: run.started, by: 1)) { context in
-                let seconds = Int((run.ended ?? context.date).timeIntervalSince(run.started))
-                let elapsed = Duration.seconds(max(seconds, 0)).formatted(.time(pattern: .minuteSecond))
-                let tokens = model.progress.inputTokens + model.progress.outputTokens
-                Text("\(elapsed) · \(tokens.formatted(.number.notation(.compactName))) tokens")
-                    .font(.caption.monospacedDigit())
+                Text(summary(of: run, at: run.ended ?? context.date))
+                    .font(ChatStyle.detail.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    @ViewBuilder private var statusLine: some View {
-        let total = model.thread?.summary.costMicroUSD ?? 0
-        HStack(spacing: 8) {
-            if model.progress.contextTokens > 0, let window = model.model?.contextWindow {
-                Text(
-                    "context \(Double(model.progress.contextTokens) / Double(window), format: .percent.precision(.fractionLength(0)))"
-                )
-            }
-            if showsCost, total > 0 {
-                Text("est. \(Double(total) / 1_000_000, format: .currency(code: "USD"))")
-            }
-            Spacer(minLength: 0)
-            if model.canUndoRun {
-                Button("Undo Run") { model.undoRun() }.buttonStyle(.link)
-            }
+    private func summary(of run: AgentModel.Run, at end: Date) -> String {
+        let seconds = Int(end.timeIntervalSince(run.started))
+        let elapsed = Duration.seconds(max(seconds, 0)).formatted(.time(pattern: .minuteSecond))
+        let tokens = model.progress.inputTokens + model.progress.outputTokens
+        var parts = [
+            elapsed, String(localized: "\(tokens.formatted(.number.notation(.compactName))) tokens"),
+        ]
+        if showsCost, model.progress.costMicroUSD > 0 {
+            let cost = (Double(model.progress.costMicroUSD) / 1_000_000).formatted(.currency(code: "USD"))
+            parts.append(String(localized: "est. \(cost)"))
         }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
+        return parts.joined(separator: " · ")
     }
 }
 

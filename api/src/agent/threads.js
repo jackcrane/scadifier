@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { db } from "../db/index.js";
+import { count as metric, log, record as histogram } from "../telemetry/otel.js";
 import { image, message, run, thread } from "../db/agent-schema.js";
 import { fail } from "./auth.js";
 import { config, findModel } from "./config.js";
@@ -121,6 +122,7 @@ threads.post("/", async (c) => {
       updatedAt: new Date(),
     })
     .onConflictDoNothing();
+  metric("scadifier.threads.created", 1);
   const row = await owned(c, body.id);
   return row ? c.json(view(row), 201) : notFound(c);
 });
@@ -322,7 +324,7 @@ threads.post("/:id/messages", async (c) => {
   });
   if (title) {
     generateTitle(title.userId, title.threadId, title.request).catch((error) =>
-      console.error(JSON.stringify({ level: "error", event: "title_failed", error: error.name })),
+      log("title_failed", { error: error.name }, "ERROR"),
     );
   }
   return response;
@@ -448,6 +450,11 @@ runs.post("/:id/end", async (c) => {
     .set({ outcome: body.outcome, stats: body.stats ?? null, endedAt: new Date() })
     .where(eq(run.id, row.id));
   const waiting = body.outcome === "awaiting_user";
+  metric("scadifier.agent.runs", 1, { outcome: body.outcome, model: row.model });
+  histogram("scadifier.agent.run.duration", (Date.now() - row.startedAt) / 1000, { outcome: body.outcome }, "s");
+  if (Number.isSafeInteger(body.stats?.cost_micro_usd)) {
+    histogram("scadifier.agent.run.cost", body.stats.cost_micro_usd, { model: row.model }, "{micro_usd}");
+  }
   await db
     .update(thread)
     .set({

@@ -9,11 +9,14 @@ protocol AgentBackend {
         _ body: JSONValue,
         threadID: String,
         runID: String,
+        traceparent: String,
         retrying: @escaping @Sendable (Int) async -> Void,
         update: @escaping @Sendable (StreamAccumulator) async -> Void
     ) async throws -> StreamAccumulator
     func heartbeat(_ runID: String) async
     func end(_ runID: String, outcome: String, pendingToolUseID: String?, stats: JSONValue) async
+    /// Spans that have ended, for the server to pass on.
+    func export(_ spans: JSONValue) async
 }
 
 struct ServerBackend: AgentBackend {
@@ -45,10 +48,25 @@ struct ServerBackend: AgentBackend {
         _ body: JSONValue,
         threadID: String,
         runID: String,
+        traceparent: String,
         retrying: @escaping @Sendable (Int) async -> Void,
         update: @escaping @Sendable (StreamAccumulator) async -> Void
     ) async throws -> StreamAccumulator {
-        try await client.stream(body, threadID: threadID, runID: runID, retrying: retrying, update: update)
+        try await client.stream(
+            body,
+            threadID: threadID,
+            runID: runID,
+            traceparent: traceparent,
+            retrying: retrying,
+            update: update
+        )
+    }
+
+    /// Metadata only, and only if the user shares it. Failing to send does not matter.
+    func export(_ spans: JSONValue) async {
+        guard UserDefaults.standard.object(forKey: PreferenceKey.agentSharesDiagnostics) as? Bool ?? true
+        else { return }
+        _ = try? await client.send("POST", "telemetry/otlp/v1/traces", body: spans)
     }
 
     func heartbeat(_ runID: String) async {

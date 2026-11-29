@@ -10,6 +10,10 @@ struct TranscriptRowView: View {
     @State private var enlarged: String?
 
     var body: some View {
+        content.font(ChatStyle.body)
+    }
+
+    @ViewBuilder private var content: some View {
         switch item.content {
         case .user(let text, let images):
             VStack(alignment: .trailing, spacing: 4) {
@@ -17,10 +21,13 @@ struct TranscriptRowView: View {
                 if !text.isEmpty {
                     Text(text)
                         .textSelection(.enabled)
-                        .padding(8)
-                        .background(.tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(.tint.opacity(0.15), in: RoundedRectangle(cornerRadius: ChatStyle.radius))
                 }
             }
+            .padding(.leading, 24)
             .frame(maxWidth: .infinity, alignment: .trailing)
         case .assistant(let text, let interrupted):
             VStack(alignment: .leading, spacing: 4) {
@@ -29,7 +36,7 @@ struct TranscriptRowView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if interrupted {
                     Label("Interrupted", systemImage: "exclamationmark.circle")
-                        .font(.caption)
+                        .font(ChatStyle.detail)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -39,7 +46,7 @@ struct TranscriptRowView: View {
         case .question(let call, let answer):
             if answer == nil, model.question?.id == call.id {
                 QuestionCardView(call: call) { model.answer($0) }
-                    .disabled(!model.canSend)
+                    .disabled(!model.canSend && !model.isSample)
             } else {
                 answered(call, answer: answer)
             }
@@ -47,8 +54,9 @@ struct TranscriptRowView: View {
             finish(call, unverified: unverified)
         case .note(let text):
             Text(text)
-                .font(.caption)
+                .font(ChatStyle.detail)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -69,30 +77,36 @@ struct TranscriptRowView: View {
                 isExpanded = !expanded
             } label: {
                 HStack(spacing: 5) {
-                    if running {
-                        ProgressView().controlSize(.mini)
-                    } else {
-                        Image(systemName: failed ? "xmark.circle" : "checkmark.circle")
+                    Group {
+                        if running {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Image(systemName: failed ? "xmark.circle" : "checkmark.circle")
+                        }
                     }
+                    .frame(width: 14)
                     Text(title).lineLimit(1)
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right").imageScale(.small)
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 8, weight: .semibold))
                     Spacer(minLength: 0)
                 }
-                .font(.caption)
+                .font(ChatStyle.detail)
                 .foregroundStyle(failed ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            thumbnails(images)
-            if expanded, !detail.isEmpty {
-                Text(String(detail.prefix(4000)))
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .padding(6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
+            // Under the title, not under the symbol.
+            Group {
+                thumbnails(images)
+                if expanded, !detail.isEmpty {
+                    Text(String(detail.prefix(4000)))
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .chatCard()
+                }
             }
+            .padding(.leading, 19)
         }
     }
 
@@ -105,8 +119,9 @@ struct TranscriptRowView: View {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxHeight: 140)
+                        .frame(maxHeight: 96)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.12)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Picture of the model. Opens larger.")
@@ -137,10 +152,8 @@ struct TranscriptRowView: View {
             }
             if parsed == nil, let answer { Text(answer).foregroundStyle(.secondary) }
         }
-        .font(.caption)
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+        .font(ChatStyle.detail)
+        .chatCard()
     }
 
     static func describe(_ answer: JSONValue) -> String {
@@ -156,43 +169,88 @@ struct TranscriptRowView: View {
 
     private func finish(_ call: ToolUse, unverified: Bool) -> some View {
         let input = call.input
-        func list(_ title: LocalizedStringKey, _ key: String) -> some View {
-            let items = input[key]?.arrayValue?.compactMap(\.stringValue) ?? []
-            return Group {
+        func strings(_ key: String) -> [String] {
+            input[key]?.arrayValue?.compactMap(\.stringValue) ?? []
+        }
+        func list(_ title: LocalizedStringKey, _ items: [String]) -> some View {
+            Group {
                 if !items.isEmpty {
-                    Text(title).font(.caption.weight(.semibold))
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                        Text("• \(item)").font(.caption)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(ChatStyle.heading)
+                        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text("•")
+                                Text(item)
+                            }
+                        }
                     }
                 }
             }
         }
-        return VStack(alignment: .leading, spacing: 5) {
+        let requirements = input["requirements"]?.arrayValue ?? []
+        let met = requirements.count { $0["met"]?.boolValue == true }
+        let assumptions = strings("assumptions")
+        let adjustable = strings("adjustable_parameters")
+        let limitations = strings("limitations")
+        let hasDetails = !requirements.isEmpty || !assumptions.isEmpty || !adjustable.isEmpty
+        let expanded = isExpanded ?? showsDetails
+
+        return VStack(alignment: .leading, spacing: 6) {
             Label(
                 unverified ? "Unverified" : "Done",
                 systemImage: unverified ? "exclamationmark.triangle.fill" : "checkmark.seal.fill"
             )
-            .font(.callout.weight(.semibold))
+            .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(unverified ? Color.orange : Color.green)
-            Text(input["summary"]?.stringValue ?? "")
-            ForEach(Array((input["requirements"]?.arrayValue ?? []).enumerated()), id: \.offset) {
-                _,
-                requirement in
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    let met = requirement["met"]?.boolValue == true
-                    Image(systemName: met ? "checkmark" : "xmark")
-                        .accessibilityLabel(met ? "Met" : "Not met")
-                    VStack(alignment: .leading) {
-                        let id = requirement["id"]?.stringValue ?? ""
-                        Text(model.plan.first { $0.id == id }?.text ?? id)
-                        Text(requirement["evidence"]?.stringValue ?? "").foregroundStyle(.secondary)
+            Text(Self.markdown(input["summary"]?.stringValue ?? ""))
+                .textSelection(.enabled)
+            // What was not done is never folded away.
+            list("Limitations", limitations).font(ChatStyle.detail)
+
+            if hasDetails {
+                Button {
+                    isExpanded = !expanded
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(
+                            requirements.isEmpty ? "Details" : "Details · \(met) of \(requirements.count) met"
+                        )
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                    .font(ChatStyle.detail)
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if expanded, hasDetails {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(requirements.enumerated()), id: \.offset) { _, requirement in
+                        let isMet = requirement["met"]?.boolValue == true
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Image(systemName: isMet ? "checkmark" : "xmark")
+                                .foregroundStyle(isMet ? Color.green : Color.orange)
+                                .accessibilityLabel(isMet ? "Met" : "Not met")
+                            VStack(alignment: .leading, spacing: 1) {
+                                let id = requirement["id"]?.stringValue ?? ""
+                                Text(model.plan.first { $0.id == id }?.text ?? id)
+                                Text(requirement["evidence"]?.stringValue ?? "").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    list("Assumptions", assumptions)
+                    if !adjustable.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("You can adjust").font(ChatStyle.heading)
+                            Text(adjustable.joined(separator: ", "))
+                                .font(.system(size: 11, design: .monospaced))
+                                .textSelection(.enabled)
+                        }
                     }
                 }
-                .font(.caption)
+                .font(ChatStyle.detail)
             }
-            list("Assumptions", "assumptions")
-            list("You can adjust", "adjustable_parameters")
-            list("Limitations", "limitations")
             if isLast, model.canUndoRun {
                 Button("Undo Run") { model.undoRun() }
                     .controlSize(.small)
@@ -200,8 +258,6 @@ struct TranscriptRowView: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .chatCard()
     }
 }

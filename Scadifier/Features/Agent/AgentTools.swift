@@ -12,6 +12,9 @@ final class AgentTools {
     private let cache: ThreadCache
     private let reference: ReferenceDocs
 
+    /// Where to note the compiles and renders of the call being run.
+    var trace: AgentTrace?
+    var span: AgentTrace.Span?
     private(set) var checkpoints: [Checkpoint]
     var plan: [PlanItem]
     private(set) var verification = Verification()
@@ -166,13 +169,28 @@ final class AgentTools {
         result["note"] = note.map(JSONValue.string)
         var nudged = ""
         if let compiler {
+            let started = Date.now
             let output = try await compiler.evaluate(new)
+            traceStep("openscad.eval_check", since: started, compiled: output)
             result["diagnostics"] = .array(output.issues.map(\.json))
             if !output.echo.isEmpty { result["echo"] = .array(output.echo.map(JSONValue.string)) }
             nudged = repeatedError(output)
         }
         let region = ProjectText.region(from: old, to: new)
         return .text(JSONValue.object(result).text + "\n" + region + nudged)
+    }
+
+    private func traceStep(_ name: String, since start: Date, _ attributes: [String: JSONValue]) {
+        guard let trace else { return }
+        var child = trace.span(name, parent: span)
+        child.start = start
+        child.attributes = attributes
+        trace.end(child)
+    }
+
+    private func traceStep(_ name: String, since start: Date, compiled output: CompileOutput) {
+        let kinds = output.issues.map(\.kind).joined(separator: ",")
+        traceStep(name, since: start, ["scadifier.compile.issue_kinds": .string(String(kinds.prefix(200)))])
     }
 
     private func repeatedError(_ output: CompileOutput) -> String {
@@ -213,7 +231,9 @@ final class AgentTools {
     private func compileCurrent(_ parameters: [String: JSONValue] = [:]) async throws -> CompileOutput {
         let compiler = try requireCompiler()
         let revision = project.projectRevision
+        let started = Date.now
         let output = try await compiler.compile(project.projectText, parameters: parameters)
+        traceStep("openscad.compile", since: started, compiled: output)
         // A build with other values says nothing about the file as written.
         if parameters.isEmpty {
             verification.compiledRevision = revision
@@ -358,6 +378,11 @@ final class AgentTools {
         }
         guard !images.isEmpty else { return .error("Rendering failed.") }
         verification.renderedRevision = revision
+        traceStep(
+            "render.offscreen",
+            since: started,
+            ["scadifier.render.views": .int(tiles.count), "scadifier.render.tile_px": .int(side)]
+        )
         let size = mesh.size
         var lines = tiles.map(\.camera)
         lines.append(

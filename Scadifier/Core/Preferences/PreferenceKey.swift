@@ -9,13 +9,13 @@ enum PreferenceKey {
     static let compilerPath = "compilerPath"
     /// Security-scoped bookmark that keeps sandbox access to that path.
     static let compilerBookmark = "compilerBookmark"
-    /// The assistant's model and thinking setting, as last chosen.
+    /// The assistant's model, as last chosen.
     static let agentModel = "agentModel"
-    static let agentThinking = "agentThinking"
     /// Estimated USD at which one run of the assistant stops.
     static let agentBudget = "agentBudget"
     static let agentShowsCost = "agentShowsCost"
     static let agentShowsDetails = "agentShowsDetails"
+    static let agentSharesDiagnostics = "agentSharesDiagnostics"
     /// A random identity for this install.
     static let agentDeviceID = "agentDeviceID"
 }

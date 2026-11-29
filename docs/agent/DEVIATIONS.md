@@ -2,9 +2,10 @@
 
 ## Not built yet
 
-- **Telemetry (§17 except the ledger).** No OpenTelemetry traces, metrics or content
-  capture, no relay, no dev stack, dashboards or alerts, and no `trace_id`.
-  `scadifier_usage` has no `trace_id`. This leaves M1's acceptance unmet.
+- **Telemetry (§17), the rest of it.** No per-account content opt-out, no
+  `capture_full_request`, no dev stack, dashboards or alerts, and `trace_id` is not
+  stored in the ledger or threads. The app sends traces only; tool, compile and gate
+  metrics are counted by the relay from those.
 - **Evals (§14)**, render golden tests and a network-policy unit test. A `make lint`
   check forbids the provider's host and key pattern in the app instead.
 - **Accuracy extensions (§13)**: verifier, parameter sweep, example canon.
@@ -17,6 +18,16 @@
 
 ## Done differently
 
+- **OTLP is hand-written, in the JSON encoding**, not `http/protobuf`: no new
+  dependency, and the TracePlus receiver takes JSON. `OTEL_EXPORTER_OTLP_PROTOCOL`
+  is ignored. `OTEL_TRACES_SAMPLER` too: everything is sent. Telemetry is off unless
+  `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The semantic-convention names follow the
+  specification's text; no version is pinned.
+- **Old renders are not trimmed (§4.5).** Thinking blocks are bound to the history
+  before them, so editing it is refused. The proxy also asks for `drop_block`, for
+  when an app update changes the prompt of a conversation under way. Server-side
+  context editing would be the way to trim.
+- **Thinking is always Standard**; the setting was removed on request.
 - **Asked for since (2026-11-29).** The editor's selection is always sent, with no
   "Include selection" chip. There is no first-run notice or settings text about where
   data goes (§12); consent is assumed. The empty state is blank: no
