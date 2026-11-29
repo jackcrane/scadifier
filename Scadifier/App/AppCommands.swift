@@ -50,10 +50,9 @@ struct AppCommands: Commands {
             }
             .disabled(viewer == nil)
             Divider()
-            // ⌘1 to ⌘7, in the order the viewer's own menu lists them.
-            ForEach(Array(OrbitCamera.Preset.allCases.enumerated()), id: \.element) { index, preset in
+            ForEach(OrbitCamera.Preset.allCases) { preset in
                 Button("\(preset.rawValue) View") { viewport?.look(preset) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                    .keyboardShortcut(preset.shortcut)
                     .disabled(viewport == nil)
             }
         }
@@ -68,6 +67,14 @@ struct AppCommands: Commands {
 
     private func send(_ action: Selector) {
         NSApp.sendAction(action, to: nil, from: nil)
+    }
+}
+
+extension OrbitCamera.Preset {
+    /// ⌘1 to ⌘7, in the order the menus list them.
+    var shortcut: KeyboardShortcut {
+        let number = (Self.allCases.firstIndex(of: self) ?? 0) + 1
+        return KeyboardShortcut(KeyEquivalent(Character("\(number)")))
     }
 }
 

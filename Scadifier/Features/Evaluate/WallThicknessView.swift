@@ -99,6 +99,7 @@ struct WallThicknessView: View {
             Menu {
                 ForEach(OrbitCamera.Preset.allCases) { preset in
                     Button(preset.rawValue) { view.look(preset) }
+                        .keyboardShortcut(preset.shortcut)
                 }
             } label: {
                 frosted(

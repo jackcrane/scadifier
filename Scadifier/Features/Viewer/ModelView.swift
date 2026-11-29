@@ -22,6 +22,17 @@ final class ModelView: MTKView, MTKViewDelegate {
     var style = RenderStyle.shadedWithEdges {
         didSet { needsDisplay = true }
     }
+    /// The projection chosen for the view. A square view is orthographic whatever
+    /// this is, until the camera is next moved by hand.
+    var prefersOrthographic = false {
+        didSet {
+            flight?.cancel()
+            camera.isOrthographic = prefersOrthographic
+        }
+    }
+    /// The animation toward a preset view.
+    private var flight: Task<Void, Never>?
+    private static let flightTime = Duration.milliseconds(350)
     /// Cuts the model open. Only a model colored by thickness can be.
     var section: SectionCut? {
         didSet {
@@ -77,6 +88,11 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     func fit() {
+        flight?.cancel()
+        fit(&camera)
+    }
+
+    private func fit(_ camera: inout OrbitCamera) {
         let aspect = Float(bounds.width / max(bounds.height, 1))
         camera.fit(
             center: mesh.isEmpty ? .zero : mesh.center,
@@ -87,8 +103,40 @@ final class ModelView: MTKView, MTKViewDelegate {
 
     /// Looks from one of the standard directions, with the model framed.
     func look(_ preset: OrbitCamera.Preset) {
-        camera.look(preset)
-        fit()
+        var end = camera
+        end.look(preset)
+        end.isOrthographic = preset.isSquare || prefersOrthographic
+        fit(&end)
+        fly(to: end)
+    }
+
+    private func fly(to end: OrbitCamera) {
+        flight?.cancel()
+        // Nothing to watch off screen, and some would rather not see things move.
+        guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            camera = end
+            return
+        }
+        let start = camera
+        let clock = ContinuousClock()
+        let began = clock.now
+        flight = Task { [weak self] in
+            while !Task.isCancelled {
+                let share = Float(min((clock.now - began) / Self.flightTime, 1))
+                // Eases in and out.
+                let eased = share * share * (3 - 2 * share)
+                self?.camera = .between(start, end, share: eased)
+                if share >= 1 { break }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+        }
+    }
+
+    /// The camera is being moved by hand: stop any animation and go back to the
+    /// chosen projection.
+    private func takeOver() {
+        flight?.cancel()
+        camera.isOrthographic = prefersOrthographic
     }
 
     func draw(in view: MTKView) {
@@ -188,6 +236,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        takeOver()
         let moved = movement(to: event.locationInWindow)
         if event.modifierFlags.contains(.option) {
             pan(x: moved.width, y: moved.height)
@@ -201,6 +250,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func rightMouseDragged(with event: NSEvent) {
+        takeOver()
         let moved = movement(to: event.locationInWindow)
         pan(x: moved.width, y: moved.height)
     }
@@ -216,6 +266,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        takeOver()
         if event.hasPreciseScrollingDeltas, !event.modifierFlags.contains(.command) {
             pan(x: event.scrollingDeltaX, y: event.scrollingDeltaY)
         } else {
@@ -225,6 +276,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     }
 
     override func magnify(with event: NSEvent) {
+        takeOver()
         camera.zoom(by: Float(1 / max(0.1, 1 + event.magnification)))
     }
 

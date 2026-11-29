@@ -37,7 +37,7 @@ final class ViewerModel {
         didSet { view?.showsGrid = showsGrid }
     }
     var isOrthographic = false {
-        didSet { view?.camera.isOrthographic = isOrthographic }
+        didSet { view?.prefersOrthographic = isOrthographic }
     }
     var rendersAutomatically = true {
         didSet {

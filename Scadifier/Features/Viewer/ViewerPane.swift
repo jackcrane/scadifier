@@ -44,6 +44,7 @@ struct ViewerPane: View {
             menu("View options", "cube") {
                 ForEach(OrbitCamera.Preset.allCases) { preset in
                     Button(preset.rawValue) { viewer.look(preset) }
+                        .keyboardShortcut(preset.shortcut)
                 }
                 Divider()
                 Toggle("Orthographic", isOn: $viewer.isOrthographic)

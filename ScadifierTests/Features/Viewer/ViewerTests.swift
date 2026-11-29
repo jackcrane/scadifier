@@ -152,6 +152,65 @@ struct OrbitCameraTests {
     }
 }
 
+@Suite(.quick(.seconds(3)))
+@MainActor
+struct PresetViewTests {
+    @Test func squareViewsAreOrthographicUntilMovedByHand() throws {
+        let view = ModelView(renderer: try #require(SceneRenderer()))
+        for preset in OrbitCamera.Preset.allCases {
+            view.look(preset)
+            #expect(view.camera.isOrthographic == (preset != .diagonal))
+        }
+        view.look(.top)
+        let scroll = try #require(
+            CGEvent(
+                scrollWheelEvent2Source: nil,
+                units: .pixel,
+                wheelCount: 2,
+                wheel1: 10,
+                wheel2: 0,
+                wheel3: 0
+            )
+        )
+        view.scrollWheel(with: try #require(NSEvent(cgEvent: scroll)))
+        #expect(!view.camera.isOrthographic)
+
+        // A chosen orthographic view stays so.
+        view.prefersOrthographic = true
+        view.look(.diagonal)
+        view.scrollWheel(with: try #require(NSEvent(cgEvent: scroll)))
+        #expect(view.camera.isOrthographic)
+    }
+
+    @Test func changingViewsTurnsTheShortWayAndEndsExactly() {
+        var from = OrbitCamera()
+        from.azimuth = 170 * .pi / 180
+        var to = from
+        to.azimuth = -170 * .pi / 180
+        to.distance = from.distance * 4
+        to.isOrthographic = true
+        let half = OrbitCamera.between(from, to, share: 0.5)
+        #expect(abs(half.azimuth - .pi) < 1e-4)
+        #expect(abs(half.distance - from.distance * 2) < 1e-2)
+        #expect(half.orthography == 0.5)
+        #expect(OrbitCamera.between(from, to, share: 1) == to)
+    }
+
+    /// Between the projections, what is level with the target stays where it was.
+    @Test func theTargetKeepsItsSizeWhileTheProjectionChanges() {
+        var camera = OrbitCamera()
+        let point = camera.target + camera.right * 10 + camera.up * 5
+        let places = [Float(0), 0.3, 0.7, 1].map { orthography -> SIMD2<Float> in
+            camera.orthography = orthography
+            let clip =
+                camera.projectionMatrix(aspect: 1.5, reach: 500) * camera.viewMatrix
+                * SIMD4(point.x, point.y, point.z, 1)
+            return SIMD2(clip.x, clip.y) / clip.w
+        }
+        for place in places { #expect(simd_distance(place, places[0]) < 1e-4) }
+    }
+}
+
 /// Draws real renders off screen. Images are kept with
 /// TEST_RUNNER_SCADIFIER_SNAPSHOTS=name.
 @Suite(.quick(.seconds(5)))
