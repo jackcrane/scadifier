@@ -13,9 +13,16 @@ final class ModelView: MTKView, MTKViewDelegate {
         didSet {
             guard camera != oldValue else { return }
             needsDisplay = true
+            dimensionOverlay.look(through: camera)
             reportHover()
         }
     }
+    /// Calls out the model's sizes over it.
+    var showsDimensions: Bool {
+        get { !dimensionOverlay.isHidden }
+        set { dimensionOverlay.isHidden = !newValue }
+    }
+    private let dimensionOverlay: DimensionOverlayView
     var showsGrid = true {
         didSet { needsDisplay = true }
     }
@@ -60,6 +67,7 @@ final class ModelView: MTKView, MTKViewDelegate {
 
     init(renderer: SceneRenderer) {
         self.renderer = renderer
+        dimensionOverlay = DimensionOverlayView(theme: renderer.theme)
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 400), device: renderer.device)
         colorPixelFormat = SceneRenderer.colorFormat
         depthStencilPixelFormat = SceneRenderer.depthFormat
@@ -68,6 +76,8 @@ final class ModelView: MTKView, MTKViewDelegate {
         isPaused = true
         enableSetNeedsDisplay = true
         delegate = self
+        dimensionOverlay.frame = bounds
+        addSubview(dimensionOverlay)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel("3D preview")
@@ -78,8 +88,9 @@ final class ModelView: MTKView, MTKViewDelegate {
         fatalError("init(coder:) is not supported")
     }
 
-    func show(_ mesh: Mesh, thickness: ThicknessGrid? = nil) {
+    func show(_ mesh: Mesh, thickness: ThicknessGrid? = nil, isFlat: Bool = false) {
         renderer.show(mesh, thickness: thickness)
+        dimensionOverlay.show(mesh, isFlat: isFlat)
         if needsFit, !mesh.isEmpty, bounds.height > 0 {
             fit()
             needsFit = false

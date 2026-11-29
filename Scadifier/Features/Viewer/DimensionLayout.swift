@@ -1,0 +1,550 @@
+import CoreGraphics
+import simd
+
+/// Where each dimension goes on screen for one view of a model.
+///
+/// Only what can be seen is dimensioned. Dimensions are placed one at a time, each
+/// where it crowds the model and those before it least, and left out if there is no
+/// such room. Points are measured from the view's top left corner.
+nonisolated struct DimensionLayout {
+    struct Annotation: Sendable {
+        var text: String
+        /// The middle of the text.
+        var label: CGPoint
+        var lines: [(CGPoint, CGPoint)]
+        /// Where each arrowhead's tip is, and which way it points.
+        var arrows: [(tip: CGPoint, direction: CGVector)]
+    }
+
+    /// More than this and a view is too busy to read, so the smallest are left out.
+    static let linearLimit = 14
+    static let roundLimit = 6
+
+    static let fontSize: CGFloat = 11
+    private static let textHeight: CGFloat = 14
+    /// From the model to the first dimension line, and from one line to the next.
+    private static let firstGap: Float = 26
+    private static let nextGap: Float = 22
+    private static let tiers = 7
+    private static let arrow: CGFloat = 9
+    /// Shorter on screen than this and a dimension cannot be read.
+    private static let shortest: CGFloat = 14
+
+    private let dimensions: ModelDimensions
+    private let camera: OrbitCamera
+    private let size: CGSize
+    private let transform: simd_float4x4
+    private var coverage: Coverage
+    private var labels: [CGRect]
+    private var drawn: [(CGPoint, CGPoint, isDimension: Bool)] = []
+
+    /// - Parameter reserved: parts of the view that something else covers.
+    static func annotations(
+        for dimensions: ModelDimensions,
+        camera: OrbitCamera,
+        size: CGSize,
+        reserved: [CGRect] = []
+    ) -> [Annotation] {
+        guard !dimensions.surface.isEmpty, size.width > 50, size.height > 50 else { return [] }
+        var layout = DimensionLayout(dimensions, camera, size, reserved)
+        return layout.place()
+    }
+
+    private init(
+        _ dimensions: ModelDimensions,
+        _ camera: OrbitCamera,
+        _ size: CGSize,
+        _ reserved: [CGRect]
+    ) {
+        self.dimensions = dimensions
+        self.camera = camera
+        self.size = size
+        let radius = simd_distance(dimensions.maximum, dimensions.minimum) / 2
+        let center = (dimensions.maximum + dimensions.minimum) / 2
+        transform =
+            camera.projectionMatrix(
+                aspect: Float(size.width / size.height),
+                reach: (radius + simd_distance(center, camera.target)) * 4 + camera.distance
+            ) * camera.viewMatrix
+        labels = reserved
+        coverage = Coverage(size: size)
+        for triangle in dimensions.surface {
+            guard let a = project(triangle.a), let b = project(triangle.b), let c = project(triangle.c)
+            else { continue }
+            coverage.fill(a, b, c)
+        }
+    }
+
+    private func project(_ point: SIMD3<Float>) -> CGPoint? {
+        let clip = transform * SIMD4(point, 1)
+        guard clip.w > 0 else { return nil }
+        return CGPoint(
+            x: CGFloat(clip.x / clip.w + 1) / 2 * size.width,
+            y: CGFloat(1 - clip.y / clip.w) / 2 * size.height
+        )
+    }
+
+    private func isVisible(_ point: SIMD3<Float>) -> Bool {
+        let toward = camera.isOrthographic ? camera.back : simd_normalize(camera.eye - point)
+        let nudge = max(simd_distance(dimensions.maximum, dimensions.minimum) * 1e-3, 1e-4)
+        return dimensions.triangles.nearestCrossing(
+            from: point + toward * nudge,
+            along: toward,
+            within: .greatestFiniteMagnitude
+        ) == nil
+    }
+
+    private func anyVisible(_ points: [SIMD3<Float>]) -> Bool {
+        let step = max(1, points.count / 24)
+        return stride(from: 0, to: points.count, by: step).contains { isVisible(points[$0]) }
+    }
+
+    private mutating func place() -> [Annotation] {
+        // The largest are the most important, the overall size above all.
+        let seen = dimensions.linear
+            .filter { dimension in
+                guard let points = ends(dimension) else { return false }
+                return distance(points.0, points.1) >= Self.shortest
+                    && anyVisible(dimension.start) && anyVisible(dimension.end)
+            }
+            .sorted {
+                ($0.kind == .overall ? 1 : 0, $0.length) > ($1.kind == .overall ? 1 : 0, $1.length)
+            }
+        var result: [Annotation] = []
+        // Smaller ones first, nearest the model, so that longer ones go outside them
+        // and extension lines do not cross dimension lines.
+        let chosen = seen.prefix(Self.linearLimit).sorted {
+            ($0.kind == .overall ? 1 : 0, $0.length) < ($1.kind == .overall ? 1 : 0, $1.length)
+        }
+        for dimension in chosen {
+            if let annotation = place(dimension) { result.append(annotation) }
+        }
+        let rounds = dimensions.rounds.sorted {
+            $0.radius * Float($0.count).squareRoot() > $1.radius * Float($1.count).squareRoot()
+        }
+        var count = 0
+        for round in rounds where count < Self.roundLimit {
+            if let annotation = place(round) {
+                result.append(annotation)
+                count += 1
+            }
+        }
+        return result
+    }
+
+    /// Where the two ends of a dimension are on screen, near enough to judge its size.
+    private func ends(_ dimension: ModelDimensions.Linear) -> (CGPoint, CGPoint)? {
+        guard var a = dimension.end.first else { return nil }
+        var b = a
+        a[dimension.axis] = dimension.from
+        b[dimension.axis] = dimension.to
+        guard let first = project(a), let second = project(b) else { return nil }
+        return (first, second)
+    }
+
+    // MARK: - Linear dimensions
+
+    private struct Candidate {
+        var annotation: Annotation
+        var label: CGRect
+        var segments: [(CGPoint, CGPoint, isDimension: Bool)]
+        var score: CGFloat
+    }
+
+    private mutating func place(_ dimension: ModelDimensions.Linear) -> Annotation? {
+        let axis = dimension.axis
+        let others = [(axis + 1) % 3, (axis + 2) % 3]
+        var best: Candidate?
+        // The line stands off the model along `out`, in the plane where `flat` is fixed.
+        for out in others {
+            let flat = others[0] + others[1] - out
+            // A center is measured in the plane of its circle.
+            if let normal = dimension.normal, normal != flat { continue }
+            let heights: [Float]
+            if dimension.normal != nil {
+                heights = Set(dimension.end.map { $0[flat] }).sorted()
+            } else {
+                let values = dimension.end.map { $0[flat] }
+                heights = Set([values.min(), values.max()].compactMap { $0 }).sorted()
+            }
+            for height in heights {
+                guard
+                    let start = anchor(dimension.start, out: out, flat: flat, height: height),
+                    let end = anchor(dimension.end, out: out, flat: flat, height: height)
+                else { continue }
+                for sign in [Float(1), -1] {
+                    for tier in 0..<Self.tiers {
+                        guard
+                            let candidate = candidate(
+                                dimension,
+                                out: out,
+                                flat: flat,
+                                height: height,
+                                sign: sign,
+                                tier: tier,
+                                anchors: (start(sign), end(sign))
+                            )
+                        else { continue }
+                        if candidate.score < best?.score ?? .infinity { best = candidate }
+                    }
+                }
+            }
+        }
+        return take(best)
+    }
+
+    /// Of `points`, the ones nearest the plane at `height`; then, for each side, the
+    /// one furthest toward it.
+    private func anchor(
+        _ points: [SIMD3<Float>],
+        out: Int,
+        flat: Int,
+        height: Float
+    ) -> ((Float) -> SIMD3<Float>)? {
+        guard let nearest = points.map({ abs($0[flat] - height) }).min() else { return nil }
+        let slack = nearest + simd_distance(dimensions.maximum, dimensions.minimum) * 1e-3
+        let level = points.filter { abs($0[flat] - height) <= slack }
+        guard let low = level.min(by: { $0[out] < $1[out] }),
+            let high = level.max(by: { $0[out] < $1[out] })
+        else { return nil }
+        return { $0 > 0 ? high : low }
+    }
+
+    private func candidate(
+        _ dimension: ModelDimensions.Linear,
+        out: Int,
+        flat: Int,
+        height: Float,
+        sign: Float,
+        tier: Int,
+        anchors: (SIMD3<Float>, SIMD3<Float>)
+    ) -> Candidate? {
+        let axis = dimension.axis
+        let edge = sign > 0 ? dimensions.maximum[out] : dimensions.minimum[out]
+        func point(_ along: Float, _ away: Float) -> SIMD3<Float> {
+            var point = SIMD3<Float>()
+            point[axis] = along
+            point[out] = away
+            point[flat] = height
+            return point
+        }
+        let middle = (dimension.from + dimension.to) / 2
+        let step = max(simd_distance(dimensions.maximum, dimensions.minimum) * 0.05, 1e-3)
+        guard let base = project(point(middle, edge)),
+            let outward = project(point(middle, edge + sign * step)),
+            let along = project(point(middle + step, edge))
+        else { return nil }
+        let u = CGVector(dx: along.x - base.x, dy: along.y - base.y)
+        let v = CGVector(dx: outward.x - base.x, dy: outward.y - base.y)
+        let lengths = hypot(u.dx, u.dy) * hypot(v.dx, v.dy)
+        guard lengths > 0 else { return nil }
+        // Too foreshortened to read: the extension lines would lie along the dimension line.
+        let sine = abs(u.dx * v.dy - u.dy * v.dx) / lengths
+        let reach = hypot(v.dx, v.dy)
+        guard sine > 0.45, reach > hypot(u.dx, u.dy) * 0.3 else { return nil }
+        let perUnit = Float(reach * sine) / step
+        let away = edge + sign * (Self.firstGap + Self.nextGap * Float(tier)) / perUnit
+
+        var from = anchors.0
+        var to = anchors.1
+        let visible = [from, to].filter(isVisible).count
+        from[axis] = dimension.from
+        to[axis] = dimension.to
+        from[flat] = height
+        to[flat] = height
+        // An extension line may leave from beside its feature only if it does not look it.
+        for (anchor, origin) in [(anchors.0, from), (anchors.1, to)] {
+            var real = anchor
+            real[axis] = origin[axis]
+            guard let a = project(real), let b = project(origin), distance(a, b) < 8 else { return nil }
+        }
+        guard let a = project(point(dimension.from, away)), let b = project(point(dimension.to, away)),
+            let p = project(from), let q = project(to)
+        else { return nil }
+        let length = distance(a, b)
+        guard length >= Self.shortest else { return nil }
+        let direction = CGVector(dx: (b.x - a.x) / length, dy: (b.y - a.y) / length)
+
+        let text = ModelDimensions.format(dimension.length)
+        let width = Self.width(of: text)
+        // How much of the line the text takes up, which depends on its slope.
+        let gap = abs(direction.dx) * width + abs(direction.dy) * Self.textHeight + 4
+        let center: CGPoint
+        var segments: [(CGPoint, CGPoint, isDimension: Bool)] = []
+        var arrows: [(tip: CGPoint, direction: CGVector)]
+        if length >= gap + Self.arrow * 2 {
+            center = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+            segments.append((a, offset(center, direction, -gap / 2), true))
+            segments.append((offset(center, direction, gap / 2), b, true))
+            arrows = [(a, CGVector(dx: -direction.dx, dy: -direction.dy)), (b, direction)]
+        } else {
+            // No room between: arrows outside, pointing in, and the text past one end.
+            let tail = Self.arrow * 1.8
+            center = offset(b, direction, tail + gap / 2)
+            segments.append((offset(a, direction, -tail), a, true))
+            segments.append((a, b, true))
+            segments.append((b, offset(b, direction, tail), true))
+            arrows = [(a, direction), (b, CGVector(dx: -direction.dx, dy: -direction.dy))]
+        }
+        // Extension lines through solid material would dimension what is hidden.
+        let buried = [(from, point(dimension.from, away)), (to, point(dimension.to, away))].map {
+            origin,
+            end in
+            (1...8).filter { !isVisible(simd_mix(origin, end, SIMD3(repeating: Float($0) / 9))) }.count
+        }
+        guard buried.allSatisfy({ $0 <= 1 }) else { return nil }
+        var extensionLength: CGFloat = 0
+        for (origin, end) in [(p, a), (q, b)] {
+            let reach = distance(origin, end)
+            // A long way across the model, an extension line only confuses.
+            guard reach > 6, coverage.share(of: origin, end) * reach < min(size.width, size.height) * 0.45
+            else { return nil }
+            extensionLength += reach
+            let ray = CGVector(dx: (end.x - origin.x) / reach, dy: (end.y - origin.y) / reach)
+            // A visible gap at the model, and a little past the dimension line.
+            segments.append((offset(origin, ray, 3), offset(end, ray, 5), false))
+        }
+
+        let label = rect(center, width)
+        guard fits(label), !covers(segments), !runsAlong(segments) else { return nil }
+        let onModel = segments.filter(\.isDimension).map { coverage.share(of: $0.0, $0.1) }.max() ?? 0
+        let labelOnModel = coverage.share(of: label)
+        // Inside the outline is a last resort, and not at all if mostly there.
+        guard onModel < 0.6, labelOnModel < 0.5 else { return nil }
+        var score = onModel * 200 + labelOnModel * 200
+        score += CGFloat(crossings(segments)) * 25
+        score += segments.filter { !$0.isDimension }.reduce(0) { $0 + coverage.share(of: $1.0, $1.1) } * 30
+        score += CGFloat(tier) * 12 + extensionLength * 0.1
+        score += CGFloat(2 - visible) * 30 + CGFloat(buried.reduce(0, +)) * 6
+        // Reads best below and to the sides, as on a drawing.
+        score += (center.y < base.y - 4 ? 3 : 0) + (1 - sine) * 20
+        return Candidate(
+            annotation: Annotation(
+                text: text,
+                label: center,
+                lines: segments.map { ($0.0, $0.1) },
+                arrows: arrows
+            ),
+            label: label,
+            segments: segments,
+            score: score
+        )
+    }
+
+    // MARK: - Diameters and radii
+
+    private mutating func place(_ round: ModelDimensions.Round) -> Annotation? {
+        var best: Candidate?
+        let text = round.text
+        let width = Self.width(of: text)
+        for circle in round.circles.prefix(12) {
+            let toward = camera.isOrthographic ? camera.back : simd_normalize(camera.eye - circle.center)
+            // Nearly edge on, a circle does not look like one.
+            let facing = abs(simd_dot(circle.normal, toward))
+            guard facing > 0.3, let middle = project(circle.center) else { continue }
+            let step = max(1, circle.points.count / 24)
+            for index in stride(from: 0, to: circle.points.count, by: step) {
+                let point = circle.points[index]
+                guard isVisible(point), let tip = project(point) else { continue }
+                let radius = distance(middle, tip)
+                guard radius > 4 else { continue }
+                // Along the radius, as a leader to a circle should be.
+                let ray = CGVector(dx: (tip.x - middle.x) / radius, dy: (tip.y - middle.y) / radius)
+                // Level and upright leaders read as part of the model.
+                let slant = min(abs(ray.dx), abs(ray.dy))
+                guard slant > 0.25 else { continue }
+                for reach: CGFloat in [26, 44, 68, 98, 136] {
+                    let elbow = offset(tip, ray, reach)
+                    let side: CGFloat = ray.dx < 0 ? -1 : 1
+                    let shoulder = CGPoint(x: elbow.x + side * 8, y: elbow.y)
+                    let center = CGPoint(x: shoulder.x + side * (width / 2 + 2), y: shoulder.y)
+                    let label = rect(center, width)
+                    let segments = [(tip, elbow, false), (elbow, shoulder, false)]
+                    guard fits(label), !covers(segments) else { continue }
+                    var score = coverage.share(of: label) * 150 + CGFloat(crossings(segments)) * 30
+                    score += coverage.share(of: tip, elbow) * 20 + reach * 0.2
+                    score += CGFloat(1 - facing) * 30 + (0.71 - slant) * 15
+                    if score < best?.score ?? .infinity {
+                        best = Candidate(
+                            annotation: Annotation(
+                                text: text,
+                                label: center,
+                                lines: segments.map { ($0.0, $0.1) },
+                                arrows: [(tip, CGVector(dx: -ray.dx, dy: -ray.dy))]
+                            ),
+                            label: label,
+                            segments: segments,
+                            score: score
+                        )
+                    }
+                }
+            }
+        }
+        return take(best)
+    }
+
+    // MARK: - Crowding
+
+    private mutating func take(_ candidate: Candidate?) -> Annotation? {
+        guard let candidate else { return nil }
+        labels.append(candidate.label)
+        drawn += candidate.segments
+        return candidate.annotation
+    }
+
+    private static func width(of text: String) -> CGFloat {
+        CGFloat(text.count) * fontSize * 0.62 + 4
+    }
+
+    private func rect(_ center: CGPoint, _ width: CGFloat) -> CGRect {
+        CGRect(
+            x: center.x - width / 2,
+            y: center.y - Self.textHeight / 2,
+            width: width,
+            height: Self.textHeight
+        )
+    }
+
+    /// Inside the view, clear of other text and of the lines already there.
+    private func fits(_ label: CGRect) -> Bool {
+        CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2).contains(label)
+            && !labels.contains { $0.insetBy(dx: -4, dy: -3).intersects(label) }
+            && !drawn.contains { touches($0.0, $0.1, label) }
+    }
+
+    /// Whether new lines would strike through text already there.
+    private func covers(_ segments: [(CGPoint, CGPoint, isDimension: Bool)]) -> Bool {
+        segments.contains { segment in labels.contains { touches(segment.0, segment.1, $0) } }
+    }
+
+    private func touches(_ a: CGPoint, _ b: CGPoint, _ rect: CGRect) -> Bool {
+        // Liang and Barsky: the part of the line inside the box, if any.
+        var (low, high): (CGFloat, CGFloat) = (0, 1)
+        let d = CGVector(dx: b.x - a.x, dy: b.y - a.y)
+        for (p, q) in [
+            (-d.dx, a.x - rect.minX), (d.dx, rect.maxX - a.x),
+            (-d.dy, a.y - rect.minY), (d.dy, rect.maxY - a.y),
+        ] {
+            if p == 0 {
+                if q < 0 { return false }
+            } else if p < 0 {
+                low = max(low, q / p)
+            } else {
+                high = min(high, q / p)
+            }
+        }
+        return low < high
+    }
+
+    /// Whether a dimension line would lie on top of, or crowd, a line beside it.
+    private func runsAlong(_ segments: [(CGPoint, CGPoint, isDimension: Bool)]) -> Bool {
+        segments.contains { segment in
+            let length = distance(segment.0, segment.1)
+            guard segment.isDimension, length > 1 else { return false }
+            let u = CGVector(
+                dx: (segment.1.x - segment.0.x) / length,
+                dy: (segment.1.y - segment.0.y) / length
+            )
+            return drawn.contains { other in
+                guard other.isDimension else { return false }
+                func place(_ point: CGPoint) -> (along: CGFloat, off: CGFloat) {
+                    let d = CGVector(dx: point.x - segment.0.x, dy: point.y - segment.0.y)
+                    return (d.dx * u.dx + d.dy * u.dy, d.dy * u.dx - d.dx * u.dy)
+                }
+                let (a, b) = (place(other.0), place(other.1))
+                return abs(a.off) < 12 && abs(b.off) < 12
+                    && min(length, max(a.along, b.along)) - max(0, min(a.along, b.along)) > 2
+            }
+        }
+    }
+
+    private func crossings(_ segments: [(CGPoint, CGPoint, isDimension: Bool)]) -> Int {
+        func side(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> CGFloat {
+            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        }
+        var count = 0
+        for new in segments {
+            // Extension lines may cross each other freely.
+            for old in drawn where new.isDimension || old.isDimension {
+                if side(new.0, new.1, old.0) * side(new.0, new.1, old.1) < 0,
+                    side(old.0, old.1, new.0) * side(old.0, old.1, new.1) < 0
+                {
+                    count += 1
+                }
+            }
+        }
+        return count
+    }
+
+    private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        hypot(b.x - a.x, b.y - a.y)
+    }
+
+    private func offset(_ point: CGPoint, _ direction: CGVector, _ by: CGFloat) -> CGPoint {
+        CGPoint(x: point.x + direction.dx * by, y: point.y + direction.dy * by)
+    }
+
+    /// Which parts of the view the model covers, in small squares.
+    private struct Coverage {
+        private static let cell: CGFloat = 4
+        private let columns, rows: Int
+        private var covered: [Bool]
+
+        init(size: CGSize) {
+            columns = Int(size.width / Self.cell) + 1
+            rows = Int(size.height / Self.cell) + 1
+            covered = Array(repeating: false, count: columns * rows)
+        }
+
+        /// Marks the squares whose centers are in the triangle.
+        mutating func fill(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) {
+            let xs = (min(a.x, b.x, c.x) / Self.cell, max(a.x, b.x, c.x) / Self.cell)
+            let ys = (min(a.y, b.y, c.y) / Self.cell, max(a.y, b.y, c.y) / Self.cell)
+            let left = Int(max(0, min(CGFloat(columns), (xs.0 - 0.5).rounded(.up))))
+            let right = Int(max(-1, min(CGFloat(columns - 1), (xs.1 - 0.5).rounded(.down))))
+            let top = Int(max(0, min(CGFloat(rows), (ys.0 - 0.5).rounded(.up))))
+            let bottom = Int(max(-1, min(CGFloat(rows - 1), (ys.1 - 0.5).rounded(.down))))
+            guard left <= right, top <= bottom else { return }
+            func side(_ p: CGPoint, _ q: CGPoint, _ x: CGFloat, _ y: CGFloat) -> CGFloat {
+                (q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)
+            }
+            for row in top...bottom {
+                let y = (CGFloat(row) + 0.5) * Self.cell
+                for column in left...right {
+                    let x = (CGFloat(column) + 0.5) * Self.cell
+                    let (u, v, w) = (side(a, b, x, y), side(b, c, x, y), side(c, a, x, y))
+                    if (u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0) {
+                        covered[row * columns + column] = true
+                    }
+                }
+            }
+        }
+
+        private func contains(_ point: CGPoint) -> Bool {
+            let (x, y) = (point.x / Self.cell, point.y / Self.cell)
+            guard x >= 0, y >= 0, x < CGFloat(columns), y < CGFloat(rows) else { return false }
+            return covered[Int(y) * columns + Int(x)]
+        }
+
+        func share(of a: CGPoint, _ b: CGPoint) -> CGFloat {
+            let samples = max(2, min(200, Int(hypot(b.x - a.x, b.y - a.y) / Self.cell)))
+            let hits = (0...samples).filter {
+                let t = CGFloat($0) / CGFloat(samples)
+                return contains(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+            }
+            return CGFloat(hits.count) / CGFloat(samples + 1)
+        }
+
+        func share(of rect: CGRect) -> CGFloat {
+            var hits = 0
+            var total = 0
+            for y in stride(from: rect.minY, through: rect.maxY, by: Self.cell) {
+                for x in stride(from: rect.minX, through: rect.maxX, by: Self.cell) {
+                    total += 1
+                    if contains(CGPoint(x: x, y: y)) { hits += 1 }
+                }
+            }
+            return total == 0 ? 0 : CGFloat(hits) / CGFloat(total)
+        }
+    }
+}

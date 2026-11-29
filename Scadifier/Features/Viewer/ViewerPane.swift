@@ -49,6 +49,7 @@ struct ViewerPane: View {
                 Divider()
                 Toggle("Orthographic", isOn: $viewer.isOrthographic)
                 Toggle("Grid and Axes", isOn: $viewer.showsGrid)
+                Toggle("Dimensions", isOn: $viewer.showsDimensions)
                 Divider()
                 Toggle("Render Automatically", isOn: $viewer.rendersAutomatically)
             }

@@ -36,6 +36,9 @@ final class ViewerModel {
     var showsGrid = true {
         didSet { view?.showsGrid = showsGrid }
     }
+    var showsDimensions = false {
+        didSet { view?.showsDimensions = showsDimensions }
+    }
     var isOrthographic = false {
         didSet { view?.prefersOrthographic = isOrthographic }
     }
@@ -109,7 +112,7 @@ final class ViewerModel {
                 guard !Task.isCancelled else { return }
                 self.renderedSource = source
                 self.model = model
-                self.view?.show(model.mesh)
+                self.view?.show(model.mesh, isFlat: model.isFlat)
                 self.state = .finished
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }

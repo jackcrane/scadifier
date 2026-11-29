@@ -55,6 +55,14 @@ Shaded with Edges (the default), Shaded, Outline, Hidden Lines, Wireframe, X-Ray
 Overhangs. Overhangs marks faces more than 45° past vertical, for printing with
 Z up. The last style chosen is remembered.
 
+### Dimensions
+
+The viewer's cube menu ▸ Dimensions calls out the sizes of what can be seen, in
+millimeters and after ASME Y14.5: overall size, steps and hole centers measured from
+the lowest face on each axis, and diameters and radii. Busy views keep the largest.
+`Core/Geometry/ModelDimensions.swift` finds them and
+`Features/Viewer/DimensionLayout.swift` places them.
+
 ### Outline
 
 The sidebar's Outline lists includes, top-level variables, functions, modules
