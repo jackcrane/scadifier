@@ -58,11 +58,15 @@ final class ViewerModel {
     }
     /// Reads the current text. Asked only when a render starts.
     @ObservationIgnored var source: () -> String = { "" }
+    /// Marks up the text on its way to the renderer.
+    @ObservationIgnored var highlight: (String) -> String = { $0 }
     @ObservationIgnored var debounce: Duration = .milliseconds(500)
 
     @ObservationIgnored private var task: Task<Void, Never>?
     /// The text behind `model`, so unchanged text is not rendered twice.
     @ObservationIgnored private var renderedSource: String?
+    /// The text of the latest render to start.
+    @ObservationIgnored private var renderingSource: String?
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -83,6 +87,16 @@ final class ViewerModel {
         start(after: debounce)
     }
 
+    /// The text is the same, but what to highlight in it may not be.
+    func highlightChanged() {
+        guard backend != nil, rendersAutomatically else { return }
+        // Many lines have nothing to highlight: moving among them changes nothing.
+        let next = highlight(source())
+        if state == .finished, next == renderedSource { return }
+        if state == .rendering, next == renderingSource { return }
+        sourceChanged()
+    }
+
     /// Renders now, even if nothing changed.
     func render() {
         guard backend != nil else { return }
@@ -96,12 +110,13 @@ final class ViewerModel {
         task = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self, let backend = self.backend else { return }
-            let source = self.source()
+            let source = self.highlight(self.source())
             if source == self.renderedSource {
                 self.state = .finished
                 return
             }
             self.state = .rendering
+            self.renderingSource = source
             do {
                 let model = try await backend.render(source: source, directory: nil)
                 guard !Task.isCancelled else { return }

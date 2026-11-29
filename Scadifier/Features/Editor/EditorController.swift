@@ -59,6 +59,9 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     var compilerDebounce: Duration = .milliseconds(600)
     /// Called after each change to the text.
     var onTextChange: (() -> Void)?
+    /// Called when the cursor moves to another line.
+    var onCursorLineChange: (() -> Void)?
+    private var cursorLine = 0
     private var compileTask: Task<Void, Never>?
 
     private var needsInvalidation: [NSRange] = []
@@ -182,6 +185,16 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     }
 
     var text: String { textStorage.string }
+
+    /// `source`, which is the editor's text, with the cursor's line highlighted.
+    func highlightingCursorLine(in source: String) -> String {
+        let line = lines.contentRange(ofLine: lines.line(at: textView.selectedRange().location))
+        return CursorHighlight.apply(
+            to: source,
+            tree: currentTree ?? SyntaxTree.parse(source),
+            line: line
+        )
+    }
 
     func setText(_ string: String) {
         folding.collapsed.forEach(folding.expand)
@@ -401,6 +414,10 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         let line = lines.line(at: location)
         status.line = line + 1
         status.column = location - lines.start(ofLine: line) + 1
+        if line != cursorLine {
+            cursorLine = line
+            onCursorLineChange?()
+        }
     }
 
     // MARK: Syntax results
