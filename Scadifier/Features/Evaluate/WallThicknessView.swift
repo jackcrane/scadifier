@@ -13,18 +13,13 @@ struct WallThicknessView: View {
     let source: String
     @State private var model = WallThicknessModel()
     @State private var showsDetails = false
+    @State private var isOverControls = false
     private let theme = ViewerTheme.scadifier
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                theme.background.color
-                content
-            }
-            if model.grid != nil {
-                Divider()
-                controls
-            }
+        ZStack {
+            theme.background.color
+            content
         }
         .frame(minWidth: 600, minHeight: 400)
         .navigationTitle("Check Wall Thickness")
@@ -51,7 +46,17 @@ struct WallThicknessView: View {
             if let view = model.view {
                 ModelViewHost(view: view)
                     .overlay(alignment: .topTrailing) { viewControls(view) }
-                    .overlay(alignment: .bottomLeading) { legend(grid) }
+                    // The legend rides on the bar, which lies over the view.
+                    .overlay(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            legend(grid)
+                            controls
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .modifier(FrostedGlass(Rectangle()))
+                                .overlay(alignment: .top) { Divider() }
+                                .onHover { isOverControls = $0 }
+                        }
+                    }
                     .overlay(alignment: .topLeading) { refinement }
                     .overlay(alignment: .topLeading) { readout }
             } else {
@@ -85,16 +90,39 @@ struct WallThicknessView: View {
 
     private func viewControls(_ view: ModelView) -> some View {
         HStack(spacing: 8) {
-            Button("Zoom to Fit") { view.fit() }
-                .help("Zoom to Fit (⌘0)")
-            Menu("View") {
+            Button {
+                view.fit()
+            } label: {
+                frosted(Text("Zoom to Fit"))
+            }
+            .help("Zoom to Fit (⌘0)")
+            Menu {
                 ForEach(OrbitCamera.Preset.allCases) { preset in
                     Button(preset.rawValue) { view.look(preset) }
                 }
+            } label: {
+                frosted(
+                    HStack(spacing: 6) {
+                        Text("View")
+                        Image(systemName: "chevron.down")
+                            .imageScale(.small)
+                    }
+                )
             }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
             .fixedSize()
         }
+        .buttonStyle(.plain)
         .padding(12)
+    }
+
+    private func frosted(_ label: some View) -> some View {
+        label
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .modifier(FrostedGlass(RoundedRectangle(cornerRadius: 6)))
     }
 
     /// How far along the finer measuring is, while the coarser result is shown.
@@ -180,7 +208,7 @@ struct WallThicknessView: View {
 
     /// The thickness under the pointer, beside it.
     @ViewBuilder private var readout: some View {
-        if let readout = model.readout, !showsDetails {
+        if let readout = model.readout, !showsDetails, !isOverControls {
             Group {
                 if let thickness = readout.thickness {
                     Text(verbatim: Self.number(thickness))
@@ -280,6 +308,21 @@ private struct LooksDisabled: ViewModifier {
         content
             .saturation(isDimmed ? 0 : 1)
             .opacity(isDimmed ? 0.5 : 1)
+    }
+}
+
+/// A blur of whatever lies behind, kept when the window is not the active one.
+private struct FrostedGlass<Outline: Shape>: ViewModifier {
+    let outline: Outline
+
+    init(_ outline: Outline) {
+        self.outline = outline
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: outline)
+            .materialActiveAppearance(.active)
     }
 }
 
