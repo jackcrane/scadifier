@@ -68,7 +68,7 @@ final class GutterView: NSView {
                     // A diagnostic marker keeps its own place, clear of the tag.
                     hasMarker: worst[row.line] != nil,
                     font: font,
-                    opacity: isHighlighted ? 1 : 0.4
+                    isPreview: !isHighlighted
                 )
             }
             label.draw(
@@ -106,7 +106,7 @@ final class GutterView: NSView {
         height: CGFloat,
         hasMarker: Bool,
         font: NSFont,
-        opacity: CGFloat
+        isPreview: Bool
     ) {
         let left = hasMarker ? Self.markerWidth + 1 : 2
         let right = bounds.width - Self.foldWidth + 3
@@ -119,14 +119,23 @@ final class GutterView: NSView {
         path.line(to: NSPoint(x: frame.maxX - point, y: frame.maxY))
         path.line(to: NSPoint(x: frame.minX, y: frame.maxY))
         path.close()
-        Self.tagColor.withAlphaComponent(opacity).setFill()
+        Self.tagColor.withAlphaComponent(isPreview ? 0.2 : 1).setFill()
         path.fill()
+        if isPreview {
+            // Clipped to the tag, so half of a 2pt stroke leaves a crisp 1pt border.
+            NSGraphicsContext.saveGraphicsState()
+            path.addClip()
+            Self.tagColor.setStroke()
+            path.lineWidth = 2
+            path.stroke()
+            NSGraphicsContext.restoreGraphicsState()
+        }
 
         guard !hasMarker else { return }
         let hash = "#" as NSString
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedSystemFont(ofSize: font.pointSize, weight: .bold),
-            .foregroundColor: NSColor.white,
+            .foregroundColor: isPreview ? Self.tagColor : .white,
         ]
         let size = hash.size(withAttributes: attributes)
         hash.draw(
