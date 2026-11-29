@@ -12,14 +12,15 @@ struct DocumentTabItem: View {
     private let theme = EditorTheme.scadifier
 
     var body: some View {
-        ZStack(alignment: .leading) {
+        HStack(spacing: 0) {
             Button(action: select) {
                 Text(tab.name)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(isSelected ? .primary : .secondary)
-                    .padding(.horizontal, 26)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.leading, 8)
+                    .padding(.trailing, 2)
+                    .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -28,17 +29,17 @@ struct DocumentTabItem: View {
             // A dot for unsaved changes, which gives way to the close button.
             Button(action: close) {
                 Image(systemName: showsDot ? "circle.fill" : "xmark")
-                    .font(.system(size: showsDot ? 7 : 9, weight: .semibold))
+                    .font(.system(size: showsDot ? 6 : 8, weight: .semibold))
                     .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
+            // Its room is kept while hidden, so that tabs never change width.
             .opacity(isSelected || isHovered || tab.isEdited ? 1 : 0)
-            .padding(.leading, 7)
+            .padding(.trailing, 3)
             .accessibilityLabel("Close \(tab.name)")
         }
-        .frame(maxWidth: .infinity)
         .frame(height: DocumentTabBar.tabHeight)
         .background {
             shape.fill(
@@ -63,6 +64,6 @@ struct DocumentTabItem: View {
     private var showsDot: Bool { tab.isEdited && !isHovered }
 
     private var shape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: 9, topTrailingRadius: 9)
+        UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6)
     }
 }

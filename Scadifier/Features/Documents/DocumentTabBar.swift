@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The app's name, then the open files as tabs sharing all the width there is.
+/// The app's name, then the open files as tabs, each only as wide as its name.
 /// The selected tab opens onto the panes below it.
 struct DocumentTabBar: View {
-    static let tabHeight: CGFloat = 34
+    static let tabHeight: CGFloat = 26
 
     let workspace: Workspace
 
@@ -27,7 +27,8 @@ struct DocumentTabBar: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .help("New (⌘N)")
-                .frame(width: 36, height: Self.tabHeight)
+                .frame(width: 28, height: Self.tabHeight)
+            Spacer(minLength: 0)
         }
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
