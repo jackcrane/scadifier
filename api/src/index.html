@@ -105,8 +105,10 @@
           event.preventDefault();
           const form = event.target;
           run(event.submitter, async () => {
-            await api(path, Object.fromEntries(new FormData(form)));
+            const { token } = await api(path, Object.fromEntries(new FormData(form)));
             form.reset();
+            // Hands the session to the Mac app, which then closes this page.
+            window.webkit?.messageHandlers?.scadifier?.postMessage(token);
           });
         });
       }

@@ -74,7 +74,9 @@ headings. `Core/Syntax/SyntaxOutline.swift` builds it in the background.
 ### Account
 
 Settings ▸ Account ▸ Log In… shows the web app in [`api/`](api/README.md) in a
-sheet, so start that server first. The app loads `SCADIFIER_WEB_URL` from
+sheet, so start that server first. The sheet closes once you log in. A refresh
+token and a short-lived access token are kept in the Keychain until you log out.
+The app loads `SCADIFIER_WEB_URL` from
 `Config/App.xcconfig`, `http://localhost:3000` by default.
 
 ### Compiler

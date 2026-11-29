@@ -34,9 +34,20 @@ then serves on `PORT` (default 3000). Set:
 | `POST /api/auth/sign-in/email` | `email`, `password`       |
 | `GET /api/auth/get-session`    |                           |
 | `POST /api/auth/sign-out`      |                           |
+| `GET /api/auth/token`          |                           |
 | `GET /health`                  |                           |
 
-Bodies are JSON. Signing up or in sets a session cookie.
+Bodies are JSON. Signing up or in sets a session cookie and returns the session
+`token`.
+
+### Tokens
+
+The Mac app keeps two tokens:
+
+- **Refresh token:** the session token. It lasts 7 days, is extended by use, and
+  stops working at sign-out. Send it as `Authorization: Bearer <token>`.
+- **Access token:** a JWT from `GET /api/auth/token`, lasting 15 minutes. Verify
+  it with the keys at `GET /api/auth/jwks`.
 
 ## Changing the schema
 

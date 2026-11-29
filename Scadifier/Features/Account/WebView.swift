@@ -6,13 +6,19 @@ struct WebView: NSViewRepresentable {
     let url: URL
     /// Why the page could not be loaded.
     @Binding var failure: String?
+    /// Receives the token the page posts after a login.
+    let onToken: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(failure: $failure)
+        Coordinator(url: url, failure: $failure, onToken: onToken)
     }
 
     func makeNSView(context: Context) -> WKWebView {
-        let view = WKWebView()
+        let configuration = WKWebViewConfiguration()
+        // Keeps no cookies, so the page always starts logged out. The app holds the session.
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.add(context.coordinator, name: "scadifier")
+        let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.load(URLRequest(url: url))
         return view
@@ -20,11 +26,28 @@ struct WebView: NSViewRepresentable {
 
     func updateNSView(_ view: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        private let url: URL
         @Binding private var failure: String?
+        private let onToken: (String) -> Void
 
-        init(failure: Binding<String?>) {
+        init(url: URL, failure: Binding<String?>, onToken: @escaping (String) -> Void) {
+            self.url = url
             _failure = failure
+            self.onToken = onToken
+        }
+
+        func userContentController(
+            _ userContentController: WKUserContentController,
+            didReceive message: WKScriptMessage
+        ) {
+            // Only the account page itself may log the app in.
+            let origin = message.frameInfo.securityOrigin
+            guard message.frameInfo.isMainFrame, origin.protocol == url.scheme,
+                origin.host == url.host(), origin.port == url.port ?? 0,
+                let token = message.body as? String, !token.isEmpty
+            else { return }
+            onToken(token)
         }
 
         func webView(

@@ -46,9 +46,6 @@
     "Account" : {
 
     },
-    "Account:" : {
-
-    },
     "Appearance:" : {
 
     },
@@ -59,6 +56,9 @@
 
     },
     "Can't load the login page" : {
+
+    },
+    "Cancel" : {
 
     },
     "Check Wall Thickness" : {
@@ -100,13 +100,13 @@
     "Dimensions" : {
 
     },
-    "Done" : {
-
-    },
     "Editor" : {
 
     },
     "Elapsed" : {
+
+    },
+    "Email:" : {
 
     },
     "Errors" : {
@@ -152,6 +152,18 @@
     "Log In…" : {
 
     },
+    "Log Out" : {
+
+    },
+    "Logged in" : {
+
+    },
+    "Logged in until:" : {
+
+    },
+    "Logged out on this Mac, but the server couldn't be told to end the session." : {
+
+    },
     "Logs" : {
 
     },
@@ -161,10 +173,16 @@
     "Measuring walls…" : {
 
     },
+    "Member since:" : {
+
+    },
     "Move Line Down" : {
 
     },
     "Move Line Up" : {
+
+    },
+    "Name:" : {
 
     },
     "No compiler — nothing to preview" : {
@@ -174,6 +192,9 @@
 
     },
     "No compiler. Choose one in Settings." : {
+
+    },
+    "Not logged in" : {
 
     },
     "Nothing in the model could be measured." : {
@@ -248,6 +269,9 @@
     "Slice Only" : {
 
     },
+    "Status:" : {
+
+    },
     "Syntax" : {
 
     },
@@ -264,6 +288,9 @@
 
     },
     "The program builds nothing to measure." : {
+
+    },
+    "The server answered with error %lld." : {
 
     },
     "This Mac cannot draw 3D previews." : {
@@ -297,6 +324,9 @@
 
     },
     "X-Ray" : {
+
+    },
+    "Your session has ended. Log in again." : {
 
     },
     "Zoom to Fit" : {

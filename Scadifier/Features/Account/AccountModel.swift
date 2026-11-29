@@ -1,0 +1,88 @@
+import Foundation
+import Observation
+
+/// Whether someone is logged in, and who.
+@Observable
+final class AccountModel {
+    private(set) var profile: AccountProfile?
+    private(set) var isLoggedIn: Bool
+    private(set) var isBusy = false
+    /// What last went wrong, in words.
+    private(set) var failure: String?
+
+    @ObservationIgnored private let client: AccountClient?
+    @ObservationIgnored private let store: CredentialStore?
+    @ObservationIgnored private var credentials: AccountCredentials?
+
+    init(server: URL? = AccountPage.url) {
+        client = server.map(AccountClient.init)
+        store = server.map(CredentialStore.init)
+        credentials = store?.load()
+        isLoggedIn = credentials != nil
+    }
+
+    /// Takes the session the login page produced.
+    func logIn(refreshToken: String) async {
+        guard let client, let store else { return }
+        isBusy = true
+        failure = nil
+        defer { isBusy = false }
+        do {
+            let accessToken = try await client.accessToken(refreshToken: refreshToken)
+            let new = AccountCredentials(refreshToken: refreshToken, accessToken: accessToken)
+            try store.save(new)
+            credentials = new
+            isLoggedIn = true
+        } catch {
+            failure = error.localizedDescription
+            return
+        }
+        await refresh()
+    }
+
+    /// Checks the session is still good, and renews the access token if it is due.
+    func refresh() async {
+        guard let client, let store, var current = credentials else { return }
+        failure = nil
+        do {
+            let profile = try await client.profile(refreshToken: current.refreshToken)
+            if current.accessTokenNeedsRefresh() {
+                current.accessToken = try await client.accessToken(refreshToken: current.refreshToken)
+            }
+            // A logout or another login may have happened meanwhile.
+            guard credentials?.refreshToken == current.refreshToken else { return }
+            try store.save(current)
+            credentials = current
+            self.profile = profile
+        } catch AccountClient.Failure.sessionEnded {
+            guard credentials?.refreshToken == current.refreshToken else { return }
+            forget()
+            failure = AccountClient.Failure.sessionEnded.localizedDescription
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    func logOut() async {
+        guard let client, let refreshToken = credentials?.refreshToken else { return }
+        isBusy = true
+        failure = nil
+        defer { isBusy = false }
+        // Forget the tokens even if the server can't be told.
+        forget()
+        do {
+            try await client.logOut(refreshToken: refreshToken)
+        } catch {
+            failure = String(
+                localized: "Logged out on this Mac, but the server couldn't be told to end the session."
+            )
+        }
+    }
+
+    private func forget() {
+        store?.delete()
+        credentials = nil
+        profile = nil
+        isLoggedIn = false
+    }
+}

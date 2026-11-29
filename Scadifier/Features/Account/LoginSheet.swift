@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The account page in a popup. Its cookies persist, so a login outlives the sheet.
+/// The account page in a popup, which closes itself once someone logs in.
 struct LoginSheet: View {
     let url: URL
+    /// Receives the new session's token.
+    let onLogin: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var failure: String?
@@ -12,9 +14,12 @@ struct LoginSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                WebView(url: url, failure: $failure)
-                    .id(attempt)
-                    .opacity(failure == nil ? 1 : 0)
+                WebView(url: url, failure: $failure) { token in
+                    onLogin(token)
+                    dismiss()
+                }
+                .id(attempt)
+                .opacity(failure == nil ? 1 : 0)
                 if let failure {
                     ContentUnavailableView {
                         Label("Can't load the login page", systemImage: "wifi.exclamationmark")
@@ -31,7 +36,7 @@ struct LoginSheet: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }
+                Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }
             .padding()
