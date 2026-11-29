@@ -25,6 +25,9 @@ nonisolated struct OpenSCADProcess: Sendable {
         process.standardInput = input
         process.standardError = errors
         process.standardOutput = FileHandle.nullDevice
+        // Not `waitUntilExit()`: on a background queue it can miss the exit and never return.
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
 
         let run = RunningProcess(process)
         let output: Data = try await withTaskCancellationHandler {
@@ -51,7 +54,7 @@ nonisolated struct OpenSCADProcess: Sendable {
                         // Keep draining after the cap so the process can finish.
                         if collected.count < 1_000_000 { collected.append(chunk) }
                     }
-                    process.waitUntilExit()
+                    exited.wait()
                     continuation.resume(returning: collected)
                 }
             }
