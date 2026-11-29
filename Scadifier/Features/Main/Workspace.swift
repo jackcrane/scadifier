@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// What one window works on: its open files, and one assistant that follows
@@ -11,6 +12,8 @@ final class Workspace {
     /// Never empty.
     private(set) var tabs: [DocumentTab]
     private var activeID: UUID
+    /// Which of the window's columns show.
+    var columns = NavigationSplitViewVisibility.all
 
     /// The window, once there is one.
     @ObservationIgnored private(set) weak var window: NSWindow?
@@ -40,6 +43,10 @@ final class Workspace {
         follow(activeTab, with: agent)
         return agent
     }()
+
+    func toggleSidebar() {
+        withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
+    }
 
     // MARK: Settings
 

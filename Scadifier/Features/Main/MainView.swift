@@ -9,10 +9,12 @@ struct MainView: View {
     @State private var detail = CGRect(x: 220, y: 0, width: 600, height: 0)
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: Bindable(workspace).columns) {
             SidebarView(outline: tab.editor.outline, agent: workspace.agent)
                 // Wide enough to hold a conversation.
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
+                // Beside the tabs instead; any toolbar item makes the title bar taller.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             // The rule between the title bar and the panes comes with the tabs.
             SplitPanes {
@@ -23,8 +25,7 @@ struct MainView: View {
                 ViewerPane(viewer: tab.viewer)
                     .id(tab.id)
             }
-            // Takes the title bar's own line with it, which came and went and doubled ours.
-            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            // No title or buttons in the title bar: any would make it taller.
             .toolbar(removing: .title)
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
@@ -40,7 +41,7 @@ struct MainView: View {
                 workspace: workspace,
                 isEdited: workspace.hasUnsavedChanges,
                 // With the sidebar away, they start after the window's own buttons.
-                tabsWidth: max(0, detail.maxX - max(detail.minX, 150))
+                tabsWidth: max(0, detail.maxX - max(detail.minX, 78))
             )
         )
         .onChange(of: tabSize, initial: true) {

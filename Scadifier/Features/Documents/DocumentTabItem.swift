@@ -18,7 +18,8 @@ struct DocumentTabItem: View {
             Button(action: select) {
                 Text(tab.name)
                     .lineLimit(1)
-                    .truncationMode(.middle)
+                    // Never cut short; the row scrolls instead.
+                    .fixedSize()
                     .foregroundStyle(isSelected ? .primary : .secondary)
                     .padding(.leading, 8)
                     .padding(.trailing, 2)
