@@ -10,6 +10,9 @@ struct SettingsView: View {
             Tab("Account", systemImage: "person") {
                 AccountSettingsView()
             }
+            Tab("Assistant", systemImage: "sparkles") {
+                AgentSettingsView()
+            }
             Tab("Compiler", systemImage: "hammer") {
                 CompilerSettingsView()
             }

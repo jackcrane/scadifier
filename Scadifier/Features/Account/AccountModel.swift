@@ -84,6 +84,31 @@ final class AccountModel {
         }
     }
 
+    /// Who the access token names.
+    var userID: String? {
+        credentials.flatMap { AccountCredentials.subject(of: $0.accessToken) }
+    }
+
+    /// A token for calling the API, renewed if it is due or if `forceRefresh`.
+    func accessToken(forceRefresh: Bool) async -> String? {
+        guard let client, let store, var current = credentials else { return nil }
+        guard forceRefresh || current.accessTokenNeedsRefresh() else { return current.accessToken }
+        do {
+            current.accessToken = try await client.accessToken(refreshToken: current.refreshToken)
+        } catch AccountClient.Failure.sessionEnded {
+            guard credentials?.refreshToken == current.refreshToken else { return nil }
+            forget()
+            failure = AccountClient.Failure.sessionEnded.localizedDescription
+            return nil
+        } catch {
+            return credentials?.accessToken
+        }
+        guard credentials?.refreshToken == current.refreshToken else { return nil }
+        try? store.save(current)
+        credentials = current
+        return current.accessToken
+    }
+
     func logOut() async {
         guard let client, let refreshToken = credentials?.refreshToken else { return }
         isBusy = true

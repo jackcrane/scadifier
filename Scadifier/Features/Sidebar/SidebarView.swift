@@ -3,6 +3,7 @@ import SwiftUI
 /// Left column of the main window: a tab bar over the selected panel.
 struct SidebarView: View {
     let outline: OutlineModel
+    let agent: AgentModel
     // Each window remembers its own tab.
     @SceneStorage("sidebarTab") private var selection = SidebarTab.outline
 
@@ -12,6 +13,7 @@ struct SidebarView: View {
             panel
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .focusedSceneValue(\.sidebarTab, $selection)
     }
 
     @ViewBuilder private var panel: some View {
@@ -20,11 +22,15 @@ struct SidebarView: View {
         case .errors: ErrorsSidebarView()
         case .logs: LogsSidebarView()
         case .git: GitSidebarView()
+        case .ai: AISidebarView(model: agent)
         }
     }
 }
 
 #Preview {
-    SidebarView(outline: OutlineModel())
-        .frame(width: 220, height: 400)
+    SidebarView(
+        outline: OutlineModel(),
+        agent: AgentModel(project: EditorController(text: SampleDocument.text))
+    )
+    .frame(width: 220, height: 400)
 }

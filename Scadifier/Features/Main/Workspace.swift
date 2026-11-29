@@ -17,6 +17,8 @@ final class Workspace {
         return viewer
     }()
 
+    private(set) lazy var agent = AgentModel(project: editor)
+
     /// Picks up the compiler chosen in Settings.
     func loadCompiler() {
         let compiler = CompilerAccess.backend()

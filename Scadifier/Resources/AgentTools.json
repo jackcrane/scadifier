@@ -1,0 +1,574 @@
+[
+  {
+    "name": "ask_user",
+    "description": "Ask the user 1-4 clarifying questions and wait for answers. Use when an answer would materially change the design and cannot be inferred from the request or the existing code (key dimensions, intended use, mounting/fit constraints, print vs. render, style choices between genuinely different designs). Batch all questions into ONE call. Prefer single_choice with 2-5 concrete options, recommended option first and labelled '(Recommended)'. Include units for numbers. Do NOT ask about things you can reasonably default and state as an assumption, things already answered, or implementation details the user doesn't care about. For modifications of existing code, ask rarely.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "type": "string",
+          "description": "One short sentence on why you're asking."
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "snake_case key for the answer"
+              },
+              "header": {
+                "type": "string",
+                "maxLength": 16
+              },
+              "question": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "single_choice",
+                  "multi_choice",
+                  "number",
+                  "text"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 5,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ]
+                }
+              },
+              "unit": {
+                "type": "string"
+              },
+              "default": {},
+              "allow_other": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "required": [
+              "id",
+              "question",
+              "kind"
+            ]
+          }
+        }
+      },
+      "required": [
+        "questions"
+      ]
+    }
+  },
+  {
+    "name": "list_files",
+    "description": "List the project's files with their size, line count, revision and, for .scad files, an outline of top-level parameters and module/function signatures with line numbers.",
+    "input_schema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a text file as numbered lines. Large files are paged: 400 lines by default.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "start_line": {
+          "type": "integer"
+        },
+        "end_line": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "write_file",
+    "description": "Write a whole file. Overwriting an existing file requires overwrite: true. Prefer edit_file for changes. The result includes diagnostics from a quick evaluation.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "overwrite": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "edit_file",
+    "description": "Replace text in a file. All edits apply or none do. Each old_string must match exactly once unless replace_all is set. Edits apply in order. The result shows the changed region and diagnostics from a quick evaluation.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "old_string": {
+                "type": "string"
+              },
+              "new_string": {
+                "type": "string"
+              },
+              "replace_all": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "old_string",
+              "new_string"
+            ]
+          }
+        }
+      },
+      "required": [
+        "path",
+        "edits"
+      ]
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "compile_model",
+    "description": "Build the full geometry with the real backend and return errors, warnings, echo output and geometry statistics. `parameters` overrides top-level variables for this compile only.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "entry_file": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  {
+    "name": "render_views",
+    "description": "Render the current model to images so you can check it. Use after every meaningful change and before finishing. Principal views are ORTHOGRAPHIC (accurate proportions); 'iso' is perspective. Overlays show colored axes (X red, Y green, Z blue), a labelled mm grid, and the bounding-box dimensions: READ THE NUMBERS from the overlay rather than estimating from pixels. Use 'section' to look inside (holes, cavities, wall thickness). Use 'markers' to place labelled 3D points and confirm features are where you intended. Use 'compare_to' to see an earlier checkpoint for before/after on modifications. If compilation fails you get the errors instead of images.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "views": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "preset": {
+                "enum": [
+                  "iso",
+                  "iso_back",
+                  "front",
+                  "back",
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ]
+              },
+              "camera": {
+                "type": "object",
+                "description": "Custom camera (overrides preset)",
+                "properties": {
+                  "eye": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "target": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "projection": {
+                    "enum": [
+                      "orthographic",
+                      "perspective"
+                    ]
+                  },
+                  "zoom": {
+                    "type": "number",
+                    "description": "1 = fit whole model; >1 zooms in on target"
+                  }
+                }
+              },
+              "section": {
+                "type": "object",
+                "description": "Cut the model with a plane",
+                "properties": {
+                  "axis": {
+                    "enum": [
+                      "x",
+                      "y",
+                      "z"
+                    ]
+                  },
+                  "offset": {
+                    "type": "number"
+                  },
+                  "keep": {
+                    "enum": [
+                      "below",
+                      "above"
+                    ],
+                    "default": "below"
+                  }
+                },
+                "required": [
+                  "axis",
+                  "offset"
+                ]
+              },
+              "style": {
+                "enum": [
+                  "shaded",
+                  "shaded_edges",
+                  "wireframe",
+                  "xray"
+                ],
+                "default": "shaded_edges"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "markers": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point"
+            ]
+          }
+        },
+        "overlays": {
+          "type": "object",
+          "properties": {
+            "axes": {
+              "type": "boolean",
+              "default": true
+            },
+            "grid": {
+              "type": "boolean",
+              "default": true
+            },
+            "dimensions": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "compare_to": {
+          "type": "string",
+          "description": "checkpoint_id to render alongside the current model (before/after)"
+        },
+        "layout": {
+          "enum": [
+            "grid",
+            "separate"
+          ],
+          "default": "grid"
+        },
+        "tile_px": {
+          "type": "integer",
+          "minimum": 384,
+          "maximum": 1024,
+          "default": 768
+        }
+      },
+      "required": [
+        "views"
+      ]
+    }
+  },
+  {
+    "name": "inspect_geometry",
+    "description": "Measure the current model programmatically. Check types: bbox_size, bbox_min, bbox_max (expected: [x,y,z]); volume (min, max); shell_count (equals); manifold; point_inside (point, expected); ray (origin, direction, expected_hits: all distances along the ray where it crosses a surface). `checks` may be empty to get the geometry summary only.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "bbox_size",
+                  "bbox_min",
+                  "bbox_max",
+                  "volume",
+                  "shell_count",
+                  "manifold",
+                  "point_inside",
+                  "ray"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "expected": {},
+              "tolerance": {
+                "type": "number"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "equals": {
+                "type": "integer"
+              },
+              "point": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "origin": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "direction": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "expected_hits": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      },
+      "required": [
+        "checks"
+      ]
+    }
+  },
+  {
+    "name": "lookup_reference",
+    "description": "Look up OpenSCAD built-in modules and functions: signature, defaults, semantics and an example. If nothing matches, do not use the name.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "builtin",
+            "library",
+            "any"
+          ]
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "update_plan",
+    "description": "Set the plan shown to the user, replacing it. Requirements are the user's needs as concrete, testable statements; `check` says how each will be verified (inspect_geometry, render:section, visual). finish_task is graded against them.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "requirement",
+                  "step"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "done",
+                  "dropped"
+                ]
+              },
+              "check": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "text",
+              "status"
+            ]
+          }
+        }
+      },
+      "required": [
+        "items"
+      ]
+    }
+  },
+  {
+    "name": "revert_to_checkpoint",
+    "description": "Restore the project to an earlier checkpoint. Use when a refinement made things worse.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "checkpoint_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checkpoint_id"
+      ]
+    }
+  },
+  {
+    "name": "finish_task",
+    "description": "Call when the work is complete and verified, to hand the result to the user. Required whenever you changed any file this run. Not needed for pure Q&A.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "2-5 sentences, plain language, what was built/changed."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "met": {
+                "type": "boolean"
+              },
+              "evidence": {
+                "type": "string",
+                "description": "What you measured/saw, e.g. 'bbox 80.0x40.0x12.0; section y=20 shows 2mm walls'"
+              }
+            },
+            "required": [
+              "id",
+              "met",
+              "evidence"
+            ]
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "adjustable_parameters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names of top-of-file variables the user can tweak."
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "summary"
+      ]
+    }
+  }
+]

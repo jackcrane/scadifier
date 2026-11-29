@@ -1,0 +1,384 @@
+import AppKit
+import Observation
+
+/// What a window's assistant panel shows and does.
+@Observable
+final class AgentModel {
+    struct Attachment: Identifiable {
+        let id = UUID()
+        var data: Data
+    }
+
+    private(set) var thread: LocalThread?
+    private(set) var streaming: StreamAccumulator?
+    private(set) var status: String?
+    private(set) var progress = AgentSession.Progress()
+    private(set) var failure: String?
+    private(set) var models: [AgentModelInfo] = []
+    private(set) var threads: [ThreadSummary] = []
+    private(set) var nextCursor: String?
+    /// The conversation a run is working on.
+    private(set) var runningThreadID: String?
+
+    var draft = ""
+    var attachments: [Attachment] = []
+    var includesSelection = false
+    var search = ""
+    var showsArchived = false
+
+    var modelID: String {
+        didSet { UserDefaults.standard.set(modelID, forKey: PreferenceKey.agentModel) }
+    }
+    var thinkingLevel: String {
+        didSet { UserDefaults.standard.set(thinkingLevel, forKey: PreferenceKey.agentThinking) }
+    }
+
+    @ObservationIgnored let account: AccountModel
+    @ObservationIgnored private let project: any AgentProject
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var session: AgentSession?
+
+    init(project: any AgentProject, account: AccountModel = .shared) {
+        self.project = project
+        self.account = account
+        modelID = UserDefaults.standard.string(forKey: PreferenceKey.agentModel) ?? ""
+        thinkingLevel = UserDefaults.standard.string(forKey: PreferenceKey.agentThinking) ?? "standard"
+    }
+
+    var model: AgentModelInfo? { models.first { $0.id == modelID } }
+    var isRunning: Bool { runningThreadID != nil }
+    var isShowingRunningThread: Bool { isRunning && thread?.summary.id == runningThreadID }
+
+    /// Another Mac is running this conversation, so it can only be read.
+    var runningElsewhere: String? {
+        guard let summary = thread?.summary, summary.runState == "running",
+            summary.runDeviceID != nil, summary.runDeviceID != AgentDevice.id
+        else { return nil }
+        return summary.runDeviceName ?? String(localized: "another Mac")
+    }
+
+    var canSend: Bool {
+        account.isLoggedIn && !isRunning && runningElsewhere == nil && model != nil
+    }
+
+    var question: ToolUse? {
+        guard let thread, !isShowingRunningThread else { return nil }
+        return AgentSession.pendingQuestion(in: thread.messages)
+    }
+
+    var plan: [PlanItem] { Self.plan(in: thread?.messages ?? []) }
+
+    static func plan(in messages: [AgentMessage]) -> [PlanItem] {
+        let call = messages.reversed().lazy.compactMap { $0.toolUses.last { $0.name == "update_plan" } }.first
+        return call.map { PlanItem.items(from: $0.input) } ?? []
+    }
+
+    var canUndoRun: Bool {
+        guard !isRunning, let thread, let id = thread.runStartCheckpoint,
+            let checkpoint = thread.checkpoints.first(where: { $0.id == id })
+        else { return false }
+        return checkpoint.text != project.projectText
+    }
+
+    func undoRun() {
+        guard let thread, let id = thread.runStartCheckpoint,
+            let checkpoint = thread.checkpoints.first(where: { $0.id == id })
+        else { return }
+        project.replaceProject(with: checkpoint.text)
+    }
+
+    // MARK: Server
+
+    private var client: AgentClient? {
+        guard let server = AccountPage.url else { return nil }
+        let account = account
+        return AgentClient(server: server) { fresh in await account.accessToken(forceRefresh: fresh) }
+    }
+
+    private var cache: ThreadCache? {
+        guard let user = account.userID, let server = AccountPage.url else { return nil }
+        return ThreadCache(account: "\(server.absoluteString) \(user)")
+    }
+
+    func image(_ id: String) -> NSImage? {
+        cache?.image(id).flatMap(NSImage.init(data:))
+    }
+
+    /// Whose conversations are in memory.
+    @ObservationIgnored private var owner: String?
+
+    /// Forgets what was shown for whoever was logged in before. The panel goes away
+    /// at logout, so this is checked when it comes back, not watched for.
+    func adoptAccount() async {
+        if owner != account.userID {
+            owner = account.userID
+            stop()
+            newChat()
+            threads = []
+            models = []
+            draft = ""
+            attachments = []
+            search = ""
+        }
+        await loadModels()
+    }
+
+    func loadModels() async {
+        guard account.isLoggedIn, let client else { return }
+        do {
+            let answer = try await client.json("GET", "models")
+            models = (answer["models"]?.arrayValue ?? []).compactMap(AgentModelInfo.init(wire:))
+            if model == nil { modelID = answer["default"]?.stringValue ?? models.first?.id ?? "" }
+            failure = nil
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    // MARK: Conversations
+
+    /// Nothing is made until the first message is sent.
+    func newChat() {
+        thread = nil
+        failure = nil
+        progress = AgentSession.Progress()
+    }
+
+    func open(_ id: String) async {
+        failure = nil
+        progress = AgentSession.Progress()
+        if id == runningThreadID, let session {
+            thread = session.thread
+            return
+        }
+        guard let cache, let client else { return }
+        var local =
+            cache.load(id)
+            ?? threads.first { $0.id == id }.map { LocalThread(summary: $0, isOnServer: true) }
+        guard local != nil else { return }
+        thread = local
+        modelID = local!.summary.model
+        thinkingLevel = local!.summary.thinkingLevel
+        do {
+            let sync = ThreadSync(client: client, cache: cache)
+            // What was written offline goes up before the rest comes down.
+            if local!.isOnServer, local!.messages.contains(where: { $0.seq == nil }) {
+                try await sync.push(&local!, runID: nil)
+            }
+            try await sync.pull(&local!)
+            if thread?.summary.id == id { thread = local }
+        } catch {
+            if thread?.summary.id == id { failure = error.localizedDescription }
+        }
+    }
+
+    func refreshThreads(more: Bool = false) async {
+        guard account.isLoggedIn, let client, let cache else { return }
+        var query = [URLQueryItem(name: "state", value: showsArchived ? "archived" : "active")]
+        if !search.isEmpty { query.append(URLQueryItem(name: "q", value: search)) }
+        if more {
+            guard let nextCursor else { return }
+            query.append(URLQueryItem(name: "cursor", value: nextCursor))
+        }
+        do {
+            let answer = try await client.json("GET", "threads", query: query)
+            let page = (answer["threads"]?.arrayValue ?? []).compactMap(ThreadSummary.init(wire:))
+            threads = more ? threads + page.filter { new in !threads.contains { $0.id == new.id } } : page
+            nextCursor = answer["next_cursor"]?.stringValue
+        } catch {
+            // Offline: what is on this Mac.
+            nextCursor = nil
+            threads = cache.all()
+                .filter { local in
+                    local.summary.isArchived == showsArchived
+                        && (search.isEmpty
+                            || local.summary.displayTitle.localizedCaseInsensitiveContains(search))
+                }
+                .map(\.summary)
+                .sorted { $0.updatedAt > $1.updatedAt }
+        }
+    }
+
+    private func patch(_ summary: ThreadSummary, _ changes: [String: JSONValue]) async {
+        guard let client else { return }
+        var body = changes
+        body["expected_version"] = .int(summary.version)
+        do {
+            let answer = try await client.json("PATCH", "threads/\(summary.id)", body: .object(body))
+            guard let updated = ThreadSummary(wire: answer) else { return }
+            if var local = cache?.load(summary.id) {
+                local.summary = updated
+                cache?.save(local)
+            }
+            if thread?.summary.id == summary.id { thread?.summary = updated }
+        } catch {
+            failure = error.localizedDescription
+        }
+        await refreshThreads()
+    }
+
+    func rename(_ summary: ThreadSummary, to title: String) async {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !title.isEmpty { await patch(summary, ["title": .string(title)]) }
+    }
+
+    func setPinned(_ summary: ThreadSummary, _ pinned: Bool) async {
+        await patch(summary, ["pinned": .bool(pinned)])
+    }
+
+    func setArchived(_ summary: ThreadSummary, _ archived: Bool) async {
+        await patch(summary, ["archived": .bool(archived)])
+    }
+
+    func delete(_ summary: ThreadSummary) async {
+        guard let client, summary.id != runningThreadID else { return }
+        do {
+            try await client.send("DELETE", "threads/\(summary.id)")
+        } catch AgentClient.Failure.server(404, _) {
+            // It never reached the server, or is gone already.
+        } catch {
+            failure = error.localizedDescription
+            return
+        }
+        cache?.delete(summary.id)
+        threads.removeAll { $0.id == summary.id }
+        if thread?.summary.id == summary.id { newChat() }
+    }
+
+    // MARK: Runs
+
+    func send() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canSend, !text.isEmpty else { return }
+        let input = AgentSession.Input.message(
+            text,
+            images: attachments.map(\.data),
+            includesSelection: includesSelection
+        )
+        draft = ""
+        attachments = []
+        includesSelection = false
+        start(input)
+    }
+
+    func answer(_ answers: JSONValue) {
+        guard canSend else { return }
+        start(.answers(["answers": answers]))
+    }
+
+    func stop() {
+        task?.cancel()
+    }
+
+    func attach(_ data: Data) {
+        guard attachments.count < 4, let png = AgentRenderer.attachment(data) else { return }
+        attachments.append(Attachment(data: png))
+    }
+
+    private func start(_ input: AgentSession.Input) {
+        guard let client, let cache, let model, let prompt = Self.resource("AgentSystemPrompt", "md"),
+            let tools = Self.resource("AgentTools", "json")
+                .flatMap({ try? JSONValue.parse(Data($0.utf8)).arrayValue })
+        else { return }
+        let local =
+            thread
+            ?? LocalThread(
+                summary: ThreadSummary(
+                    id: UUID().uuidString.lowercased(),
+                    model: model.id,
+                    thinkingLevel: thinkingLevel
+                )
+            )
+        let compiler = CompilerAccess.backend() as? OpenSCADBackend
+        let executor = AgentTools(
+            project: project,
+            compiler: compiler.map { AgentCompiler(executable: $0.executable) },
+            renderer: AgentRenderer(),
+            cache: cache,
+            checkpoints: local.checkpoints,
+            plan: Self.plan(in: local.messages)
+        )
+        var setup = AgentSession.Setup(
+            model: model,
+            thinkingLevel: thinkingLevel,
+            system: prompt,
+            tools: tools
+        )
+        let defaults = UserDefaults.standard
+        if defaults.double(forKey: PreferenceKey.agentBudget) > 0 {
+            setup.limits.costMicroUSD = Int(defaults.double(forKey: PreferenceKey.agentBudget) * 1_000_000)
+        }
+        let session = AgentSession(
+            thread: local,
+            backend: ServerBackend(client: client, sync: ThreadSync(client: client, cache: cache)),
+            tools: executor,
+            project: project,
+            cache: cache,
+            setup: setup
+        )
+        let id = local.summary.id
+        thread = local
+        runningThreadID = id
+        self.session = session
+        failure = nil
+        session.onChange = { [weak self, weak session] changed in
+            guard let self else { return }
+            if self.thread?.summary.id == id { self.thread = changed }
+            if let session { self.progress = session.progress }
+        }
+        session.onStream = { [weak self] in self?.streaming = $0 }
+        session.onStatus = { [weak self] in self?.status = $0 }
+
+        task = Task { [weak self] in
+            var failure: String?
+            do {
+                try await session.run(input)
+            } catch {
+                failure = error.localizedDescription
+            }
+            guard let self else { return }
+            // A message that never left goes back to where it was typed.
+            if failure != nil, session.thread.messages.count == local.messages.count,
+                case .message(let text, let images, _) = input, self.draft.isEmpty
+            {
+                self.draft = text
+                self.attachments = images.map { Attachment(data: $0) }
+            }
+            self.runningThreadID = nil
+            self.session = nil
+            self.streaming = nil
+            self.status = nil
+            if self.thread?.summary.id == id {
+                self.thread = session.thread
+                self.failure = failure
+            }
+            await self.refreshThreads()
+            // The server names a conversation just after its first answer.
+            if session.thread.summary.title == nil {
+                try? await Task.sleep(for: .seconds(3))
+                await self.adoptTitle(of: id)
+            }
+        }
+    }
+
+    private func adoptTitle(of id: String) async {
+        guard let client,
+            let answer = try? await client.json(
+                "GET",
+                "threads/\(id)",
+                query: [.init(name: "limit", value: "1")]
+            ),
+            let title = answer["thread"]?["title"]?.stringValue
+        else { return }
+        if var local = cache?.load(id) {
+            local.summary.title = title
+            cache?.save(local)
+        }
+        if thread?.summary.id == id { thread?.summary.title = title }
+    }
+
+    private static func resource(_ name: String, _ type: String) -> String? {
+        Bundle.main.url(forResource: name, withExtension: type)
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+}

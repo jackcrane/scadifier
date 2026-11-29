@@ -1,0 +1,428 @@
+[
+ {
+  "name": "cube",
+  "signature": "cube(size = 1, center = false)",
+  "description": "Box. size is a number or [x,y,z]. Corner at the origin unless center=true.",
+  "example": "cube([20,10,5]);"
+ },
+ {
+  "name": "sphere",
+  "signature": "sphere(r = 1) or sphere(d)",
+  "description": "Sphere centered on the origin. Resolution from $fn, $fa, $fs.",
+  "example": "sphere(d = 12, $fn = 64);"
+ },
+ {
+  "name": "cylinder",
+  "signature": "cylinder(h = 1, r = 1 | d, r1, r2 | d1, d2, center = false)",
+  "description": "Cylinder or cone along +Z from z=0, or centered if center=true.",
+  "example": "cylinder(h = 10, d1 = 8, d2 = 4);"
+ },
+ {
+  "name": "polyhedron",
+  "signature": "polyhedron(points, faces, convexity = 1)",
+  "description": "Solid from vertices and faces; faces wind clockwise seen from outside.",
+  "example": "polyhedron(points=[[0,0,0],[10,0,0],[0,10,0],[0,0,10]], faces=[[0,1,2],[0,3,1],[1,3,2],[2,3,0]]);"
+ },
+ {
+  "name": "square",
+  "signature": "square(size = 1, center = false)",
+  "description": "2D rectangle.",
+  "example": "square([10,5]);"
+ },
+ {
+  "name": "circle",
+  "signature": "circle(r = 1) or circle(d)",
+  "description": "2D circle centered on the origin.",
+  "example": "circle(d = 10);"
+ },
+ {
+  "name": "polygon",
+  "signature": "polygon(points, paths = undef, convexity = 1)",
+  "description": "2D shape from points; extra paths cut holes.",
+  "example": "polygon([[0,0],[10,0],[0,10]]);"
+ },
+ {
+  "name": "text",
+  "signature": "text(text, size = 10, font, halign = \"left\", valign = \"baseline\", spacing = 1, direction = \"ltr\", language = \"en\", script = \"latin\")",
+  "description": "2D text. Extrude for 3D.",
+  "example": "linear_extrude(1) text(\"A\", size = 8);"
+ },
+ {
+  "name": "linear_extrude",
+  "signature": "linear_extrude(height = 100, v, center = false, convexity = 1, twist = 0, slices, segments, scale = 1)",
+  "description": "Extrude 2D children along Z.",
+  "example": "linear_extrude(height = 5, scale = 0.8) square(10, center = true);"
+ },
+ {
+  "name": "rotate_extrude",
+  "signature": "rotate_extrude(angle = 360, start, convexity = 2)",
+  "description": "Revolve a 2D profile around Z. The profile must be entirely at x >= 0.",
+  "example": "rotate_extrude() translate([10,0]) circle(2);"
+ },
+ {
+  "name": "offset",
+  "signature": "offset(r) or offset(delta, chamfer = false)",
+  "description": "Grow or shrink a 2D shape. r rounds corners; delta keeps them sharp.",
+  "example": "offset(r = 2) square(10);"
+ },
+ {
+  "name": "projection",
+  "signature": "projection(cut = false)",
+  "description": "Flatten a 3D model to 2D; cut=true takes the slice at z=0.",
+  "example": "projection(cut = true) sphere(10);"
+ },
+ {
+  "name": "translate",
+  "signature": "translate([x,y,z]) children",
+  "description": "Move.",
+  "example": "translate([10,0,0]) cube(2);"
+ },
+ {
+  "name": "rotate",
+  "signature": "rotate([x,y,z]) or rotate(a, v) children",
+  "description": "Rotate in degrees: X, then Y, then Z; or a around axis v.",
+  "example": "rotate([0,90,0]) cylinder(h=10, r=1);"
+ },
+ {
+  "name": "scale",
+  "signature": "scale([x,y,z]) children",
+  "description": "Scale.",
+  "example": "scale([2,1,1]) sphere(5);"
+ },
+ {
+  "name": "resize",
+  "signature": "resize(newsize, auto = false, convexity) children",
+  "description": "Scale to an absolute size.",
+  "example": "resize([20,10,0], auto = true) sphere(5);"
+ },
+ {
+  "name": "mirror",
+  "signature": "mirror([x,y,z]) children",
+  "description": "Reflect across the plane through the origin with this normal.",
+  "example": "mirror([1,0,0]) translate([5,0,0]) cube(2);"
+ },
+ {
+  "name": "multmatrix",
+  "signature": "multmatrix(m) children",
+  "description": "Apply a 4x4 affine matrix.",
+  "example": "multmatrix([[1,0,0,10],[0,1,0,0],[0,0,1,0]]) cube(2);"
+ },
+ {
+  "name": "color",
+  "signature": "color(c = \"name\" | \"#rrggbb\" | [r,g,b,a], alpha) children",
+  "description": "Color the children.",
+  "example": "color(\"steelblue\") cube(5);"
+ },
+ {
+  "name": "hull",
+  "signature": "hull() children",
+  "description": "Convex hull of the children.",
+  "example": "hull() { circle(3); translate([20,0]) circle(3); }"
+ },
+ {
+  "name": "minkowski",
+  "signature": "minkowski(convexity) children",
+  "description": "Minkowski sum. Slow on complex shapes.",
+  "example": "minkowski() { cube(10); sphere(1); }"
+ },
+ {
+  "name": "union",
+  "signature": "union() children",
+  "description": "Join.",
+  "example": "union() { cube(5); sphere(3); }"
+ },
+ {
+  "name": "difference",
+  "signature": "difference() children",
+  "description": "Subtract all later children from the first.",
+  "example": "difference() { cube(10); translate([5,5,-1]) cylinder(h=12, d=4); }"
+ },
+ {
+  "name": "intersection",
+  "signature": "intersection() children",
+  "description": "Keep what all children share.",
+  "example": "intersection() { cube(10, center=true); sphere(6); }"
+ },
+ {
+  "name": "for",
+  "signature": "for (i = [start:step:end] | list, j = ...) children",
+  "description": "Repeat children; the results are unioned.",
+  "example": "for (i = [0:3]) translate([i*5,0,0]) cube(2);"
+ },
+ {
+  "name": "intersection_for",
+  "signature": "intersection_for (i = ...) children",
+  "description": "Intersect the iterations.",
+  "example": "intersection_for(a=[0,60]) rotate(a) square(10, center=true);"
+ },
+ {
+  "name": "if",
+  "signature": "if (cond) ... else ...",
+  "description": "Conditional geometry.",
+  "example": "if (lid) cube(1);"
+ },
+ {
+  "name": "let",
+  "signature": "let (a = x, ...) children or expression",
+  "description": "Local bindings.",
+  "example": "let (r = d/2) circle(r);"
+ },
+ {
+  "name": "children",
+  "signature": "children(index?) and $children",
+  "description": "Instantiate a module's children.",
+  "example": "module move() { translate([1,0,0]) children(); }"
+ },
+ {
+  "name": "module",
+  "signature": "module name(args = default) { ... }",
+  "description": "Define a module.",
+  "example": "module peg(h = 5) cylinder(h = h, d = 3);"
+ },
+ {
+  "name": "function",
+  "signature": "function name(args) = expression;",
+  "description": "Define a function.",
+  "example": "function half(x) = x / 2;"
+ },
+ {
+  "name": "assert",
+  "signature": "assert(condition, message)",
+  "description": "Stop with an error if false.",
+  "example": "assert(wall < width/2, \"wall too thick\");"
+ },
+ {
+  "name": "echo",
+  "signature": "echo(values...)",
+  "description": "Print values.",
+  "example": "echo(width = w);"
+ },
+ {
+  "name": "import",
+  "signature": "import(file, convexity, layer, $fn, $fa, $fs)",
+  "description": "Read STL, OFF, 3MF, AMF, SVG or DXF. The project has no asset files.",
+  "example": "import(\"part.stl\");"
+ },
+ {
+  "name": "surface",
+  "signature": "surface(file, center = false, invert = false, convexity)",
+  "description": "Height map from a text file or PNG.",
+  "example": "surface(\"heights.dat\", center = true);"
+ },
+ {
+  "name": "render",
+  "signature": "render(convexity) children",
+  "description": "Force full evaluation of the children.",
+  "example": "render() difference() { cube(2); sphere(1); }"
+ },
+ {
+  "name": "roof",
+  "signature": "roof(method = \"voronoi\" | \"straight\") children",
+  "description": "Experimental: needs --enable=roof. Do not use.",
+  "example": ""
+ },
+ {
+  "name": "$fn",
+  "signature": "$fn, $fa, $fs",
+  "description": "Curve resolution: $fn fixes segments; otherwise minimum angle $fa and size $fs.",
+  "example": "$fn = 64;"
+ },
+ {
+  "name": "$preview",
+  "signature": "$preview, $t, $vpr, $vpt, $vpd",
+  "description": "Special variables; $preview is true in preview renders.",
+  "example": "$fn = $preview ? 32 : 96;"
+ },
+ {
+  "name": "abs",
+  "signature": "abs(x)",
+  "description": "Absolute value.",
+  "example": "abs(-2)"
+ },
+ {
+  "name": "sign",
+  "signature": "sign(x)",
+  "description": "-1, 0 or 1.",
+  "example": "sign(-3)"
+ },
+ {
+  "name": "sin",
+  "signature": "sin(deg), cos(deg), tan(deg)",
+  "description": "Trigonometry in degrees.",
+  "example": "sin(30)"
+ },
+ {
+  "name": "cos",
+  "signature": "cos(deg)",
+  "description": "Cosine, degrees.",
+  "example": "cos(60)"
+ },
+ {
+  "name": "tan",
+  "signature": "tan(deg)",
+  "description": "Tangent, degrees.",
+  "example": "tan(45)"
+ },
+ {
+  "name": "asin",
+  "signature": "asin(x), acos(x), atan(x), atan2(y,x)",
+  "description": "Inverse trigonometry, returns degrees.",
+  "example": "atan2(1,1)"
+ },
+ {
+  "name": "acos",
+  "signature": "acos(x)",
+  "description": "Degrees.",
+  "example": "acos(0.5)"
+ },
+ {
+  "name": "atan",
+  "signature": "atan(x)",
+  "description": "Degrees.",
+  "example": "atan(1)"
+ },
+ {
+  "name": "atan2",
+  "signature": "atan2(y, x)",
+  "description": "Degrees.",
+  "example": "atan2(1,0)"
+ },
+ {
+  "name": "floor",
+  "signature": "floor(x), ceil(x), round(x)",
+  "description": "Rounding.",
+  "example": "floor(2.7)"
+ },
+ {
+  "name": "ceil",
+  "signature": "ceil(x)",
+  "description": "Round up.",
+  "example": "ceil(2.1)"
+ },
+ {
+  "name": "round",
+  "signature": "round(x)",
+  "description": "Round to nearest.",
+  "example": "round(2.5)"
+ },
+ {
+  "name": "min",
+  "signature": "min(a, b, ...) | min(list)",
+  "description": "Smallest.",
+  "example": "min([3,1,2])"
+ },
+ {
+  "name": "max",
+  "signature": "max(a, b, ...) | max(list)",
+  "description": "Largest.",
+  "example": "max(3,1)"
+ },
+ {
+  "name": "pow",
+  "signature": "pow(base, exp), also base ^ exp",
+  "description": "Power.",
+  "example": "pow(2,3)"
+ },
+ {
+  "name": "sqrt",
+  "signature": "sqrt(x), exp(x), ln(x), log(x)",
+  "description": "Roots and logarithms.",
+  "example": "sqrt(16)"
+ },
+ {
+  "name": "exp",
+  "signature": "exp(x)",
+  "description": "e^x.",
+  "example": "exp(1)"
+ },
+ {
+  "name": "ln",
+  "signature": "ln(x)",
+  "description": "Natural log.",
+  "example": "ln(10)"
+ },
+ {
+  "name": "log",
+  "signature": "log(x)",
+  "description": "Base 10 log.",
+  "example": "log(100)"
+ },
+ {
+  "name": "len",
+  "signature": "len(list | string)",
+  "description": "Length.",
+  "example": "len([1,2])"
+ },
+ {
+  "name": "norm",
+  "signature": "norm(v), cross(a,b)",
+  "description": "Vector length and cross product.",
+  "example": "norm([3,4])"
+ },
+ {
+  "name": "cross",
+  "signature": "cross(a, b)",
+  "description": "Cross product.",
+  "example": "cross([1,0,0],[0,1,0])"
+ },
+ {
+  "name": "concat",
+  "signature": "concat(a, b, ...)",
+  "description": "Join lists.",
+  "example": "concat([1],[2,3])"
+ },
+ {
+  "name": "lookup",
+  "signature": "lookup(key, [[k,v],...])",
+  "description": "Linear interpolation in a table.",
+  "example": "lookup(1.5, [[1,10],[2,20]])"
+ },
+ {
+  "name": "str",
+  "signature": "str(values...), chr(n), ord(s)",
+  "description": "Strings.",
+  "example": "str(\"d=\", 5)"
+ },
+ {
+  "name": "chr",
+  "signature": "chr(n)",
+  "description": "Character from code.",
+  "example": "chr(65)"
+ },
+ {
+  "name": "ord",
+  "signature": "ord(s)",
+  "description": "Code of a character.",
+  "example": "ord(\"A\")"
+ },
+ {
+  "name": "search",
+  "signature": "search(match, list, num_returns_per_match = 1, index_col_num = 0)",
+  "description": "Find in a list or string.",
+  "example": "search(\"a\", \"banana\")"
+ },
+ {
+  "name": "rands",
+  "signature": "rands(min, max, count, seed)",
+  "description": "Random numbers.",
+  "example": "rands(0,1,3,42)"
+ },
+ {
+  "name": "is_undef",
+  "signature": "is_undef(x), is_bool, is_num, is_string, is_list, is_function",
+  "description": "Type tests.",
+  "example": "is_num(1)"
+ },
+ {
+  "name": "version",
+  "signature": "version(), version_num()",
+  "description": "OpenSCAD version.",
+  "example": "version()"
+ },
+ {
+  "name": "each",
+  "signature": "[ each list ]",
+  "description": "Flatten inside a list comprehension.",
+  "example": "[each [1,2], 3]"
+ }
+]

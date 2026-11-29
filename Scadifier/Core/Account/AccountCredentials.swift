@@ -15,16 +15,27 @@ struct AccountCredentials: Codable, Equatable {
 
     /// The `exp` claim of a JWT, read without verifying it: that is the server's job.
     static func expiry(of jwt: String) -> Date? {
+        claims(of: jwt)?.exp.map { Date(timeIntervalSince1970: $0) }
+    }
+
+    /// The `sub` claim: who the token names.
+    static func subject(of jwt: String) -> String? {
+        claims(of: jwt)?.sub
+    }
+
+    private struct Claims: Decodable {
+        var exp: TimeInterval?
+        var sub: String?
+    }
+
+    private static func claims(of jwt: String) -> Claims? {
         let parts = jwt.split(separator: ".")
         guard parts.count == 3 else { return nil }
         var payload = parts[1]
             .replacingOccurrences(of: "-", with: "+")
             .replacingOccurrences(of: "_", with: "/")
         payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
-        struct Claims: Decodable { let exp: TimeInterval }
-        guard let data = Data(base64Encoded: payload),
-            let claims = try? JSONDecoder().decode(Claims.self, from: data)
-        else { return nil }
-        return Date(timeIntervalSince1970: claims.exp)
+        guard let data = Data(base64Encoded: payload) else { return nil }
+        return try? JSONDecoder().decode(Claims.self, from: data)
     }
 }

@@ -7,7 +7,7 @@ XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'pla
 APP := $(DERIVED)/Build/Products/Debug/Scadifier.app
 SOURCES := Scadifier ScadifierTests
 
-.PHONY: build run test release format lint clean compiler
+.PHONY: build run test release format lint network-policy clean compiler
 .DEFAULT_GOAL := build
 
 # Fetches the bundled OpenSCAD if it is missing or out of date.
@@ -29,8 +29,13 @@ release: compiler
 format:
 	xcrun swift-format format --in-place --recursive $(SOURCES)
 
-lint:
+lint: network-policy
 	xcrun swift-format lint --strict --recursive $(SOURCES)
+
+# The app reaches the AI provider only through the Scadifier API, and holds no key.
+network-policy:
+	@if grep -rnIE 'api\.anthropic\.com|sk-ant-' Scadifier Config; then \
+		echo "The app must not name the AI provider's host or hold its key."; exit 1; fi
 
 clean:
 	rm -rf $(DERIVED)

@@ -15,6 +15,13 @@
       "when": 1795985275908,
       "tag": "0001_jwks",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795987361119,
+      "tag": "0002_agent",
+      "breakpoints": true
     }
   ]
 }

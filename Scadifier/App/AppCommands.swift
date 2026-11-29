@@ -4,11 +4,20 @@ import SwiftUI
 struct AppCommands: Commands {
     @FocusedValue(\.viewer) private var viewer
     @FocusedValue(\.viewport) private var viewport
+    @FocusedValue(\.sidebarTab) private var sidebarTab
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         SidebarCommands()
         ToolbarCommands()
+        CommandGroup(after: .sidebar) {
+            Button("AI Assistant") {
+                guard let sidebarTab else { return }
+                sidebarTab.wrappedValue = sidebarTab.wrappedValue == .ai ? .outline : .ai
+            }
+            .keyboardShortcut("a", modifiers: [.command, .shift])
+            .disabled(sidebarTab == nil)
+        }
         CommandMenu("Editor") {
             // These go to whatever has focus, so they act only in the code editor.
             // The text view also takes these with Shift held, as ⌘{ and ⌘}.
@@ -83,4 +92,6 @@ extension FocusedValues {
     @Entry var viewer: ViewerModel?
     /// The 3D view of the frontmost window, whatever it shows.
     @Entry var viewport: ModelView?
+    /// The sidebar tab of the frontmost window.
+    @Entry var sidebarTab: Binding<SidebarTab>?
 }

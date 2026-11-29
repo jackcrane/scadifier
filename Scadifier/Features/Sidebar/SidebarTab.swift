@@ -4,6 +4,7 @@ enum SidebarTab: String, CaseIterable, Identifiable {
     case errors
     case logs
     case git
+    case ai
 
     var id: Self { self }
 
@@ -13,6 +14,7 @@ enum SidebarTab: String, CaseIterable, Identifiable {
         case .errors: "Errors"
         case .logs: "Logs"
         case .git: "Git"
+        case .ai: "AI"
         }
     }
 
@@ -22,6 +24,7 @@ enum SidebarTab: String, CaseIterable, Identifiable {
         case .errors: "exclamationmark.triangle"
         case .logs: "text.alignleft"
         case .git: "arrow.triangle.branch"
+        case .ai: "sparkles"
         }
     }
 }

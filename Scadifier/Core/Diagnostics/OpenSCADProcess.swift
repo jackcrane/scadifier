@@ -95,7 +95,20 @@ nonisolated private final class RunningProcess: @unchecked Sendable {
         lock.withLock {
             if expired, started, process.isRunning { timedOut = true }
             cancelled = true
-            if started, process.isRunning { process.terminate() }
+            if started, process.isRunning {
+                process.terminate()
+                // One that does not stop when asked is made to.
+                let process = process
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) { [weak self] in
+                    self?.forceStop(process.processIdentifier)
+                }
+            }
+        }
+    }
+
+    private func forceStop(_ id: pid_t) {
+        lock.withLock {
+            if process.isRunning { kill(id, SIGKILL) }
         }
     }
 }

@@ -59,9 +59,30 @@ The Mac app keeps two tokens:
 - **Access token:** a JWT from `GET /api/auth/token`, lasting 15 minutes. Verify
   it with the keys at `GET /api/auth/jwks`.
 
+## Agent
+
+Under `/v1/agent`, authorized by the access token. Set `ANTHROPIC_API_KEY`;
+`.env.example` lists the optional limits and the kill switch.
+
+| Request                                  | Purpose                              |
+| ---------------------------------------- | ------------------------------------ |
+| `GET /models`                            | Models a user may choose             |
+| `POST /messages`                         | Streaming passthrough to Anthropic   |
+| `POST`, `GET /threads`                   | Create, list and search              |
+| `GET`, `PATCH`, `DELETE /threads/:id`    | Read, rename, archive, pin, delete   |
+| `POST /threads/:id/messages`             | Append                               |
+| `POST /threads/:id/images`, `GET …/:img` | Pictures the messages refer to       |
+| `POST /threads/:id/runs`                 | Claim a thread                       |
+| `POST /runs/:id/heartbeat`, `…/end`      | Keep or release the claim            |
+
+Every call to the model is written to the `ai_usage` table with an estimated cost
+from `src/agent/pricing.js`. Logs never hold message content. The rate limit is
+kept in memory, so it counts per process.
+
 ## Changing the schema
 
-`src/db/schema.js` is generated from `src/auth.js`. After changing the auth
+`src/db/schema.js` is generated from `src/auth.js`; the agent's tables are
+written by hand in `src/db/agent-schema.js`. After changing the auth
 options, with `.env` loaded into your shell:
 
 ```sh

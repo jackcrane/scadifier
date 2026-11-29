@@ -8,8 +8,9 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            SidebarView(outline: workspace.editor.outline)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 320)
+            SidebarView(outline: workspace.editor.outline, agent: workspace.agent)
+                // Wide enough to hold a conversation.
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
         } detail: {
             SplitPanes {
                 EditorPane(controller: workspace.editor)

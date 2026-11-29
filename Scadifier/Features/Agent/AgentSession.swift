@@ -1,0 +1,432 @@
+import Foundation
+
+/// One run: from a message of the user's until the assistant stops. The loop lives
+/// here, in the app, because the compiler, renderer and editor do.
+final class AgentSession {
+    struct Limits {
+        var turns = 40
+        /// Estimated spend, in micro-USD, at which a run stops.
+        var costMicroUSD = 2_000_000
+        /// The share of the model's context past which a thread is full.
+        var contextShare = 0.7
+    }
+
+    struct Setup {
+        var model: AgentModelInfo
+        var thinkingLevel: String
+        var system: String
+        var tools: [JSONValue]
+        var limits = Limits()
+    }
+
+    enum Input {
+        case message(String, images: [Data], includesSelection: Bool)
+        case answers(JSONValue)
+    }
+
+    struct Progress {
+        var costMicroUSD = 0
+        var inputTokens = 0
+        var outputTokens = 0
+        /// How much of the context the last request filled.
+        var contextTokens = 0
+    }
+
+    private(set) var thread: LocalThread
+    private(set) var progress = Progress()
+    private let backend: any AgentBackend
+    private let tools: AgentTools
+    private let project: any AgentProject
+    private let cache: ThreadCache
+    private let setup: Setup
+    private var runID: String?
+
+    var onChange: (LocalThread) -> Void = { _ in }
+    var onStream: (StreamAccumulator?) -> Void = { _ in }
+    var onStatus: (String?) -> Void = { _ in }
+
+    init(
+        thread: LocalThread,
+        backend: any AgentBackend,
+        tools: AgentTools,
+        project: any AgentProject,
+        cache: ThreadCache,
+        setup: Setup
+    ) {
+        self.thread = thread
+        self.backend = backend
+        self.tools = tools
+        self.project = project
+        self.cache = cache
+        self.setup = setup
+    }
+
+    /// The question waiting for an answer, if the thread ends in one.
+    static func pendingQuestion(in messages: [AgentMessage]) -> ToolUse? {
+        guard let index = messages.lastIndex(where: { !$0.toolUses.isEmpty }) else { return nil }
+        let after = messages[(index + 1)...]
+        // A later turn of the model means the question was dealt with.
+        guard !after.contains(where: { $0.role == .assistant && !$0.incomplete }) else { return nil }
+        let answered = Set(after.flatMap(\.answeredToolIDs))
+        return messages[index].toolUses.first { $0.name == "ask_user" && !answered.contains($0.id) }
+    }
+
+    /// Runs to the end. Throws what stopped it, with the thread left valid.
+    @discardableResult
+    func run(_ input: Input) async throws -> String {
+        let question = Self.pendingQuestion(in: thread.messages)
+        repair(except: question?.id)
+        let message = userMessage(input, question: question)
+        thread.messages.append(message)
+        thread.runStartCheckpoint = tools.checkpoint()
+        thread.summary.model = setup.model.id
+        thread.summary.thinkingLevel = setup.thinkingLevel
+        saveThread()
+
+        var outcome = "error"
+        var pending: String?
+        let runID: String
+        do {
+            var claimed = thread
+            runID = try await backend.start(&claimed, model: setup.model.id)
+            thread.isOnServer = claimed.isOnServer
+        } catch {
+            // Nothing was sent, so the message is not part of the conversation.
+            thread.messages.removeAll { $0.id == message.id }
+            saveThread()
+            throw error
+        }
+        self.runID = runID
+        let heartbeat = Task { [backend] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                if !Task.isCancelled { await backend.heartbeat(runID) }
+            }
+        }
+        defer {
+            heartbeat.cancel()
+            onStream(nil)
+            onStatus(nil)
+        }
+        do {
+            try await push()
+            (outcome, pending) = try await loop()
+        } catch is CancellationError {
+            await finish("cancelled", pending: nil)
+            return "cancelled"
+        } catch {
+            await finish("error", pending: nil)
+            throw error
+        }
+        await finish(outcome, pending: pending)
+        return outcome
+    }
+
+    /// Records the end, even for a run that was cancelled.
+    private func finish(_ outcome: String, pending: String?) async {
+        repair(except: pending)
+        thread.lastText = project.projectText
+        thread.summary.lastOutcome = outcome
+        thread.summary.runState = pending == nil ? "idle" : "awaiting_user"
+        saveThread()
+        guard let runID else { return }
+        // A task of its own, which the cancellation does not reach.
+        await Task {
+            try? await push()
+            await backend.end(
+                runID,
+                outcome: outcome,
+                pendingToolUseID: pending,
+                stats: [
+                    "cost_micro_usd": .int(progress.costMicroUSD), "input_tokens": .int(progress.inputTokens),
+                    "output_tokens": .int(progress.outputTokens),
+                ]
+            )
+        }.value
+    }
+
+    private func push() async throws {
+        guard let runID else { return }
+        var copy = thread
+        defer {
+            // Keep the sequence numbers given, even if a later batch failed.
+            thread = copy
+            saveThread()
+        }
+        try await backend.push(&copy, runID: runID)
+    }
+
+    private func saveThread() {
+        thread.checkpoints = tools.checkpoints
+        thread.summary.updatedAt = .now
+        thread.summary.messageCount = thread.messages.count
+        if let answer = thread.messages.last(where: { $0.role == .assistant }),
+            let text = answer.content.last(where: { $0["type"]?.stringValue == "text" })?["text"]?.stringValue
+        {
+            thread.summary.snippet = String(text.prefix(140))
+        }
+        cache.save(thread)
+        onChange(thread)
+    }
+
+    private func append(_ message: AgentMessage) {
+        var message = message
+        message.runID = runID
+        thread.messages.append(message)
+        saveThread()
+    }
+
+    private func note(_ text: String) {
+        append(AgentMessage(role: .user, content: [ContentBlock.text(text)], kind: .systemNote))
+    }
+
+    /// Answers any call left without one, as after a crash.
+    private func repair(except question: String?) {
+        guard let index = thread.messages.lastIndex(where: { !$0.toolUses.isEmpty }) else { return }
+        let answered = Set(thread.messages[(index + 1)...].flatMap(\.answeredToolIDs))
+        let missing = thread.messages[index].toolUses.map(\.id).filter {
+            !answered.contains($0) && $0 != question
+        }
+        guard !missing.isEmpty else { return }
+        thread.messages.append(AgentMessage(role: .user, content: missing.map(ModelHistory.interrupted)))
+        saveThread()
+    }
+
+    private func userMessage(_ input: Input, question: ToolUse?) -> AgentMessage {
+        var content: [JSONValue] = []
+        switch input {
+        case .answers(let answers):
+            if let question {
+                content.append(ContentBlock.toolResult(question.id, [ContentBlock.text(answers.text)]))
+            }
+            content.append(ContentBlock.text(context(includesSelection: false)))
+        case .message(let text, let images, let includesSelection):
+            if let question {
+                content.append(
+                    ContentBlock.toolResult(
+                        question.id,
+                        [ContentBlock.text("The user dismissed the question and instead wrote: \(text)")]
+                    )
+                )
+            }
+            content.append(ContentBlock.text(context(includesSelection: includesSelection)))
+            content += images.map { ContentBlock.image(cache.store(image: $0)) }
+            content.append(ContentBlock.text(text))
+        }
+        return AgentMessage(role: .user, content: content)
+    }
+
+    /// What is true right now, sent with each message rather than in the system
+    /// prompt, which must not change if it is to be cached.
+    private func context(includesSelection: Bool) -> String {
+        let text = project.projectText
+        let lineCount = ProjectText.lines(of: text).count
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        var selection = ""
+        if includesSelection, let selected = project.projectSelection {
+            selection = """
+                  <editor>
+                    <selection file="\(ProjectText.path)" lines="\(selected.lines.lowerBound)-\(selected.lines.upperBound)">\(selected.text.prefix(2000))</selection>
+                  </editor>
+
+                """
+        }
+        let changed = thread.lastText.map { $0 == text ? "false" : "true" } ?? "unknown"
+        var resumed = ""
+        if let last = thread.messages.last?.createdAt, Date.now.timeIntervalSince(last) >= 3600 {
+            let hours = Int(Date.now.timeIntervalSince(last) / 3600)
+            resumed = " resumed_after=\"\(hours >= 48 ? "\(hours / 24) days" : "\(hours) hours")\""
+        }
+        return """
+            \(ContentBlock.contextTag)
+              <environment>
+                <openscad backend="manifold" />
+                <app_version>\(version)</app_version>
+              </environment>
+              <project name="Untitled" revision="\(project.projectRevision)">
+                <entry_file>\(ProjectText.path)</entry_file>
+                <active_file>\(ProjectText.path)</active_file>
+                <files>\(ProjectText.path), \(lineCount) lines. The project is this one file; no assets or libraries.</files>
+              </project>
+            \(selection)  <empty_project>\(text.allSatisfy(\.isWhitespace))</empty_project>
+              <thread id="\(thread.summary.id)" turn_count="\(thread.messages.count)"\(resumed) project_changed_since_last_turn="\(changed)" />
+            </scadifier_context>
+            """
+    }
+
+    func request() -> JSONValue {
+        var body: [String: JSONValue] = [
+            "model": .string(setup.model.id),
+            "max_tokens": 32000,
+            "stream": true,
+            "system": [
+                ["type": "text", "text": .string(setup.system), "cache_control": ["type": "ephemeral"]]
+            ],
+            "tools": .array(setup.tools),
+            "messages": .array(ModelHistory.caching(ModelHistory.messages(from: thread.messages))),
+        ]
+        body.merge(setup.model.fields(forThinking: setup.thinkingLevel)) { $1 }
+        return .object(body)
+    }
+
+    /// Returns the outcome and, if waiting on the user, the question's id.
+    private func loop() async throws -> (String, String?) {
+        var reminded = false
+        for _ in 0..<setup.limits.turns {
+            try Task.checkCancellation()
+            onStatus(nil)
+            let answer = try await turn()
+            try await push()
+
+            let calls = answer.message.toolUses
+            if calls.isEmpty {
+                if answer.stopReason == "refusal" {
+                    note(String(localized: "The model declined to answer."))
+                    return ("error", nil)
+                }
+                if answer.stopReason == "max_tokens" {
+                    note(String(localized: "The answer was cut off."))
+                    return ("limit", nil)
+                }
+                // Changes are not done until finish_task has checked them.
+                if tools.changedFiles, !reminded {
+                    reminded = true
+                    append(
+                        AgentMessage(
+                            role: .user,
+                            content: [
+                                ContentBlock.text(
+                                    "\(ContentBlock.contextTag)You changed files. Verify, then call finish_task.</scadifier_context>"
+                                )
+                            ]
+                        )
+                    )
+                    continue
+                }
+                return (tools.changedFiles ? "unverified" : "finished", nil)
+            }
+
+            var results: [JSONValue] = []
+            var question: ToolUse?
+            var finished = false
+            for call in calls {
+                if answer.stopReason == "max_tokens" {
+                    results.append(
+                        ContentBlock.toolResult(
+                            call.id,
+                            [ContentBlock.text("The call was cut off. Make it smaller.")],
+                            isError: true
+                        )
+                    )
+                } else if call.name == "ask_user", question == nil, !finished {
+                    if call.input["questions"]?.arrayValue?.isEmpty == false {
+                        question = call
+                    } else {
+                        results.append(
+                            ContentBlock.toolResult(
+                                call.id,
+                                [ContentBlock.text("`questions` is empty.")],
+                                isError: true
+                            )
+                        )
+                    }
+                } else if Task.isCancelled {
+                    results.append(
+                        ContentBlock.toolResult(
+                            call.id,
+                            [ContentBlock.text("Cancelled by user")],
+                            isError: true
+                        )
+                    )
+                } else {
+                    onStatus(call.name)
+                    let result = await tools.run(call)
+                    results.append(ContentBlock.toolResult(call.id, result.content, isError: result.isError))
+                    if call.name == "finish_task", !result.isError { finished = true }
+                }
+            }
+            if !results.isEmpty { append(AgentMessage(role: .user, content: results)) }
+            try Task.checkCancellation()
+            try await push()
+
+            if let question { return ("awaiting_user", question.id) }
+            if finished { return (tools.isUnverified ? "unverified" : "finished", nil) }
+            if progress.costMicroUSD >= setup.limits.costMicroUSD {
+                note(String(localized: "Stopped: budget reached. Send a message to continue."))
+                return ("limit", nil)
+            }
+            if Double(progress.contextTokens) > setup.limits.contextShare * Double(setup.model.contextWindow)
+            {
+                note(String(localized: "This conversation is full. Start a new one."))
+                return ("limit", nil)
+            }
+        }
+        note(String(localized: "Stopped after the most turns one run may take. Send a message to continue."))
+        return ("limit", nil)
+    }
+
+    private func turn() async throws -> (message: AgentMessage, stopReason: String?) {
+        guard let runID else { throw CancellationError() }
+        let latest = Latest()
+        let stream: StreamAccumulator
+        do {
+            stream = try await backend.turn(request(), threadID: thread.summary.id, runID: runID) {
+                [weak self] attempt in
+                await self?.retrying(attempt)
+            } update: { [weak self] value in
+                await latest.set(value)
+                await self?.streamed(value)
+            }
+        } catch {
+            keepPartial(await latest.value)
+            throw error
+        }
+        onStream(nil)
+        record(stream.usage)
+        guard stream.isComplete, stream.failure == nil else {
+            keepPartial(stream)
+            throw AgentClient.Failure.interrupted(
+                stream.failure ?? String(localized: "The response was interrupted.")
+            )
+        }
+        var message = AgentMessage(role: .assistant, content: stream.content)
+        message.model = setup.model.id
+        message.usage = stream.usage
+        append(message)
+        return (message, stream.stopReason)
+    }
+
+    /// Words that arrived are kept for the user, and never sent back to the model.
+    private func keepPartial(_ stream: StreamAccumulator?) {
+        onStream(nil)
+        guard let content = stream?.partialContent, !content.isEmpty else { return }
+        var message = AgentMessage(role: .assistant, content: content)
+        message.incomplete = true
+        append(message)
+    }
+
+    private func streamed(_ value: StreamAccumulator) {
+        onStream(value)
+    }
+
+    private func retrying(_ attempt: Int) {
+        onStatus("retrying")
+    }
+
+    private func record(_ usage: JSONValue?) {
+        guard let usage else { return }
+        func count(_ key: String) -> Int { usage[key]?.intValue ?? 0 }
+        let input =
+            count("input_tokens") + count("cache_read_input_tokens") + count("cache_creation_input_tokens")
+        progress.inputTokens += input
+        progress.contextTokens = input
+        progress.outputTokens += count("output_tokens")
+        progress.costMicroUSD += count("cost_micro_usd")
+        thread.summary.costMicroUSD += count("cost_micro_usd")
+    }
+
+    private actor Latest {
+        var value: StreamAccumulator?
+        func set(_ new: StreamAccumulator) { value = new }
+    }
+}

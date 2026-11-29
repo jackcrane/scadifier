@@ -81,6 +81,15 @@ if the app goes 90 days without reaching the server.
 The app loads `SCADIFIER_WEB_URL` from
 `Config/App.xcconfig`, `http://localhost:3000` by default.
 
+### Assistant
+
+The sidebar's AI tab (⇧⌘A) is a modeling assistant. It runs in the app: it edits
+the document, compiles it, renders and measures the result, and checks its work
+before saying it is done. All model traffic goes through `api/`, which holds the
+AI provider's key; set `ANTHROPIC_API_KEY` in `api/.env`. Log in first. See
+[`docs/agent/`](docs/agent/AUDIT.md) for the design, and
+[what is not built yet](docs/agent/DEVIATIONS.md).
+
 ### Compiler
 
 Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;
