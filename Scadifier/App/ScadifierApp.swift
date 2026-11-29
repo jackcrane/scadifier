@@ -17,8 +17,6 @@ struct ScadifierApp: App {
                 .appliesAppAppearance()
         }
         .defaultSize(width: 1000, height: 650)
-        // The shorter title bar, with less room above the tabs.
-        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
             FileCommands()
             AppCommands()
