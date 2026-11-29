@@ -48,9 +48,9 @@ struct ComposerView: View {
                     model.send()
                     return .handled
                 }
+            pickers
             HStack(spacing: 8) {
                 Button("Attach a file", systemImage: "paperclip") { isChoosingImage = true }
-                    .labelStyle(.titleAndIcon)
                     .buttonStyle(GhostButtonStyle())
                     .help("Attach an image")
                 Spacer()
@@ -77,6 +77,32 @@ struct ComposerView: View {
         .fileImporter(isPresented: $isChoosingImage, allowedContentTypes: [.image]) { result in
             if case .success(let url) = result { attach(url) }
         }
+    }
+
+    private var pickers: some View {
+        HStack(spacing: 4) {
+            Picker("Model", selection: $model.modelID) {
+                Section("Model") {
+                    ForEach(model.models) { info in
+                        Text(info.name).tag(info.id)
+                    }
+                }
+            }
+            .fixedSize()
+            if let info = model.model, info.thinkingLevels.count > 1 {
+                Picker("Thinking", selection: $model.thinkingLevel) {
+                    Section("Thinking") {
+                        if info.thinkingLevels["off"] != nil { Text("Off").tag("off") }
+                        Text("Standard").tag("standard")
+                        Text("Deep").tag("deep")
+                    }
+                }
+                .fixedSize()
+            }
+        }
+        .labelsHidden()
+        .controlSize(.small)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func attach(_ url: URL) {

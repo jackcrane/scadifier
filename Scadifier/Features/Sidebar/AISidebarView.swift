@@ -83,28 +83,6 @@ struct AISidebarView: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            HStack(spacing: 4) {
-                Picker("Model", selection: $model.modelID) {
-                    Section("Model") {
-                        ForEach(model.models) { info in
-                            Text(info.name).tag(info.id)
-                        }
-                    }
-                }
-                if let info = model.model, info.thinkingLevels.count > 1 {
-                    Picker("Thinking", selection: $model.thinkingLevel) {
-                        Section("Thinking") {
-                            if info.thinkingLevels["off"] != nil { Text("Off").tag("off") }
-                            Text("Standard").tag("standard")
-                            Text("Deep").tag("deep")
-                        }
-                    }
-                    .fixedSize()
-                }
-            }
-            .labelsHidden()
-            .controlSize(.small)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .alert("Rename Conversation", isPresented: $isRenaming) {
             TextField("Title", text: $title)

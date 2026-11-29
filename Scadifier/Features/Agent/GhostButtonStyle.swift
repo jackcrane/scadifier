@@ -4,7 +4,8 @@ import SwiftUI
 struct GhostButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.caption)
+            .labelStyle(TightLabelStyle())
+            .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
             .background(
@@ -12,5 +13,15 @@ struct GhostButtonStyle: ButtonStyle {
                 in: RoundedRectangle(cornerRadius: 5)
             )
             .contentShape(Rectangle())
+    }
+}
+
+/// An icon and its title with no space between them.
+private struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 0) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
