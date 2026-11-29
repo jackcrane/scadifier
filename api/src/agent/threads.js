@@ -453,7 +453,7 @@ runs.post("/:id/end", async (c) => {
   metric("scadifier.agent.runs", 1, { outcome: body.outcome, model: row.model });
   histogram("scadifier.agent.run.duration", (Date.now() - row.startedAt) / 1000, { outcome: body.outcome }, "s");
   if (Number.isSafeInteger(body.stats?.cost_micro_usd)) {
-    histogram("scadifier.agent.run.cost", body.stats.cost_micro_usd, { model: row.model }, "{micro_usd}");
+    histogram("scadifier.agent.run.cost", body.stats.cost_micro_usd / 1_000_000, { model: row.model }, "USD");
   }
   await db
     .update(thread)

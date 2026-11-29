@@ -1,5 +1,6 @@
 // Spans, metrics and content for one call to the model.
 import * as content from "../telemetry/content.js";
+import { tools } from "../telemetry/names.js";
 import { count, record, startSpan } from "../telemetry/otel.js";
 import { priceTable, tokenCounts, costMicroUSD } from "./pricing.js";
 import { hashUser } from "./auth.js";
@@ -38,7 +39,9 @@ export function observeChat({ body, userId, threadId, runId, operation }) {
     finish({ status, usage, requestId, result = {}, errorType }) {
       const counts = tokenCounts(usage);
       const input = counts.input + counts.cacheRead + counts.cacheCreation;
-      const cost = costMicroUSD(body.model, usage);
+      // The ledger keeps whole micro-dollars; telemetry reports dollars.
+      const micro = costMicroUSD(body.model, usage);
+      const cost = micro === null ? null : micro / 1_000_000;
       const labels = { "gen_ai.request.model": body.model, "gen_ai.operation.name": operation };
       span.set({
         "gen_ai.response.id": result.id,
@@ -50,7 +53,7 @@ export function observeChat({ body, userId, threadId, runId, operation }) {
         "scadifier.usage.uncached_input_tokens": counts.input,
         "scadifier.usage.cache_read_tokens": counts.cacheRead,
         "scadifier.usage.cache_creation_tokens": counts.cacheCreation,
-        "scadifier.cost.micro_usd": cost ?? undefined,
+        "scadifier.cost.usd": cost ?? undefined,
         "scadifier.cost.estimated": true,
         "scadifier.price_table.version": priceTable.version,
         "scadifier.upstream.request_id": requestId,
@@ -74,7 +77,13 @@ export function observeChat({ body, userId, threadId, runId, operation }) {
       for (const [kind, tokens] of [["read", counts.cacheRead], ["creation", counts.cacheCreation], ["uncached_input", counts.input]]) {
         count("scadifier.tokens.cache", tokens, { model: body.model, kind });
       }
-      if (cost !== null) count("scadifier.cost.micro_usd", cost, { model: body.model, operation });
+      if (cost !== null) count("scadifier.cost.usd", cost, { model: body.model, operation }, "USD");
+      // Every call the model asked for, whether or not the app went on to run it.
+      for (const block of result.content || []) {
+        if (block?.type !== "tool_use") continue;
+        const tool = tools.has(block.name) ? block.name : "unknown";
+        count("scadifier.tool.requests", 1, { tool, model: body.model });
+      }
       record("gen_ai.client.operation.duration", (Date.now() - started) / 1000, { ...labels, status, "error.type": errorType }, "s");
       if (result.firstTokenAt) record("scadifier.llm.ttft", (result.firstTokenAt - started) / 1000, { model: body.model }, "s");
       record("scadifier.llm.request.input_tokens", input, { model: body.model }, "{token}");

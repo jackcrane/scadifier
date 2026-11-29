@@ -140,7 +140,7 @@ final class AgentSession {
         trace.set("scadifier.run.tool_calls", .int(toolCount))
         trace.set("gen_ai.usage.input_tokens", .int(progress.inputTokens))
         trace.set("gen_ai.usage.output_tokens", .int(progress.outputTokens))
-        trace.set("scadifier.cost.micro_usd", .int(progress.costMicroUSD))
+        trace.set("scadifier.cost.usd", .double(Double(progress.costMicroUSD) / 1_000_000))
         trace.endRoot()
         // A trace never stays open while a person thinks: the next run links to it.
         if pending != nil { thread.waitingTrace = trace.reference }

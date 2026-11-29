@@ -129,7 +129,7 @@ const bounds = {
   s: [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 40, 80, 160],
   "{token}": [100, 500, 1000, 5000, 10000, 25000, 50000, 100000, 250000, 1000000],
   1: [1, 2, 3, 5, 8, 13, 21, 34, 55],
-  "{micro_usd}": [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2000000, 5000000],
+  USD: [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5],
 };
 
 export function record(name, amount, labels = {}, unit = "1") {
@@ -170,7 +170,11 @@ function metrics() {
     }
     return byName.get(entry.name)[kind].dataPoints;
   };
-  for (const entry of sums.values()) metric(entry, "sum").push({ ...base(entry), asInt: String(Math.round(entry.total)) });
+  for (const entry of sums.values()) {
+    // Money comes in fractions; everything else counted is whole.
+    const total = entry.unit === "USD" ? { asDouble: entry.total } : { asInt: String(Math.round(entry.total)) };
+    metric(entry, "sum").push({ ...base(entry), ...total });
+  }
   for (const entry of histograms.values()) {
     metric(entry, "histogram").push({
       ...base(entry),

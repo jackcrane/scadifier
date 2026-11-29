@@ -17,6 +17,8 @@ const events = [
   ["content_block_start", { index: 0, content_block: { type: "text", text: "" } }],
   ["content_block_delta", { index: 0, delta: { type: "text_delta", text: "Hi" } }],
   ["content_block_stop", { index: 0 }],
+  ["content_block_start", { index: 1, content_block: { type: "tool_use", id: "t", name: "read_file", input: {} } }],
+  ["content_block_stop", { index: 1 }],
   ["message_delta", { delta: { stop_reason: "end_turn" }, usage: { output_tokens: 500 } }],
   ["message_stop", {}],
 ]
@@ -273,7 +275,16 @@ describe("telemetry", () => {
     assert.match(all("/v1/logs"), /gen_ai.output.messages/);
     // The answer, put back together from its pieces.
     assert.ok(all("/v1/logs").includes('\\"text\\":\\"Hi\\"'));
-    assert.match(all("/v1/metrics"), /scadifier.cost.micro_usd/);
+    const metrics = exported
+      .filter((e) => e.path === "/v1/metrics")
+      .flatMap((e) => JSON.parse(e.body).resourceMetrics[0].scopeMetrics[0].metrics);
+    const latest = (name) => metrics.findLast((metric) => metric.name === name);
+    // Dollars, not micro-dollars: one call here costs less than a cent.
+    const cost = latest("scadifier.cost.usd");
+    assert.equal(cost.unit, "USD");
+    assert.ok(cost.sum.dataPoints.every((point) => point.asDouble > 0 && point.asDouble < 1));
+    const requests = latest("scadifier.tool.requests").sum.dataPoints;
+    assert.ok(requests.some((point) => point.attributes.some((a) => a.value.stringValue === "read_file")));
     for (const { body: sent } of exported) {
       assert.doesNotMatch(sent, /sk-ant-abc|test-key|Bearer |data:image/);
     }

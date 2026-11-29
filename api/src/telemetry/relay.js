@@ -4,6 +4,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { fail, hashUser, requireUser } from "../agent/auth.js";
+import { tools } from "./names.js";
 import { attributes, count, post, record, resource, value } from "./otel.js";
 
 const allowed = new Set([
@@ -18,7 +19,7 @@ const allowed = new Set([
   "scadifier.run.outcome",
   "scadifier.run.turns",
   "scadifier.run.tool_calls",
-  "scadifier.cost.micro_usd",
+  "scadifier.cost.usd",
   "scadifier.turn.index",
   "scadifier.ttft_ms",
   "scadifier.retries",
@@ -35,11 +36,6 @@ const allowed = new Set([
 ]);
 const resourceKeys = new Set(["service.version", "os.version", "scadifier.device.id"]);
 const spanNames = /^(invoke_agent [\w-]+|chat [\w.-]+|execute_tool \w+|openscad\.(compile|eval_check)|render\.offscreen)$/;
-const tools = new Set(
-  "ask_user list_files read_file write_file edit_file compile_model render_views inspect_geometry lookup_reference update_plan revert_to_checkpoint finish_task".split(
-    " ",
-  ),
-);
 const issueKinds = new Set(
   "unknown_module unknown_function unknown_variable empty_geometry non_manifold assert_failed syntax other".split(" "),
 );

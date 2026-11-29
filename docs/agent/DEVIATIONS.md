@@ -18,6 +18,10 @@
 
 ## Done differently
 
+- **Telemetry reports cost in dollars** (`scadifier.cost.usd`,
+  `scadifier.agent.run.cost`), not micro-dollars. The ledger and the app's usage
+  event keep whole micro-dollars. `scadifier.tool.requests` counts each tool the
+  model asked for, from its answers; `scadifier.tool.calls` counts those run.
 - **New conversations always start with Haiku**, rather than the last model chosen.
 - **History rows** show no snippet or model badge; the snippet is the row's tooltip.
 - **OTLP is hand-written, in the JSON encoding**, not `http/protobuf`: no new
