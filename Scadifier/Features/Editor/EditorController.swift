@@ -59,9 +59,10 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     var compilerDebounce: Duration = .milliseconds(600)
     /// Called after each change to the text.
     var onTextChange: (() -> Void)?
-    /// Called when the cursor moves to another line.
-    var onCursorLineChange: (() -> Void)?
-    private var cursorLine = 0
+    /// Called when a highlight mark is set or cleared in the gutter.
+    var onHighlightChange: (() -> Void)?
+    /// Where the statements marked for highlighting begin.
+    private(set) var highlightMarks: Set<Int> = []
     private var compileTask: Task<Void, Never>?
 
     private var needsInvalidation: [NSRange] = []
@@ -186,18 +187,57 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
 
     var text: String { textStorage.string }
 
-    /// `source`, which is the editor's text, with the cursor's line highlighted.
-    func highlightingCursorLine(in source: String) -> String {
-        let line = lines.contentRange(ofLine: lines.line(at: textView.selectedRange().location))
-        return CursorHighlight.apply(
+    // MARK: Highlight marks
+
+    /// Marks or unmarks a line, as a breakpoint would. `false` if there is nothing
+    /// on the line to highlight.
+    @discardableResult
+    func toggleHighlight(onLine line: Int) -> Bool {
+        let range = lines.contentRange(ofLine: line)
+        let marked = highlightMarks.filter { lines.line(at: $0) == line }
+        if !marked.isEmpty {
+            highlightMarks.subtract(marked)
+        } else if let start = HighlightMarks.statementStart(
+            in: currentTree ?? SyntaxTree.parse(text),
+            line: range
+        ) {
+            highlightMarks.insert(start)
+        } else {
+            return false
+        }
+        gutter.needsDisplay = true
+        onHighlightChange?()
+        return true
+    }
+
+    var highlightedLines: Set<Int> {
+        Set(highlightMarks.map { lines.line(at: $0) })
+    }
+
+    /// `source`, which is the editor's text, with a `#` on each marked statement.
+    func addingHighlights(to source: String) -> String {
+        guard !highlightMarks.isEmpty else { return source }
+        return HighlightMarks.apply(
+            highlightMarks,
             to: source,
-            tree: currentTree ?? SyntaxTree.parse(source),
-            line: line
+            tree: currentTree ?? SyntaxTree.parse(source)
+        )
+    }
+
+    /// A mark stays with the first character of its statement, and goes when that
+    /// is deleted.
+    private func shiftHighlightMarks(by edit: TextEdit) {
+        highlightMarks = Set(
+            highlightMarks.compactMap { mark in
+                if mark == edit.range.location, edit.newLength > 0, edit.range.length > 0 { return mark }
+                return edit.shift(NSRange(location: mark, length: 1))?.location
+            }
         )
     }
 
     func setText(_ string: String) {
         folding.collapsed.forEach(folding.expand)
+        highlightMarks = []
         textStorage.beginEditing()
         textStorage.replaceCharacters(
             in: NSRange(location: 0, length: textStorage.length),
@@ -298,6 +338,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         syntaxDiagnostics = shift(syntaxDiagnostics, by: edit)
         compilerDiagnostics = shift(compilerDiagnostics, by: edit)
         bracketOffsets = []
+        shiftHighlightMarks(by: edit)
         autoClosers = Set(
             autoClosers.compactMap { offset in
                 if offset >= NSMaxRange(edit.range) { return offset + edit.delta }
@@ -414,10 +455,6 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         let line = lines.line(at: location)
         status.line = line + 1
         status.column = location - lines.start(ofLine: line) + 1
-        if line != cursorLine {
-            cursorLine = line
-            onCursorLineChange?()
-        }
     }
 
     // MARK: Syntax results

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Line numbers, diagnostic markers and fold controls.
+/// Line numbers, highlight tags, diagnostic markers and fold controls.
 final class GutterView: NSView {
     weak var editor: EditorController?
 
@@ -30,6 +30,7 @@ final class GutterView: NSView {
         let currentLine = editor.lines.line(at: editor.highlightedCaret)
         let font = numberFont(editor)
         let worst = editor.worstSeverityByVisibleLine()
+        let highlighted = editor.highlightedLines
 
         if editor.showsCurrentLine, let line = editor.currentLineRect() {
             let band = convert(line, from: editor.textView)
@@ -39,11 +40,24 @@ final class GutterView: NSView {
 
         for row in editor.visibleLines() {
             let rect = convert(row.rect, from: editor.textView)
-            let color = row.line == currentLine ? theme.gutterActiveText : theme.gutterText
+            let isHighlighted = highlighted.contains(row.line)
+            let color =
+                isHighlighted
+                ? NSColor.white
+                : (row.line == currentLine ? theme.gutterActiveText : theme.gutterText).nsColor
             let label = "\(row.line + 1)" as NSString
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color.nsColor]
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
             let size = label.size(withAttributes: attributes)
             let lineHeight = theme.lineHeight
+            if isHighlighted {
+                drawTag(
+                    inRow: rect.minY,
+                    height: lineHeight,
+                    // A diagnostic marker keeps its own place, clear of the tag.
+                    hasMarker: worst[row.line] != nil,
+                    font: font
+                )
+            }
             label.draw(
                 at: NSPoint(
                     x: bounds.width - Self.foldWidth - 3 - size.width,
@@ -71,6 +85,35 @@ final class GutterView: NSView {
                 )
             }
         }
+    }
+
+    /// An orange tag behind a line number, pointing at the line it highlights.
+    private func drawTag(inRow top: CGFloat, height: CGFloat, hasMarker: Bool, font: NSFont) {
+        let left = hasMarker ? Self.markerWidth + 1 : 2
+        let right = bounds.width - Self.foldWidth + 3
+        let frame = NSRect(x: left, y: top + 0.5, width: right - left, height: height - 1)
+        let point: CGFloat = 5
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: frame.minX, y: frame.minY))
+        path.line(to: NSPoint(x: frame.maxX - point, y: frame.minY))
+        path.line(to: NSPoint(x: frame.maxX, y: frame.midY))
+        path.line(to: NSPoint(x: frame.maxX - point, y: frame.maxY))
+        path.line(to: NSPoint(x: frame.minX, y: frame.maxY))
+        path.close()
+        NSColor.systemOrange.setFill()
+        path.fill()
+
+        guard !hasMarker else { return }
+        let hash = "#" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: font.pointSize, weight: .bold),
+            .foregroundColor: NSColor.white,
+        ]
+        let size = hash.size(withAttributes: attributes)
+        hash.draw(
+            at: NSPoint(x: frame.minX + 3, y: top + (height - size.height) / 2),
+            withAttributes: attributes
+        )
     }
 
     private func drawSymbol(_ name: String, color: NSColor, pointSize: CGFloat, center: NSPoint) {
@@ -113,7 +156,7 @@ final class GutterView: NSView {
             // A popover only opens for a rectangle inside its view.
             let marker = NSRect(x: 0, y: row.rect.minY, width: Self.markerWidth, height: row.rect.height)
             editor.showDiagnostics(onLine: row.line, relativeTo: marker, of: self)
-        } else {
+        } else if !editor.toggleHighlight(onLine: row.line) {
             editor.selectLine(row.line)
         }
     }

@@ -65,8 +65,6 @@ final class ViewerModel {
     @ObservationIgnored private var task: Task<Void, Never>?
     /// The text behind `model`, so unchanged text is not rendered twice.
     @ObservationIgnored private var renderedSource: String?
-    /// The text of the latest render to start.
-    @ObservationIgnored private var renderingSource: String?
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -85,16 +83,6 @@ final class ViewerModel {
         }
         if state != .waiting { state = .waiting }
         start(after: debounce)
-    }
-
-    /// The text is the same, but what to highlight in it may not be.
-    func highlightChanged() {
-        guard backend != nil, rendersAutomatically else { return }
-        // Many lines have nothing to highlight: moving among them changes nothing.
-        let next = highlight(source())
-        if state == .finished, next == renderedSource { return }
-        if state == .rendering, next == renderingSource { return }
-        sourceChanged()
     }
 
     /// Renders now, even if nothing changed.
@@ -116,7 +104,6 @@ final class ViewerModel {
                 return
             }
             self.state = .rendering
-            self.renderingSource = source
             do {
                 let model = try await backend.render(source: source, directory: nil)
                 guard !Task.isCancelled else { return }

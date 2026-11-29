@@ -6,14 +6,14 @@ final class Workspace {
     private(set) lazy var editor: EditorController = {
         let editor = EditorController(text: Workspace.initialText())
         editor.onTextChange = { [weak self] in self?.viewer.sourceChanged() }
-        editor.onCursorLineChange = { [weak self] in self?.viewer.highlightChanged() }
+        editor.onHighlightChange = { [weak self] in self?.viewer.sourceChanged() }
         return editor
     }()
 
     private(set) lazy var viewer: ViewerModel = {
         let viewer = ViewerModel()
         viewer.source = { [weak self] in self?.editor.text ?? "" }
-        viewer.highlight = { [weak self] in self?.editor.highlightingCursorLine(in: $0) ?? $0 }
+        viewer.highlight = { [weak self] in self?.editor.addingHighlights(to: $0) ?? $0 }
         return viewer
     }()
 
