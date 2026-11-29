@@ -4,6 +4,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { fail, hashUser, requireUser } from "../agent/auth.js";
+import { findModel } from "../agent/config.js";
 import { tools } from "./names.js";
 import { attributes, count, post, record, resource, value } from "./otel.js";
 
@@ -79,25 +80,29 @@ function measure(span) {
   const found = Object.fromEntries(span.attributes.map((a) => [a.key, plain(a.value)]));
   const seconds = Number(BigInt(span.endTimeUnixNano) - BigInt(span.startTimeUnixNano)) / 1e9;
   const tool = found["gen_ai.tool.name"];
+  // Only known names, so the metrics stay few.
+  const name = found["gen_ai.request.model"];
+  const model = { "gen_ai.request.model": findModel(name) ? name : "unknown" };
   if (span.name.startsWith("execute_tool ") && tools.has(tool)) {
     const outcome = ["ok", "error", "cancelled"].includes(found["scadifier.tool.outcome"])
       ? found["scadifier.tool.outcome"]
       : "ok";
-    count("scadifier.tool.calls", 1, { tool, outcome });
-    if (!found["scadifier.human_wait"]) record("scadifier.tool.duration", seconds, { tool }, "s");
-    if (outcome === "error") count("scadifier.tool.errors", 1, { tool, error_class: "tool" });
+    count("scadifier.tool.calls", 1, { tool, outcome, ...model });
+    if (!found["scadifier.human_wait"]) record("scadifier.tool.duration", seconds, { tool, ...model }, "s");
+    if (outcome === "error") count("scadifier.tool.errors", 1, { tool, error_class: "tool", ...model });
     if (found["scadifier.gate.accepted"] !== undefined) {
-      count("scadifier.gate.decisions", 1, { decision: found["scadifier.gate.accepted"] ? "accepted" : "rejected" });
+      const decision = found["scadifier.gate.accepted"] ? "accepted" : "rejected";
+      count("scadifier.gate.decisions", 1, { decision, ...model });
     }
   }
   if (span.name.startsWith("openscad.")) {
     const phase = span.name.slice("openscad.".length);
-    record("scadifier.compile.duration", seconds, { backend: "manifold", phase }, "s");
+    record("scadifier.compile.duration", seconds, { backend: "manifold", phase, ...model }, "s");
     for (const kind of String(found["scadifier.compile.issue_kinds"] || "").split(",")) {
-      if (issueKinds.has(kind)) count("scadifier.compile.issues", 1, { kind, phase });
+      if (issueKinds.has(kind)) count("scadifier.compile.issues", 1, { kind, phase, ...model });
     }
   }
-  if (span.name === "render.offscreen") record("scadifier.render.duration", seconds, {}, "s");
+  if (span.name === "render.offscreen") record("scadifier.render.duration", seconds, model, "s");
 }
 
 const recent = new Map();

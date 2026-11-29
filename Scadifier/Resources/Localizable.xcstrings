@@ -1,6 +1,18 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "· Interrupted" : {
+
+    },
+    "· Needs your answer" : {
+
+    },
+    "· Running" : {
+
+    },
+    "· Unverified" : {
+
+    },
     "%@ %@ %@" : {
       "localizations" : {
         "en" : {
@@ -55,9 +67,6 @@
     "Account" : {
 
     },
-    "Active" : {
-
-    },
     "AI Assistant" : {
 
     },
@@ -74,9 +83,6 @@
 
     },
     "Archive" : {
-
-    },
-    "Archived" : {
 
     },
     "Assistant" : {
@@ -97,10 +103,10 @@
     "Average error" : {
 
     },
-    "Awaiting your answer" : {
+    "Axis" : {
 
     },
-    "Axis" : {
+    "Back to conversations" : {
 
     },
     "Can't load the login page" : {
@@ -226,9 +232,6 @@
     "Expand %@" : {
 
     },
-    "Failed" : {
-
-    },
     "Filter" : {
 
     },
@@ -341,7 +344,7 @@
     "No compiler. Choose one in Settings." : {
 
     },
-    "No conversations." : {
+    "No conversations yet." : {
 
     },
     "Not finished yet" : {
@@ -351,6 +354,9 @@
 
     },
     "Not met" : {
+
+    },
+    "Nothing archived." : {
 
     },
     "Nothing in the model could be measured." : {
@@ -381,6 +387,9 @@
 
     },
     "Overhangs" : {
+
+    },
+    "Picture of the model" : {
 
     },
     "Picture of the model. Opens larger." : {
@@ -449,7 +458,7 @@
     "Retrying…" : {
 
     },
-    "Running" : {
+    "Run undone. The code is back as it was before it." : {
 
     },
     "Running on %@" : {
@@ -470,13 +479,16 @@
     "Shaded with Edges" : {
 
     },
+    "Share diagnostics" : {
+
+    },
     "Shift Left" : {
 
     },
     "Shift Right" : {
 
     },
-    "Show" : {
+    "Show archived" : {
 
     },
     "Show estimated cost" : {
@@ -584,7 +596,7 @@
     "Unarchive" : {
 
     },
-    "Undo Run" : {
+    "Undo run" : {
 
     },
     "Unpin" : {

@@ -21,15 +21,16 @@ export function observeChat({ body, userId, threadId, runId, operation }) {
     },
   });
   let images = 0;
+  const model = { "gen_ai.request.model": body.model };
   if (content.mode() !== "off") {
     const manifest = content.manifest(body.messages);
     images = manifest.reduce((sum, entry) => sum + entry.image_count, 0);
     span.set({ "scadifier.request.manifest": JSON.stringify(manifest) });
     span.set({
-      "scadifier.system_prompt.sha256": content.register("gen_ai.system_instructions", body.system, span),
-      "scadifier.tools.sha256": content.register("gen_ai.tool.definitions", body.tools, span),
+      "scadifier.system_prompt.sha256": content.register("gen_ai.system_instructions", body.system, span, model),
+      "scadifier.tools.sha256": content.register("gen_ai.tool.definitions", body.tools, span, model),
     });
-    content.event("gen_ai.input.messages", content.delta(body.messages), span);
+    content.event("gen_ai.input.messages", content.delta(body.messages), span, model);
   }
   const started = Date.now();
 
@@ -69,25 +70,25 @@ export function observeChat({ body, userId, threadId, runId, operation }) {
           role: "assistant",
           content: result.content.filter(Boolean),
           stop_reason: result.stopReason,
-        }, span, { "scadifier.stream.complete": result.complete });
+        }, span, { "gen_ai.request.model": body.model, "scadifier.stream.complete": result.complete });
       }
 
       record("gen_ai.client.token.usage", input, { ...labels, "gen_ai.token.type": "input" }, "{token}");
       record("gen_ai.client.token.usage", counts.output, { ...labels, "gen_ai.token.type": "output" }, "{token}");
       for (const [kind, tokens] of [["read", counts.cacheRead], ["creation", counts.cacheCreation], ["uncached_input", counts.input]]) {
-        count("scadifier.tokens.cache", tokens, { model: body.model, kind });
+        count("scadifier.tokens.cache", tokens, { "gen_ai.request.model": body.model, kind });
       }
-      if (cost !== null) count("scadifier.cost.usd", cost, { model: body.model, operation }, "USD");
+      if (cost !== null) count("scadifier.cost.usd", cost, { "gen_ai.request.model": body.model, "gen_ai.operation.name": operation }, "USD");
       // Every call the model asked for, whether or not the app went on to run it.
       for (const block of result.content || []) {
         if (block?.type !== "tool_use") continue;
         const tool = tools.has(block.name) ? block.name : "unknown";
-        count("scadifier.tool.requests", 1, { tool, model: body.model });
+        count("scadifier.tool.requests", 1, { tool, "gen_ai.request.model": body.model });
       }
       record("gen_ai.client.operation.duration", (Date.now() - started) / 1000, { ...labels, status, "error.type": errorType }, "s");
-      if (result.firstTokenAt) record("scadifier.llm.ttft", (result.firstTokenAt - started) / 1000, { model: body.model }, "s");
-      record("scadifier.llm.request.input_tokens", input, { model: body.model }, "{token}");
-      record("scadifier.llm.images_per_request", images, { model: body.model });
+      if (result.firstTokenAt) record("scadifier.llm.ttft", (result.firstTokenAt - started) / 1000, { "gen_ai.request.model": body.model }, "s");
+      record("scadifier.llm.request.input_tokens", input, { "gen_ai.request.model": body.model }, "{token}");
+      record("scadifier.llm.images_per_request", images, { "gen_ai.request.model": body.model });
       span.end();
     },
   };

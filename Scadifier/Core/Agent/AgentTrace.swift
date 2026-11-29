@@ -92,12 +92,16 @@ final class AgentTrace {
             default: ["stringValue": .string(value.text)]
             }
         }
+        // Everything in a run can be grouped by the run's model.
+        var attributes = span.attributes
+        attributes["gen_ai.request.model"] =
+            attributes["gen_ai.request.model"] ?? root.attributes["gen_ai.request.model"]
         var result: [String: JSONValue] = [
             "traceId": .string(traceID), "spanId": .string(span.id), "name": .string(span.name),
             "kind": .int(span.isClient ? 3 : 1), "startTimeUnixNano": nanos(span.start),
             "endTimeUnixNano": nanos(span.end ?? .now),
             "attributes": .array(
-                span.attributes.sorted { $0.key < $1.key }.map {
+                attributes.sorted { $0.key < $1.key }.map {
                     ["key": .string($0.key), "value": typed($0.value)]
                 }
             ),

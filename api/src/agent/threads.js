@@ -122,7 +122,7 @@ threads.post("/", async (c) => {
       updatedAt: new Date(),
     })
     .onConflictDoNothing();
-  metric("scadifier.threads.created", 1);
+  metric("scadifier.threads.created", 1, { "gen_ai.request.model": body.model });
   const row = await owned(c, body.id);
   return row ? c.json(view(row), 201) : notFound(c);
 });
@@ -450,10 +450,11 @@ runs.post("/:id/end", async (c) => {
     .set({ outcome: body.outcome, stats: body.stats ?? null, endedAt: new Date() })
     .where(eq(run.id, row.id));
   const waiting = body.outcome === "awaiting_user";
-  metric("scadifier.agent.runs", 1, { outcome: body.outcome, model: row.model });
-  histogram("scadifier.agent.run.duration", (Date.now() - row.startedAt) / 1000, { outcome: body.outcome }, "s");
+  const model = { "gen_ai.request.model": row.model };
+  metric("scadifier.agent.runs", 1, { outcome: body.outcome, ...model });
+  histogram("scadifier.agent.run.duration", (Date.now() - row.startedAt) / 1000, { outcome: body.outcome, ...model }, "s");
   if (Number.isSafeInteger(body.stats?.cost_micro_usd)) {
-    histogram("scadifier.agent.run.cost", body.stats.cost_micro_usd / 1_000_000, { model: row.model }, "USD");
+    histogram("scadifier.agent.run.cost", body.stats.cost_micro_usd / 1_000_000, model, "USD");
   }
   await db
     .update(thread)

@@ -61,12 +61,12 @@ export function event(name, data, span, more = {}) {
 const registered = new Set();
 
 /** Logs a prompt or the tools once for each distinct version. Returns its hash. */
-export function register(name, content, span) {
+export function register(name, content, span, more = {}) {
   if (content === undefined) return undefined;
   const hash = sha256(JSON.stringify(content));
   if (!registered.has(name + hash)) {
     registered.add(name + hash);
-    event(name, content, span, { "scadifier.content.sha256": hash });
+    event(name, content, span, { ...more, "scadifier.content.sha256": hash });
   }
   return hash;
 }

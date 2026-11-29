@@ -208,5 +208,5 @@ function errorType(text, status) {
 }
 
 function log({ userId, ...fields }, severity) {
-  appLog("agent_call", { user: hashUser(userId), ...fields }, severity);
+  appLog("agent_call", { user: hashUser(userId), "gen_ai.request.model": fields.model, ...fields }, severity);
 }
