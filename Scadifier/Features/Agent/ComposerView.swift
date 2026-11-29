@@ -8,6 +8,14 @@ struct ComposerView: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
+        VStack(spacing: 4) {
+            box
+            pickers
+        }
+        .disabled(model.runningElsewhere != nil || (model.isRunning && !model.isShowingRunningThread))
+    }
+
+    private var box: some View {
         VStack(alignment: .leading, spacing: 6) {
             if !model.attachments.isEmpty {
                 ScrollView(.horizontal) {
@@ -48,7 +56,6 @@ struct ComposerView: View {
                     model.send()
                     return .handled
                 }
-            pickers
             HStack(spacing: 8) {
                 Button("Attach a file", systemImage: "paperclip") { isChoosingImage = true }
                     .buttonStyle(GhostButtonStyle())
@@ -69,7 +76,6 @@ struct ComposerView: View {
         }
         .padding(8)
         .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
-        .disabled(model.runningElsewhere != nil || (model.isRunning && !model.isShowingRunningThread))
         .dropDestination(for: URL.self) { urls, _ in
             urls.forEach(attach)
             return !urls.isEmpty
