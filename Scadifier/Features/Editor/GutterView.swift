@@ -112,7 +112,7 @@ final class GutterView: NSView {
         let right = bounds.width - Self.foldWidth + 3
         let frame = NSRect(x: left, y: top + 0.5, width: right - left, height: height - 1)
         let point: CGFloat = 5
-        let radius: CGFloat = 3
+        let radius: CGFloat = 6
         let path = NSBezierPath()
         path.move(to: NSPoint(x: frame.minX + radius, y: frame.minY))
         path.line(to: NSPoint(x: frame.maxX - point, y: frame.minY))
