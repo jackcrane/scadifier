@@ -7,7 +7,7 @@ final class GutterView: NSView {
     private static let markerWidth: CGFloat = 14
     /// Room between the diagnostic markers and the numbers, so that a line with a
     /// marker can still be clicked to highlight it.
-    private static let highlightWidth: CGFloat = 10
+    private static let highlightWidth: CGFloat = 5
     private static let foldWidth: CGFloat = 12
     /// Between the numbers and the fold controls.
     private static let foldGap: CGFloat = 5
