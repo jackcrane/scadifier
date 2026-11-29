@@ -24,9 +24,11 @@ nonisolated struct DimensionLayout {
         var arrows: [(tip: CGPoint, direction: CGVector)]
     }
 
-    /// More than this and a view is too busy to read, so the smallest are left out.
-    static let linearLimit = 14
-    static let roundLimit = 6
+    /// More than this and a view is too busy to read, so the least important are
+    /// left out.
+    static let limit = 8
+    /// This many diameters and radii rank right after the overall size.
+    private static let leadingRounds = 3
 
     static let fontSize: CGFloat = 11
     private static let textHeight: CGFloat = 14
@@ -130,42 +132,76 @@ nonisolated struct DimensionLayout {
         return isVisible
     }
 
+    private func isInView(_ point: CGPoint) -> Bool {
+        CGRect(origin: .zero, size: size).contains(point)
+    }
+
+    /// Whether any of the points is both in the view and not hidden.
     private func anyVisible(_ points: [SIMD3<Float>]) -> Bool {
         let step = max(1, points.count / 24)
-        return stride(from: 0, to: points.count, by: step).contains { isVisible(points[$0]) }
+        return stride(from: 0, to: points.count, by: step).contains {
+            project(points[$0]).map(isInView) == true && isVisible(points[$0])
+        }
+    }
+
+    /// Something that could be dimensioned, and how much it matters.
+    private struct Item {
+        var id: Int
+        /// Lower matters more; between equals, the larger.
+        var rank: Int
+        var size: Float
+        var linear: ModelDimensions.Linear?
+        var round: ModelDimensions.Round?
+    }
+
+    /// What can be seen, most important first: the overall size, the main diameters,
+    /// patterns, other sizes and positions, and last what is plainly centered.
+    private func items() -> [Item] {
+        var items: [Item] = dimensions.linear.enumerated().compactMap { id, dimension in
+            guard let points = ends(dimension), distance(points.0, points.1) >= Self.shortest,
+                anyVisible(dimension.start), anyVisible(dimension.end)
+            else { return nil }
+            let rank =
+                dimension.kind == .overall ? 0 : dimension.spaces != nil ? 2 : dimension.isCentered ? 4 : 3
+            return Item(id: id, rank: rank, size: dimension.length, linear: dimension)
+        }
+        let rounds = dimensions.rounds.enumerated()
+            .map { index, round in
+                (index, round, round.radius * Float(round.count).squareRoot())
+            }
+            .sorted { $0.2 > $1.2 }
+        for (order, (index, round, size)) in rounds.enumerated() {
+            items.append(
+                Item(
+                    id: dimensions.linear.count + index,
+                    rank: order < Self.leadingRounds ? 1 : 3,
+                    size: size,
+                    round: round
+                )
+            )
+        }
+        return items.sorted { ($0.rank, -$0.size) < ($1.rank, -$1.size) }
     }
 
     private mutating func place() -> [Annotation] {
-        // The largest are the most important, the overall size above all.
-        let seen = dimensions.linear.enumerated()
-            .filter { _, dimension in
-                guard let points = ends(dimension) else { return false }
-                return distance(points.0, points.1) >= Self.shortest
-                    && anyVisible(dimension.start) && anyVisible(dimension.end)
-            }
-            .sorted {
-                ($0.element.kind == .overall ? 1 : 0, $0.element.length)
-                    > ($1.element.kind == .overall ? 1 : 0, $1.element.length)
-            }
+        var waiting = items()[...]
         var result: [Annotation] = []
-        // Smaller ones first, nearest the model, so that longer ones go outside them
-        // and extension lines do not cross dimension lines.
-        let chosen = seen.prefix(Self.linearLimit).sorted {
-            ($0.element.kind == .overall ? 1 : 0, $0.element.length)
-                < ($1.element.kind == .overall ? 1 : 0, $1.element.length)
-        }
-        for (id, dimension) in chosen {
-            if let annotation = place(dimension, id: id) { result.append(annotation) }
-        }
-        let rounds = dimensions.rounds.enumerated().sorted {
-            $0.element.radius * Float($0.element.count).squareRoot()
-                > $1.element.radius * Float($1.element.count).squareRoot()
-        }
-        var count = 0
-        for (index, round) in rounds where count < Self.roundLimit {
-            if let annotation = place(round, id: dimensions.linear.count + index) {
-                result.append(annotation)
-                count += 1
+        // As many as there is room for; any that find none give up their turn.
+        while result.count < Self.limit, !waiting.isEmpty {
+            let batch = waiting.prefix(Self.limit - result.count)
+            waiting = waiting.dropFirst(batch.count)
+            // Smaller ones first, nearest the model, so that longer ones go outside
+            // them and extension lines do not cross dimension lines. Leaders last.
+            let ordered = batch.sorted {
+                ($0.round == nil ? 0 : 1, $0.rank == 0 ? 1 : 0, $0.size)
+                    < ($1.round == nil ? 0 : 1, $1.rank == 0 ? 1 : 0, $1.size)
+            }
+            for item in ordered {
+                if let dimension = item.linear, let annotation = place(dimension, id: item.id) {
+                    result.append(annotation)
+                } else if let round = item.round, let annotation = place(round, id: item.id) {
+                    result.append(annotation)
+                }
             }
         }
         return result
@@ -309,11 +345,13 @@ nonisolated struct DimensionLayout {
         guard let a = project(point(dimension.from, away)), let b = project(point(dimension.to, away)),
             let p = project(from), let q = project(to)
         else { return nil }
+        // Both ends of what is measured have to be on screen.
+        guard isInView(p), isInView(q) else { return nil }
         let length = distance(a, b)
         guard length >= Self.shortest else { return nil }
         let direction = CGVector(dx: (b.x - a.x) / length, dy: (b.y - a.y) / length)
 
-        let text = ModelDimensions.format(dimension.length)
+        let text = dimension.text
         let width = Self.width(of: text)
         // How much of the line the text takes up, which depends on its slope.
         let gap = abs(direction.dx) * width + abs(direction.dy) * Self.textHeight + 4
@@ -406,7 +444,7 @@ nonisolated struct DimensionLayout {
             let step = max(1, circle.points.count / 24)
             for index in stride(from: 0, to: circle.points.count, by: step) {
                 let point = circle.points[index]
-                guard isVisible(point), let tip = project(point) else { continue }
+                guard let tip = project(point), isInView(tip), isVisible(point) else { continue }
                 let radius = distance(middle, tip)
                 guard radius > 4 else { continue }
                 // Along the radius, as a leader to a circle should be.

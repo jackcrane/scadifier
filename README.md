@@ -59,7 +59,9 @@ Z up. The last style chosen is remembered.
 
 The viewer's cube menu ▸ Dimensions calls out the sizes of what can be seen, in the
 model's own units and after ASME Y14.5: overall size, steps and hole centers measured from
-the lowest face on each axis, and diameters and radii. Busy views keep the largest.
+the lowest face on each axis, and diameters and radii. Evenly spaced holes get their
+spacing, as in "5× 0.25". At most eight show, the most important first, and only for
+what is on screen.
 `Core/Geometry/ModelDimensions.swift` finds them and
 `Features/Viewer/DimensionLayout.swift` places them.
 

@@ -5,7 +5,8 @@ import simd
 ///
 /// Follows ASME Y14.5 in what it leaves out: nothing is dimensioned twice, steps and
 /// centers are measured from one datum per axis (the model's lowest face), and
-/// repeated features share one callout, as in "4× ⌀3".
+/// repeated features share one callout, as in "4× ⌀3". Evenly spaced centers are
+/// located once and then given by their spacing, as in "5× 0.25".
 nonisolated struct ModelDimensions: Sendable {
     /// A distance along one axis.
     struct Linear: Sendable {
@@ -18,8 +19,17 @@ nonisolated struct ModelDimensions: Sendable {
         var start, end: [SIMD3<Float>]
         /// For a center: the axis the circle turns around.
         var normal: Int?
+        /// For a pattern: how many equal spaces make up the length.
+        var spaces: Int?
+        /// The distance is halfway across the model, which the eye takes as given.
+        var isCentered = false
 
         var length: Float { to - from }
+
+        var text: String {
+            guard let spaces else { return ModelDimensions.format(length) }
+            return "\(spaces)× \(ModelDimensions.format(length / Float(spaces)))"
+        }
     }
 
     /// One circle or arc of the model.
@@ -147,6 +157,55 @@ nonisolated struct ModelDimensions: Sendable {
                     )
                 )
             }
+            // Three or more centers in even steps: where they begin, and the step.
+            for round in rounds where round.isFull {
+                let centers = round.circles.filter {
+                    Self.principalAxis($0.normal).map { $0 != axis } ?? false
+                }
+                var values: [Float] = []
+                for value in centers.map({ $0.center[axis] }).sorted()
+                where values.last.map({ value - $0 > tolerance * 10 }) ?? true {
+                    values.append(value)
+                }
+                guard values.count >= 3, let first = values.first, let last = values.last,
+                    let normal = Self.principalAxis(centers[0].normal)
+                else { continue }
+                let step = (last - first) / Float(values.count - 1)
+                let isEven = zip(values, values.dropFirst()).allSatisfy {
+                    abs($1 - $0 - step) <= tolerance * 10
+                }
+                guard isEven else { continue }
+                func at(_ value: Float) -> [SIMD3<Float>] {
+                    centers.map(\.center).filter { abs($0[axis] - value) <= tolerance * 10 }
+                }
+                if isNew(first), first > minimum[axis] {
+                    linear.append(
+                        Linear(
+                            kind: .center,
+                            axis: axis,
+                            from: minimum[axis],
+                            to: first,
+                            start: datum,
+                            end: at(first),
+                            normal: normal
+                        )
+                    )
+                }
+                linear.append(
+                    Linear(
+                        kind: .center,
+                        axis: axis,
+                        from: first,
+                        to: last,
+                        start: at(first),
+                        end: at(last),
+                        normal: normal,
+                        spaces: values.count - 1
+                    )
+                )
+                // The pattern accounts for all of them.
+                taken += values
+            }
             for round in rounds where round.isFull {
                 for circle in round.circles {
                     guard let normal = Self.principalAxis(circle.normal), normal != axis,
@@ -164,7 +223,8 @@ nonisolated struct ModelDimensions: Sendable {
                             end: round.circles
                                 .filter { abs($0.center[axis] - circle.center[axis]) <= tolerance * 10 }
                                 .map(\.center),
-                            normal: normal
+                            normal: normal,
+                            isCentered: abs(circle.center[axis] - mesh.center[axis]) <= tolerance * 10
                         )
                     )
                 }
