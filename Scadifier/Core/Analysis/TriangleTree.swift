@@ -154,9 +154,9 @@ nonisolated struct TriangleTree: Sendable {
         }
     }
 
-    /// Distance from `p` to the closest triangle; infinite if there are none.
-    func distance(to p: SIMD3<Float>) -> Float {
-        var best = Float.infinity
+    /// Distance from `p` to the closest triangle; `limit` if none is closer than that.
+    func distance(to p: SIMD3<Float>, within limit: Float = .infinity) -> Float {
+        var best = limit * limit
         if !nodes.isEmpty { search(0, p, &best) }
         return best.squareRoot()
     }
@@ -182,6 +182,37 @@ nonisolated struct TriangleTree: Sendable {
             }
         }
         return found.sorted { $0.distance < $1.distance }
+    }
+
+    /// The first triangle the ray passes through, if there is one within `limit`.
+    func nearestCrossing(
+        from origin: SIMD3<Float>,
+        along ray: SIMD3<Float>,
+        within limit: Float
+    ) -> Crossing? {
+        var nearest: Crossing?
+        var reach = limit
+        var waiting = nodes.isEmpty ? [] : [0]
+        let inverse = 1 / ray
+        while let index = waiting.popLast() {
+            let node = nodes[index]
+            let first = (node.minimum - origin) * inverse
+            let second = (node.maximum - origin) * inverse
+            let enter = simd_reduce_max(simd_min(first, second))
+            let leave = simd_reduce_min(simd_max(first, second))
+            if leave < max(enter, 0) || enter > reach { continue }
+            if let (left, right) = node.children {
+                waiting += [left, right]
+                continue
+            }
+            for triangle in triangles[node.range] {
+                if let hit = triangle.crossing(from: origin, along: ray), hit.distance <= reach {
+                    nearest = hit
+                    reach = hit.distance
+                }
+            }
+        }
+        return nearest
     }
 
     private func search(_ index: Int, _ p: SIMD3<Float>, _ best: inout Float) {

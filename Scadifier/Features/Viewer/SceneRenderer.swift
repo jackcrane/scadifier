@@ -29,6 +29,8 @@ final class SceneRenderer {
         var low, middle, high: SIMD4<Float>
         /// The color of the cut face's hatching, and in w how far apart its lines are.
         var hatch = SIMD4<Float>()
+        /// In x, the thickest a ray measures; in y, one over the largest thickness.
+        var thin = SIMD4<Float>()
     }
 
     /// How the mesh's triangles are colored; the modes match the shader's.
@@ -97,6 +99,10 @@ final class SceneRenderer {
     private var edgeBuffer: MTLBuffer?
     /// Set to color the mesh by wall thickness instead of in a render style.
     private var field: (uniforms: Field, texture: MTLTexture)?
+    /// The surface in the small triangles it is colored by, and what rays found.
+    private var pieceBuffer: MTLBuffer?
+    private var thinBuffer: MTLBuffer?
+    private var pieceCount = 0
     var section: SectionCut?
 
     init?(theme: ViewerTheme = .scadifier) {
@@ -159,7 +165,7 @@ final class SceneRenderer {
         guard
             let thickness = pipeline("thicknessVertex", "thicknessFragment", blended: false),
             let cap = pipeline("capVertex", "thicknessFragment", blended: false),
-            let count = pipeline("thicknessVertex", "countFragment", blended: false, draws: false),
+            let count = pipeline("countVertex", "countFragment", blended: false, draws: false),
             let outline = pipeline("outlineVertex", "edgeFragment", blended: true),
             let countStencil = stencil(
                 write: false,
@@ -205,6 +211,9 @@ final class SceneRenderer {
     /// - Parameter grid: colors the surface by wall thickness.
     func show(_ mesh: Mesh, thickness grid: ThicknessGrid? = nil) {
         field = grid.flatMap(field)
+        pieceBuffer = grid.flatMap { buffer($0.pieces) }
+        thinBuffer = grid.flatMap { buffer($0.thin) }
+        pieceCount = grid?.pieces.count ?? 0
         self.mesh = mesh
         meshBuffer = buffer(mesh.vertices)
         overlayBuffer = buffer(mesh.overlay)
@@ -220,7 +229,7 @@ final class SceneRenderer {
         descriptor.depth = Int(grid.counts.z)
         guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
         let row = descriptor.width * MemoryLayout<SIMD2<UInt16>>.stride
-        ThicknessColors.texels(of: grid).withUnsafeBytes { bytes in
+        grid.texels.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
             texture.replace(
                 region: MTLRegionMake3D(0, 0, 0, descriptor.width, descriptor.height, descriptor.depth),
@@ -238,7 +247,8 @@ final class SceneRenderer {
             size: SIMD4(size.x, size.y, size.z, grid.inwardStep),
             low: colors[0],
             middle: colors[1],
-            high: colors[2]
+            high: colors[2],
+            thin: SIMD4(grid.thinLimit, 1 / max(grid.maximumThickness, .leastNormalMagnitude), 0, 0)
         )
         return (uniforms, texture)
     }
@@ -486,6 +496,7 @@ final class SceneRenderer {
         // Spaced to suit the model's size, so it stays put on the face while zooming.
         uniforms.hatch = SIMD4(0.42, 0.42, 0.44, max(mesh.radius, 0.001) / 10)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Field>.stride, index: 2)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<Field>.stride, index: 2)
         encoder.setFragmentTexture(field.texture, index: 0)
         encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)
         func surface(_ pipeline: MTLRenderPipelineState, _ depth: MTLDepthStencilState) {
@@ -522,9 +533,14 @@ final class SceneRenderer {
                 return
             }
         }
+        guard let pieceBuffer, let thinBuffer else { return }
         // Set back a little, so the edges along it win.
         encoder.setDepthBias(1, slopeScale: 1.5, clamp: 0.001)
-        surface(thickness, writeDepth)
+        encoder.setRenderPipelineState(thickness)
+        encoder.setDepthStencilState(writeDepth)
+        encoder.setVertexBuffer(pieceBuffer, offset: 0, index: 0)
+        encoder.setVertexBuffer(thinBuffer, offset: 0, index: 3)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: pieceCount)
         encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
     }
 

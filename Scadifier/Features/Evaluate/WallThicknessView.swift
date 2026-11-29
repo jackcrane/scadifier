@@ -12,6 +12,7 @@ nonisolated struct WallThicknessRequest: Codable, Hashable {
 struct WallThicknessView: View {
     let source: String
     @State private var model = WallThicknessModel()
+    @State private var showsDetails = false
     private let theme = ViewerTheme.scadifier
 
     var body: some View {
@@ -51,6 +52,7 @@ struct WallThicknessView: View {
                 ModelViewHost(view: view)
                     .overlay(alignment: .topTrailing) { viewControls(view) }
                     .overlay(alignment: .bottomLeading) { legend(grid) }
+                    .overlay(alignment: .topLeading) { refinement }
                     .overlay(alignment: .topLeading) { readout }
             } else {
                 Text("This Mac cannot draw 3D previews.")
@@ -95,9 +97,90 @@ struct WallThicknessView: View {
         .padding(12)
     }
 
+    /// How far along the finer measuring is, while the coarser result is shown.
+    @ViewBuilder private var refinement: some View {
+        if let done = model.refinement {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Refining…")
+                    Spacer()
+                    Text(done, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                bar(done)
+                if showsDetails {
+                    details(done)
+                }
+            }
+            .font(.system(size: 11))
+            .frame(width: 200)
+            .contentShape(Rectangle())
+            .onHover { showsDetails = $0 }
+            .onDisappear { showsDetails = false }
+            .padding(12)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// The figures behind the progress bar, shown while the pointer is over it.
+    private func details(_ done: Double) -> some View {
+        // Ticks, so the times keep moving between results.
+        TimelineView(.periodic(from: model.details.started, by: 1)) { timeline in
+            let figures = model.details
+            let elapsed = max(timeline.date.timeIntervalSince(figures.started), 0)
+            // Too little done to guess from.
+            let remaining = done > 0.02 ? elapsed * (1 - done) / done : nil
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 3) {
+                row("Progress", done.formatted(.percent.precision(.fractionLength(0))))
+                row("Elapsed", Self.time(elapsed))
+                row("Remaining", remaining.map(Self.time) ?? "—")
+                row("Cube size", model.grid.map { Self.number($0.cellSize) } ?? "—")
+                row("Cubes done", figures.cubesDone.formatted())
+                row("Cubes left", figures.cubesRemaining.formatted())
+                row(
+                    "Average error",
+                    "\(Self.number(figures.averageError)) (\(figures.averageErrorShare.formatted(.percent.precision(.fractionLength(1)))))"
+                )
+            }
+            .monospacedDigit()
+        }
+        .padding(8)
+        .frame(width: 200, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func row(_ name: LocalizedStringKey, _ value: String) -> some View {
+        GridRow {
+            Text(name)
+                .foregroundStyle(.secondary)
+            Text(verbatim: value)
+                .gridColumnAlignment(.trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private static func time(_ seconds: TimeInterval) -> String {
+        Duration.seconds(seconds.rounded()).formatted(.time(pattern: .minuteSecond))
+    }
+
+    /// A progress bar that fills with gray; the system's takes the accent color.
+    private func bar(_ done: Double) -> some View {
+        Capsule()
+            .fill(.quaternary)
+            .overlay(alignment: .leading) {
+                GeometryReader { space in
+                    Capsule()
+                        .fill(.gray)
+                        .frame(width: space.size.width * done)
+                }
+            }
+            .frame(height: 6)
+    }
+
     /// The thickness under the pointer, beside it.
     @ViewBuilder private var readout: some View {
-        if let readout = model.readout {
+        if let readout = model.readout, !showsDetails {
             Group {
                 if let thickness = readout.thickness {
                     Text(verbatim: Self.number(thickness))
@@ -133,9 +216,6 @@ struct WallThicknessView: View {
                 Text(Self.number(grid.maximumThickness))
             }
             .monospacedDigit()
-            Text("Cube size \(Self.number(grid.cellSize))")
-                .foregroundStyle(.secondary)
-                .help("Walls thinner than a cube can be missed.")
         }
         .font(.system(size: 11))
         .frame(width: 160)
@@ -147,22 +227,29 @@ struct WallThicknessView: View {
     private var controls: some View {
         HStack(spacing: 12) {
             Toggle("Section View", isOn: $model.isSectioned)
+            // Using the axis buttons or the slider turns the section view on, so
+            // they stay enabled. No axis is marked while it is off.
+            Picker(
+                "Axis",
+                selection: Binding<SectionCut.Axis?>(
+                    get: { model.isSectioned ? model.cut.axis : nil },
+                    set: { if let axis = $0 { model.section(along: axis) } }
+                )
+            ) {
+                ForEach(SectionCut.Axis.allCases) { axis in
+                    Text(verbatim: axis.title).tag(Optional(axis))
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .modifier(LooksDisabled(!model.isSectioned))
+            Slider(value: $model.cut.position, in: model.cutRange) { isEditing in
+                if isEditing { model.isSectioned = true }
+            }
+            .accessibilityLabel("Position")
+            .modifier(LooksDisabled(!model.isSectioned))
             Group {
-                Picker(
-                    "Axis",
-                    selection: Binding(get: { model.cut.axis }, set: { model.cut(along: $0) })
-                ) {
-                    ForEach(SectionCut.Axis.allCases) { axis in
-                        Text(verbatim: axis.title).tag(axis)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                Slider(value: $model.cut.position, in: model.cutRange) {
-                    Text("Position")
-                }
-                .labelsHidden()
                 Text(verbatim: "\(model.cut.axis.title) = \(Self.number(model.cut.position))")
                     .monospacedDigit()
                     .frame(width: 80, alignment: .leading)
@@ -178,6 +265,21 @@ struct WallThicknessView: View {
 
     private static func number(_ value: Float) -> String {
         Double(value).formatted(.number.precision(.fractionLength(0...3)))
+    }
+}
+
+/// Greys a control out while leaving it usable.
+private struct LooksDisabled: ViewModifier {
+    let isDimmed: Bool
+
+    init(_ isDimmed: Bool) {
+        self.isDimmed = isDimmed
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .saturation(isDimmed ? 0 : 1)
+            .opacity(isDimmed ? 0.5 : 1)
     }
 }
 

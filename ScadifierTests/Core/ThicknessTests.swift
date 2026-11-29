@@ -1,10 +1,11 @@
+import Foundation
 import Testing
 import simd
 
 @testable import Scadifier
 
 /// The triangles of a box, facing out of it, or into it to make a cavity.
-private func box(
+nonisolated private func box(
     _ low: SIMD3<Float>,
     _ high: SIMD3<Float>,
     isCavity: Bool = false
@@ -62,6 +63,14 @@ private func expect(
     )
 }
 
+/// Builds a box whatever the program says.
+private struct StubBox: ModelBackend {
+    @concurrent
+    func render(source: String, directory: URL?) async throws -> RenderedModel {
+        RenderedModel(mesh: Mesh(opaque: box([0, 0, 0], [10, 10, 4]), translucent: []))
+    }
+}
+
 @Suite(.quick(.seconds(20)))
 struct ThicknessTests {
     @Test func aPlateReadsItsThicknessOnBothFacesAndWithin() async throws {
@@ -108,6 +117,68 @@ struct ThicknessTests {
         #expect(abs(thin - 2) <= grid.cellSize * 1.001, "read \(thin)")
         let thick = try #require(grid.thickness(at: [5, 5, 13], inward: [0, 0, -1]))
         #expect(abs(thick - 8) <= grid.cellSize * 1.001, "read \(thick)")
+    }
+
+    /// Walls thinner than a cube, which hardly any cube lands in.
+    @Test func wallsThinnerThanACubeAreMeasuredByRay() async throws {
+        let grid = try await measure(
+            box([0, 0, 0], [40, 40, 40]) + box([0.5, 0.5, 0.5], [39.5, 39.5, 39.5], isCavity: true)
+        )
+        #expect(grid.cellSize > 0.5)
+        let walls: [(point: SIMD3<Float>, inward: SIMD3<Float>)] = [
+            ([0, 20, 20], [1, 0, 0]), ([20, 20, 40], [0, 0, -1]), ([20, 0.5, 20], [0, -1, 0]),
+        ]
+        for wall in walls {
+            let thickness = try #require(grid.thickness(at: wall.point, inward: wall.inward))
+            #expect(abs(thickness - 0.5) < 1e-3, "read \(thickness) at \(wall.point)")
+        }
+        // And on the face of a cut through one.
+        let cut = try #require(grid.thickness(at: [0.25, 20.2, 20.3]))
+        #expect(abs(cut - 0.5) < 1e-3, "read \(cut) on a cut face")
+        #expect(abs(grid.maximumThickness - 0.5) < grid.cellSize * 3)
+    }
+
+    @Test func aSolidBlockHasNoThinWallsBesideItsEdges() async throws {
+        let grid = try await measure(box([0, 0, 0], [10, 10, 10]))
+        #expect(grid.thin.count == grid.pieces.count)
+        #expect(grid.thin.allSatisfy { $0 == grid.thinLimit })
+    }
+
+    /// Neighbors must split a shared side alike, or the surface would have gaps.
+    @Test func theSurfaceIsCutIntoSmallPiecesThatStillMeet() {
+        let pieces = ThicknessGrid.pieces(of: box([0, 0, 0], [7, 3, 0.4]), width: 0.5)
+        var sides: [[SIMD3<Float>]: Int] = [:]
+        var area: Float = 0
+        for start in stride(from: 0, to: pieces.count, by: 3) {
+            let corners = (0..<3).map { pieces[start + $0].position }
+            area += simd_length(simd_cross(corners[1] - corners[0], corners[2] - corners[0])) / 2
+            for number in 0..<3 {
+                let (a, b) = (corners[number], corners[(number + 1) % 3])
+                #expect(simd_distance(a, b) <= 0.5001)
+                let side = (a.x, a.y, a.z) < (b.x, b.y, b.z) ? [a, b] : [b, a]
+                sides[side, default: 0] += 1
+            }
+        }
+        #expect(abs(area - 2 * (7 * 3 + 7 * 0.4 + 3 * 0.4)) < 1e-2)
+        // Every side of a closed surface belongs to exactly two triangles.
+        #expect(sides.values.allSatisfy { $0 == 2 })
+    }
+
+    @Test func aFinerGridReadsCloser() async throws {
+        let mesh = Mesh(opaque: box([0, 0, 0], [10, 10, 10]), translucent: [])
+        let coarse = try await ThicknessGrid.measure(mesh, points: 1_000)
+        let fine = try await ThicknessGrid.measure(mesh, points: 100_000, after: coarse)
+        #expect(fine.cellSize < coarse.cellSize / 4)
+        try expect(coarse, at: [5, 5, 5], reads: 10)
+        try expect(fine, at: [5, 5, 5], reads: 10)
+    }
+
+    @Test @MainActor func refiningEndsOnTheFinestLevel() async throws {
+        let model = WallThicknessModel()
+        await model.run(source: "", backend: StubBox(), levels: [100, 1_000, 10_000])
+        let grid = try #require(model.grid)
+        #expect(grid.cellSize < 0.5)
+        #expect(model.refinement == nil)
     }
 
     @Test func aRaySeesTheSurfaceOrTheFaceOfTheCut() async throws {

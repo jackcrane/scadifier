@@ -46,6 +46,9 @@
     "Appearance:" : {
 
     },
+    "Average error" : {
+
+    },
     "Axis" : {
 
     },
@@ -73,13 +76,22 @@
     "Compiler output" : {
 
     },
-    "Cube size %@" : {
+    "Cube size" : {
+
+    },
+    "Cubes done" : {
+
+    },
+    "Cubes left" : {
 
     },
     "Dark" : {
 
     },
     "Editor" : {
+
+    },
+    "Elapsed" : {
 
     },
     "Errors" : {
@@ -146,7 +158,7 @@
     "No compiler. Choose one in Settings." : {
 
     },
-    "No cube landed inside the model. Its walls are too thin." : {
+    "Nothing in the model could be measured." : {
 
     },
     "Nothing to show" : {
@@ -171,6 +183,15 @@
 
     },
     "Position" : {
+
+    },
+    "Progress" : {
+
+    },
+    "Refining…" : {
+
+    },
+    "Remaining" : {
 
     },
     "Render" : {
@@ -249,9 +270,6 @@
 
     },
     "Wall thickness" : {
-
-    },
-    "Walls thinner than a cube can be missed." : {
 
     },
     "Wireframe" : {

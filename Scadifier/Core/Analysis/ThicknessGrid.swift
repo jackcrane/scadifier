@@ -4,7 +4,8 @@ import simd
 /// The model cut into cubes, each one inside it knowing how thick the wall is there.
 ///
 /// Thickness is the diameter of the largest sphere that fits inside the model and
-/// holds the point (Hildebrand and Rüegsegger's "local thickness").
+/// holds the point (Hildebrand and Rüegsegger's "local thickness"). Walls too thin
+/// for that to resolve are measured by ray instead.
 nonisolated struct ThicknessGrid: Sendable {
     struct Cell: Sendable, Equatable {
         /// Position in the grid, along x, y and z.
@@ -15,8 +16,9 @@ nonisolated struct ThicknessGrid: Sendable {
         var thickness: Float = 0
     }
 
-    /// About how many cubes the bounding box is cut into.
-    static let targetCount = 10_000
+    /// About how many cubes the bounding box is cut into at each step of refining,
+    /// coarse enough at first to show something at once.
+    static let levels = [1_000, 10_000, 100_000, 1_000_000]
 
     /// The corner of the first cube. The grid is centered on the model.
     var origin: SIMD3<Float>
@@ -32,8 +34,37 @@ nonisolated struct ThicknessGrid: Sendable {
     var maximum: SIMD3<Float>
     /// The model's triangles, for finding what is under the pointer.
     var surface = TriangleTree([])
-    /// Every cube's thickness, x changing fastest; 0 for cubes outside the model.
-    private(set) var field: [Float] = []
+    /// Every cube's thickness, x changing fastest; 0 for cubes with none.
+    var field: [Float] = []
+    /// The surface in small triangles, three vertices to each, for coloring.
+    var pieces: [Mesh.Vertex] = []
+    /// What a ray found from each of `pieces`' vertices; no less than `thinLimit`
+    /// where the wall is thicker than that.
+    var thin: [Float] = []
+    /// How finely `pieces` was cut, as a number of cubes.
+    var piecesPoints = 0
+    /// Walls up to this thick are shown as a ray measures them.
+    var thinLimit: Float = 0
+    /// `field` as the renderer's texture takes it, worked out off the main thread.
+    var texels: [SIMD2<UInt16>] = []
+
+    /// How far this grid reads from a coarser one of the same model, on average over
+    /// the coarser one's cubes: as a thickness, and as a share of this one's reading.
+    func averageDifference(from coarse: ThicknessGrid) -> (thickness: Float, share: Float) {
+        var total: Float = 0
+        var shares: Float = 0
+        var count: Float = 0
+        for cell in coarse.cells {
+            let point = coarse.center(of: cell.index)
+            guard let fine = thickness(at: point), let rough = coarse.thickness(at: point) else {
+                continue
+            }
+            total += abs(fine - rough)
+            shares += abs(fine - rough) / fine
+            count += 1
+        }
+        return count > 0 ? (total / count, shares / count) : (0, 0)
+    }
 
     func center(of index: SIMD3<Int32>) -> SIMD3<Float> {
         origin + (SIMD3<Float>(index) + 0.5) * cellSize
@@ -43,12 +74,27 @@ nonisolated struct ThicknessGrid: Sendable {
     static let maximumSide = 2048
 
     /// Measures a closed mesh. Throws `CancellationError` if the task is cancelled.
-    /// - Parameter progress: told how much of the measuring is done, from 0 to 1. The
-    ///   first call, with 0, comes once the model is ready to be measured.
+    /// - Parameters:
+    ///   - points: about how many cubes to cut the bounding box into.
+    ///   - detail: cut the surface as finely as for this many cubes, if more, so
+    ///     that finer grids can share it.
+    ///   - previous: a coarser grid of the same mesh, to build on.
+    ///   - interval: how often at most to hand `partial` a result.
+    ///   - progress: told how much of the measuring is done, from 0 to 1. The first
+    ///     call, with 0, comes once the model is ready to be measured.
+    ///   - cubes: told how many of this grid's cubes inside the model are measured.
+    ///   - partial: given results on the way from `previous` to the finished grid,
+    ///     each a small step on from the last.
     @concurrent
     static func measure(
         _ mesh: Mesh,
-        progress: @Sendable (Double) async -> Void = { _ in }
+        points: Int = 10_000,
+        detail: Int? = nil,
+        after previous: ThicknessGrid? = nil,
+        interval: Duration = .milliseconds(500),
+        progress: @Sendable (Double) async -> Void = { _ in },
+        cubes: @Sendable (_ done: Int, _ total: Int) async -> Void = { _, _ in },
+        partial: (@Sendable (ThicknessGrid) async -> Void)? = nil
     ) async throws -> ThicknessGrid {
         let triangles = stride(from: 0, to: mesh.vertices.count - 2, by: 3).map { start in
             Triangle(
@@ -58,7 +104,7 @@ nonisolated struct ThicknessGrid: Sendable {
             )
         }
         let size = simd_max(mesh.size, SIMD3(repeating: 0))
-        let (cellSize, counts) = layout(for: size)
+        let (cellSize, counts) = layout(for: size, count: points)
         var grid = ThicknessGrid(
             origin: mesh.center - SIMD3<Float>(counts) * cellSize / 2,
             cellSize: cellSize,
@@ -68,25 +114,149 @@ nonisolated struct ThicknessGrid: Sendable {
             minimum: mesh.minimum,
             maximum: mesh.maximum
         )
+        // Set by how finely the surface is cut, not by this grid, so that grids sharing
+        // a surface agree on which walls are the rays' and none changes hands between.
+        let piecesPoints = max(points, detail ?? points)
+        let pieceWidth = layout(for: size, count: piecesPoints).cellSize
+        grid.thinLimit = pieceWidth * 3
         guard !triangles.isEmpty else { return grid }
 
         let inside = try grid.indicesInside(triangles)
-        let tree = TriangleTree(triangles)
+        grid.surface = previous?.surface ?? TriangleTree(triangles)
+        grid.piecesPoints = piecesPoints
+        let isSurfaceShared = previous?.piecesPoints == grid.piecesPoints
+        if let previous, isSurfaceShared {
+            (grid.pieces, grid.thin) = (previous.pieces, previous.thin)
+        } else {
+            grid.pieces = pieces(of: mesh.vertices, width: pieceWidth)
+        }
         await progress(0)
-        grid.surface = tree
-        grid.cells = try await grid.cells(at: inside, nearestIn: tree, progress: progress)
+
+        // Rays first: the results along the way need them.
+        let rays = isSurfaceShared ? 0 : grid.pieces.count
+        let total = Double(inside.count + rays)
+        let measured = grid
+        if rays > 0 {
+            grid.thin = try await inBatches(rays) { range in
+                range.map { corner in
+                    let point = samplePoint(of: measured.pieces, corner: corner)
+                    let normal = measured.pieces[corner].normal
+                    return measured.thinThickness(at: point, inward: -normal) ?? measured.thinLimit
+                }
+            } finished: { done, _ in
+                await progress(Double(done) / total)
+            }
+        }
+
+        // What the coarser grid said about each of this one's cubes.
+        var before: [Float] = []
+        if let previous, partial != nil, !previous.field.isEmpty {
+            before = try await inBatches(inside.count) { range in
+                range.map { previous.blend(at: measured.center(of: inside[$0])).thickness ?? 0 }
+            }
+        }
+
+        // Runs of neighbors, taken from all over the model in turn, so that partial
+        // results cover the whole of it.
+        let runLength = 64
+        let runs = (inside.count + runLength - 1) / runLength
+        let stride = coprime(near: Int(Double(runs) * 0.618), to: runs)
+        var gathered: [Cell] = []
+        gathered.reserveCapacity(inside.count)
+        let clock = ContinuousClock()
+        var last = clock.now
+        var wait = interval
+        let passing = before.isEmpty ? [] : try grid.thinCubes()
+        let ready = grid
+        _ = try await inBatches(runs, atLeast: 1) { range in
+            range.map { number in
+                let start = number * stride % runs * runLength
+                return measured.cells(at: inside[start..<min(start + runLength, inside.count)])
+            }
+        } finished: { _, batch in
+            for run in batch { gathered += run }
+            let done = gathered.count
+            await cubes(done, inside.count)
+            await progress(Double(rays + done) / total)
+            guard let partial, !before.isEmpty, done < inside.count,
+                clock.now - last >= wait
+            else { return }
+            let began = clock.now
+            var step = ready
+            step.cells = gathered
+            let share = Float(done) / Float(inside.count)
+            guard (try? step.fitSpheres()) != nil else { return }
+            step.move(from: before, at: inside, share: share)
+            step.finish(thinCubes: passing)
+            await partial(step)
+            last = clock.now
+            // Results that are slow to put together come less often.
+            if interval > .zero { wait = max(interval, (last - began) * 2) }
+        }
+        grid.cells = gathered
         try grid.fitSpheres()
+        grid.finish(thinCubes: try grid.thinCubes())
         return grid
     }
 
-    /// How far apart the samples are when looking into a wall from its surface.
-    var inwardStep: Float { cellSize / 2 }
+    /// Goes only `share` of the way from what a coarser grid said to what has been
+    /// measured so far, so the picture changes bit by bit.
+    private mutating func move(
+        from before: [Float],
+        at inside: [SIMD3<Int32>],
+        share: Float
+    ) {
+        var moved = [Float](repeating: 0, count: field.count)
+        for (number, index) in inside.enumerated() {
+            let slot = slot(index)
+            let (old, new) = (before[number], field[slot])
+            moved[slot] = new == 0 ? old : old == 0 ? new : old + (new - old) * share
+        }
+        field = moved
+    }
+
+    /// Adds the thin walls and gets the result ready to draw.
+    private mutating func finish(thinCubes: [(slot: Int, thickness: Float)]) {
+        add(thinCubes: thinCubes)
+        maximumThickness = field.max() ?? 0
+        texels = ThicknessColors.texels(of: self)
+    }
+
+    /// A step that visits every one of `count` places before any twice.
+    private static func coprime(near start: Int, to count: Int) -> Int {
+        var step = max(start, 1)
+        func divisor(_ a: Int, _ b: Int) -> Int { b == 0 ? a : divisor(b, a % b) }
+        while divisor(step, max(count, 1)) != 1 { step += 1 }
+        return step
+    }
+
+    /// The cubes at `indices`, each measured to the closest point of the surface.
+    private func cells(at indices: ArraySlice<SIMD3<Int32>>) -> [Cell] {
+        var result: [Cell] = []
+        result.reserveCapacity(indices.count)
+        for index in indices {
+            // The wall is no further than the last cube's was plus the way from there,
+            // and knowing that lets most of the surface be skipped.
+            var limit = Float.infinity
+            if let last = result.last {
+                let apart = simd_length(SIMD3<Float>(index &- last.index)) * cellSize
+                limit = (last.distance + apart) * 1.001 + cellSize * 1e-3
+            }
+            let distance = surface.distance(to: center(of: index), within: limit)
+            result.append(Cell(index: index, distance: distance))
+        }
+        return result
+    }
+
+    /// How far apart the samples are when looking into a wall from its surface. Fine
+    /// grids take longer strides, so that drawing stays quick.
+    var inwardStep: Float { max(cellSize / 2, maximumThickness / 96) }
 
     /// How many such samples reach as far as the largest sphere is wide.
     var inwardSteps: Int { Int((maximumThickness / inwardStep).rounded(.up)) }
 
-    /// The thickness shown at a point, matching the colors there. `nil` where no
-    /// cube near it is inside.
+    /// The thickness shown at a point, matching the colors there. `nil` where
+    /// nothing near it was measured.
     ///
     /// Only small spheres reach into a sharp corner, so reading right at a surface
     /// would show every edge as thin. From a surface this instead looks into the
@@ -95,6 +265,7 @@ nonisolated struct ThicknessGrid: Sendable {
     ///   on the face of a cut, which is read where it is.
     func thickness(at point: SIMD3<Float>, inward: SIMD3<Float>? = nil) -> Float? {
         guard let inward else { return blend(at: point).thickness }
+        if let thin = thinThickness(at: point, inward: inward) { return thin }
         var best: Float?
         for number in 0...inwardSteps {
             let sample = blend(at: point + inward * (Float(number) * inwardStep))
@@ -107,7 +278,7 @@ nonisolated struct ThicknessGrid: Sendable {
 
     /// The cubes around a point blended as the renderer's texture sampler does, and
     /// what share of that blend is inside the model.
-    private func blend(at point: SIMD3<Float>) -> (thickness: Float?, inside: Float) {
+    fileprivate func blend(at point: SIMD3<Float>) -> (thickness: Float?, inside: Float) {
         guard !field.isEmpty else { return (nil, 0) }
         let position = (point - origin) / cellSize - 0.5
         let base = position.rounded(.down)
@@ -128,7 +299,7 @@ nonisolated struct ThicknessGrid: Sendable {
     }
 
     /// Where a cube is in `field`.
-    private func slot(_ index: SIMD3<Int32>) -> Int {
+    func slot(_ index: SIMD3<Int32>) -> Int {
         (Int(index.z) * Int(counts.y) + Int(index.y)) * Int(counts.x) + Int(index.x)
     }
 
@@ -150,34 +321,65 @@ nonisolated struct ThicknessGrid: Sendable {
             }
         }
 
-        var result = [Float](repeating: 0, count: total)
-        // The nearest wall can be half a cube further from a cube's center than the
-        // sphere beside it reaches, so spheres are given that much slack.
-        let slack = cellSize / 2
+        var spheres: [Cell] = []
         for (number, cell) in cells.enumerated() {
-            if number % 256 == 0 { try Task.checkCancellation() }
+            if number % 4096 == 0 { try Task.checkCancellation() }
             // A sphere wholly inside a neighbor's adds nothing. This drops most.
             let isCovered = around.contains { offset, length in
                 let other = cell.index &+ offset
                 return isInGrid(other)
                     && distances[slot(other)] >= cell.distance + (length - 1e-4) * cellSize
             }
-            if isCovered { continue }
+            if !isCovered { spheres.append(cell) }
+        }
+        // Largest first, so a cube keeps the first it is given and can be skipped
+        // from then on. Writing every sphere out in full would take far too long.
+        spheres.sort { $0.distance > $1.distance }
 
-            let reach = cell.distance + slack
-            let steps = Int32((reach / cellSize).rounded(.down))
-            let low = simd_max(cell.index &- steps, SIMD3(repeating: 0))
-            let high = simd_min(cell.index &+ steps, counts &- 1)
-            let limit = (reach / cellSize) * (reach / cellSize)
-            for z in low.z...high.z {
-                for y in low.y...high.y {
-                    for x in low.x...high.x {
-                        let index = SIMD3(x, y, z)
-                        let away = SIMD3<Float>(index &- cell.index)
-                        let slot = slot(index)
-                        if distances[slot] >= 0, simd_length_squared(away) <= limit {
-                            result[slot] = max(result[slot], cell.distance * 2)
-                        }
+        // For each row along x, where to find the next cube still waiting: itself, or
+        // further along. One extra place ends each row.
+        let width = Int(counts.x)
+        var next: [Int32] = []
+        next.reserveCapacity(total + total / max(width, 1))
+        for row in 0..<total / width {
+            for x in 0...width {
+                let isWaiting = x == width || distances[row * width + x] >= 0
+                next.append(Int32(isWaiting ? x : x + 1))
+            }
+        }
+        func waiting(from x: Int, row start: Int) -> Int {
+            var x = x
+            while Int(next[start + x]) != x {
+                // Shortens the way for next time.
+                let further = Int(next[start + x])
+                next[start + x] = next[start + further]
+                x = Int(next[start + x])
+            }
+            return x
+        }
+
+        var result = [Float](repeating: 0, count: total)
+        // The nearest wall can be half a cube further from a cube's center than the
+        // sphere beside it reaches, so spheres are given that much slack.
+        let slack = cellSize / 2
+        for (number, sphere) in spheres.enumerated() {
+            if number % 256 == 0 { try Task.checkCancellation() }
+            let radius = (sphere.distance + slack) / cellSize
+            let steps = Int32(radius.rounded(.down))
+            let (x, y, z) = (Int(sphere.index.x), sphere.index.y, sphere.index.z)
+            for layer in max(z - steps, 0)...min(z + steps, counts.z - 1) {
+                for row in max(y - steps, 0)...min(y + steps, counts.y - 1) {
+                    let (dy, dz) = (Float(row - y), Float(layer - z))
+                    let left = radius * radius - dy * dy - dz * dz
+                    if left < 0 { continue }
+                    let half = Int(left.squareRoot())
+                    let number = Int(layer) * Int(counts.y) + Int(row)
+                    let start = number * (width + 1)
+                    var column = waiting(from: max(x - half, 0), row: start)
+                    while column <= min(x + half, width - 1) {
+                        result[number * width + column] = sphere.distance * 2
+                        next[start + column] = Int32(column + 1)
+                        column = waiting(from: column + 1, row: start)
                     }
                 }
             }
@@ -186,60 +388,62 @@ nonisolated struct ThicknessGrid: Sendable {
         for number in cells.indices {
             cells[number].thickness = result[slot(cells[number].index)]
         }
-        maximumThickness = cells.reduce(0) { max($0, $1.thickness) }
         field = result
     }
 
-    /// The cube size that cuts a box of `size` into about `targetCount` cubes.
-    static func layout(for size: SIMD3<Float>) -> (cellSize: Float, counts: SIMD3<Int32>) {
+    /// The cube size that cuts a box of `size` into about `count` cubes.
+    static func layout(
+        for size: SIMD3<Float>,
+        count: Int
+    ) -> (cellSize: Float, counts: SIMD3<Int32>) {
         let largest = max(size.x, size.y, size.z)
         guard largest > 0 else { return (1, SIMD3(repeating: 1)) }
         let volume = Double(size.x) * Double(size.y) * Double(size.z)
-        var cellSize = max(Float(cbrt(volume / Double(targetCount))), largest / Float(maximumSide - 1))
+        var cellSize = max(Float(cbrt(volume / Double(count))), largest / Float(maximumSide - 1))
         while true {
             // A hair is taken off so rounding does not add a layer of cubes.
             let along = simd_max((size / cellSize - 0.001).rounded(.up), SIMD3(repeating: 1))
             // A very flat box rounds up to far more cubes than its volume suggests.
-            if along.x * along.y * along.z <= Float(targetCount) * 1.1 {
+            if along.x * along.y * along.z <= Float(count) * 1.1 {
                 return (cellSize, SIMD3<Int32>(along))
             }
             cellSize *= 1.02
         }
     }
 
-    /// Measures from each cube's center, spread over the processor's cores.
+    /// Works out `count` results, spread over the processor's cores.
+    /// - Parameters:
+    ///   - atLeast: the fewest to hand to a core at a time.
+    ///   - finished: told how many are done so far, and the ones just done.
     @concurrent
-    private func cells(
-        at indices: [SIMD3<Int32>],
-        nearestIn tree: TriangleTree,
-        progress: @Sendable (Double) async -> Void
-    ) async throws -> [Cell] {
+    private static func inBatches<Result: Sendable>(
+        _ count: Int,
+        atLeast: Int = 64,
+        _ results: @escaping @Sendable (Range<Int>) -> [Result],
+        finished: (Int, [Result]) async -> Void = { _, _ in }
+    ) async throws -> [Result] {
         // Many more batches than cores, so progress moves in small steps.
-        let size = max(indices.count / 200, 64)
-        var starts = stride(from: 0, to: indices.count, by: size).makeIterator()
-        return try await withThrowingTaskGroup(of: (Int, [Cell]).self) { group in
+        let size = max(count / 200, atLeast)
+        var starts = stride(from: 0, to: count, by: size).makeIterator()
+        return try await withThrowingTaskGroup(of: (Int, [Result]).self) { group in
             func addNext() {
                 guard let start = starts.next() else { return }
-                let batch = indices[start..<min(start + size, indices.count)]
                 group.addTask {
                     try Task.checkCancellation()
-                    let cells = batch.map { index in
-                        Cell(index: index, distance: tree.distance(to: center(of: index)))
-                    }
-                    return (start, cells)
+                    return (start, results(start..<min(start + size, count)))
                 }
             }
             // Only a batch per core waits at a time. Queuing them all at once keeps
             // this loop from running, and reporting, until every one is done.
             for _ in 0..<max(ProcessInfo.processInfo.activeProcessorCount - 1, 1) { addNext() }
 
-            var batches: [(Int, [Cell])] = []
+            var batches: [(Int, [Result])] = []
             var done = 0
             for try await batch in group {
                 addNext()
                 batches.append(batch)
                 done += batch.1.count
-                await progress(Double(done) / Double(indices.count))
+                await finished(done, batch.1)
             }
             return batches.sorted { $0.0 < $1.0 }.flatMap(\.1)
         }

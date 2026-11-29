@@ -255,6 +255,8 @@ nonisolated enum ViewerShaders {
             float4 high;
             // Hatching color, and in w the distance between its lines.
             float4 hatch;
+            // x: the thickest a ray measures. y: one over the largest thickness.
+            float4 thin;
         };
 
         struct Measured {
@@ -263,6 +265,9 @@ nonisolated enum ViewerShaders {
             float3 normal;
             // Into the model from its surface, in the model's own coordinates.
             float3 inward;
+            // What a ray found and 1, or zeros where it found no thin wall. Blended
+            // apart, so a corner without one does not pull the others' values up.
+            float2 thin;
             // 0 for the face of a cut, which keeps its true colors.
             float lit;
         };
@@ -270,7 +275,9 @@ nonisolated enum ViewerShaders {
         vertex Measured thicknessVertex(
             uint id [[vertex_id]],
             const device Vertex *vertices [[buffer(0)]],
-            constant Uniforms &uniforms [[buffer(1)]]
+            constant Uniforms &uniforms [[buffer(1)]],
+            const device float *thin [[buffer(3)]],
+            constant Field &field [[buffer(2)]]
         ) {
             Vertex v = vertices[id];
             Measured out;
@@ -278,7 +285,21 @@ nonisolated enum ViewerShaders {
             out.position = uniforms.viewProjection * float4(out.world, 1);
             out.normal = (uniforms.view * float4(float3(v.normal), 0)).xyz;
             out.inward = -float3(v.normal);
+            // The buffer holds Field.thin.x where the wall is thicker than that.
+            out.thin = thin[id] < field.thin.x * 0.999 ? float2(thin[id], 1) : float2(0);
             out.lit = 1;
+            return out;
+        }
+
+        // Only where the surface is, for counting.
+        vertex Measured countVertex(
+            uint id [[vertex_id]],
+            const device Vertex *vertices [[buffer(0)]],
+            constant Uniforms &uniforms [[buffer(1)]]
+        ) {
+            Measured out = {};
+            out.world = float3(vertices[id].position);
+            out.position = uniforms.viewProjection * float4(out.world, 1);
             return out;
         }
 
@@ -292,6 +313,7 @@ nonisolated enum ViewerShaders {
             out.position = uniforms.viewProjection * float4(out.world, 1);
             out.normal = float3(0, 0, 1);
             out.inward = float3(0);
+            out.thin = float2(0);
             out.lit = 0;
             return out;
         }
@@ -319,6 +341,8 @@ nonisolated enum ViewerShaders {
                 if (i > 2 && found.g < 0.5) break;
                 if (found.g > 0.001) t = max(t, found.r / found.g);
             }
+            // A wall thin enough for the ray is what the ray says.
+            if (in.lit != 0 && in.thin.y > 0.5) t = saturate(in.thin.x / in.thin.y * field.thin.y);
             float3 color = t < 0.5
                 ? mix(field.low.rgb, field.middle.rgb, t * 2)
                 : mix(field.middle.rgb, field.high.rgb, t * 2 - 1);
