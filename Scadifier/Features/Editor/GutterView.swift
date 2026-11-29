@@ -21,7 +21,8 @@ final class GutterView: NSView {
     /// Width needed for the current number of lines.
     var preferredWidth: CGFloat {
         guard let editor else { return 0 }
-        return Self.markerWidth + Self.highlightWidth + numberWidth(editor) + 3 + Self.foldGap + Self.foldWidth
+        return Self.markerWidth + Self.highlightWidth + numberWidth(editor) + 3 + Self.foldGap
+            + Self.foldWidth
     }
 
     /// Width of the column of line numbers.
