@@ -4,119 +4,44 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Scadifier</title>
-    <style>
-      :root {
-        color-scheme: light;
-        --page: #f4f4f5;
-        --card: #fff;
-        --text: #18181b;
-        --muted: #6b6b73;
-        --line: #dedee3;
-        --accent: #2563eb;
-        --danger: #b91c1c;
-      }
-      * { box-sizing: border-box; }
-      [hidden] { display: none !important; }
-      body {
-        display: grid;
-        place-items: center;
-        min-height: 100vh;
-        margin: 0;
-        padding: 1rem;
-        background: var(--page);
-        color: var(--text);
-        font: 15px/1.5 system-ui, sans-serif;
-      }
-      main {
-        width: 100%;
-        max-width: 22rem;
-        padding: 2rem;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        box-shadow: 0 8px 24px rgb(0 0 0 / 0.06);
-      }
-      h1 { margin: 0; font-size: 1.35rem; text-align: center; }
-      h2 { margin: 0 0 1.5rem; color: var(--muted); font-size: 0.95rem; font-weight: normal; text-align: center; }
-      label { display: block; margin-bottom: 1rem; font-size: 0.85rem; font-weight: 600; }
-      input {
-        display: block;
-        width: 100%;
-        margin-top: 0.35rem;
-        padding: 0.55rem 0.7rem;
-        background: transparent;
-        color: inherit;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        font: inherit;
-        font-weight: normal;
-      }
-      button { font: inherit; cursor: pointer; }
-      button:disabled { opacity: 0.6; cursor: default; }
-      input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-      .primary {
-        width: 100%;
-        margin-top: 0.5rem;
-        padding: 0.6rem;
-        background: var(--accent);
-        color: #fff;
-        border: 0;
-        border-radius: 8px;
-        font-weight: 600;
-      }
-      .link { padding: 0; background: none; color: var(--accent); border: 0; }
-      .switch { margin: 1.25rem 0 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
-      dl { margin: 0 0 1rem; }
-      dt { color: var(--muted); font-size: 0.8rem; }
-      dd { margin: 0 0 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-      #error { margin: 0 0 1rem; color: var(--danger); font-size: 0.85rem; text-align: center; }
-      #error:empty { display: none; }
-    </style>
   </head>
   <body>
-    <main>
-      <h1>Scadifier</h1>
-      <h2 id="subtitle"></h2>
-      <p id="error" role="alert"></p>
+    <h1>Scadifier</h1>
+    <p id="error" role="alert"></p>
 
-      <form id="login" hidden>
-        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
-        <button class="primary">Log in</button>
-        <p class="switch">No account? <button type="button" class="link" data-show="register">Register</button></p>
+    <div id="signed-out" hidden>
+      <h2>Log in</h2>
+      <form id="login">
+        <p><label>Email <input name="email" type="email" autocomplete="email" required /></label></p>
+        <p><label>Password <input name="password" type="password" autocomplete="current-password" required /></label></p>
+        <p><button>Log in</button></p>
       </form>
 
-      <form id="register" hidden>
-        <label>Name <input name="name" autocomplete="name" required /></label>
-        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
-        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
-        <button class="primary">Create account</button>
-        <p class="switch">Have an account? <button type="button" class="link" data-show="login">Log in</button></p>
+      <h2>Register</h2>
+      <form id="register">
+        <p><label>Name <input name="name" autocomplete="name" required /></label></p>
+        <p><label>Email <input name="email" type="email" autocomplete="email" required /></label></p>
+        <p><label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required /></label></p>
+        <p><button>Register</button></p>
       </form>
+    </div>
 
-      <section id="account" hidden>
-        <dl>
-          <dt>Name</dt>
-          <dd id="name"></dd>
-          <dt>Email</dt>
-          <dd id="email"></dd>
-          <dt>User ID</dt>
-          <dd id="id"></dd>
-          <dt>Joined</dt>
-          <dd id="joined"></dd>
-        </dl>
-        <button id="logout" class="primary">Log out</button>
-      </section>
-    </main>
+    <div id="signed-in" hidden>
+      <dl>
+        <dt>Name</dt>
+        <dd id="name"></dd>
+        <dt>Email</dt>
+        <dd id="email"></dd>
+        <dt>User ID</dt>
+        <dd id="id"></dd>
+        <dt>Joined</dt>
+        <dd id="joined"></dd>
+      </dl>
+      <button id="logout">Log out</button>
+    </div>
 
     <script>
       const $ = (id) => document.getElementById(id);
-      const subtitles = { login: "Log in to your account", register: "Create an account", account: "Your account" };
-
-      function show(view) {
-        for (const id in subtitles) $(id).hidden = id !== view;
-        $("subtitle").textContent = subtitles[view];
-      }
 
       async function api(path, body) {
         const response = await fetch(`/api/auth/${path}`, {
@@ -131,23 +56,21 @@
 
       async function render() {
         const user = (await api("get-session"))?.user;
+        $("signed-out").hidden = !!user;
+        $("signed-in").hidden = !user;
         $("name").textContent = user?.name ?? "";
         $("email").textContent = user?.email ?? "";
         $("id").textContent = user?.id ?? "";
-        $("joined").textContent = user ? new Date(user.createdAt).toLocaleDateString(undefined, { dateStyle: "long" }) : "";
-        show(user ? "account" : "login");
+        $("joined").textContent = user ? new Date(user.createdAt).toLocaleString() : "";
       }
 
-      async function run(button, action) {
+      async function run(action) {
         $("error").textContent = "";
-        if (button) button.disabled = true;
         try {
           await action();
           await render();
         } catch (error) {
           $("error").textContent = error.message;
-        } finally {
-          if (button) button.disabled = false;
         }
       }
 
@@ -155,25 +78,17 @@
         $(id).addEventListener("submit", (event) => {
           event.preventDefault();
           const form = event.target;
-          run(event.submitter, async () => {
+          run(async () => {
             await api(path, Object.fromEntries(new FormData(form)));
             form.reset();
           });
         });
       }
 
-      for (const button of document.querySelectorAll("[data-show]")) {
-        button.addEventListener("click", () => {
-          $("error").textContent = "";
-          show(button.dataset.show);
-        });
-      }
-
       handle("login", "sign-in/email");
       handle("register", "sign-up/email");
-      $("logout").addEventListener("click", (event) => run(event.target, () => api("sign-out", {})));
-      show("login");
-      run(null, async () => {});
+      $("logout").addEventListener("click", () => run(() => api("sign-out", {})));
+      run(async () => {});
     </script>
   </body>
 </html>
