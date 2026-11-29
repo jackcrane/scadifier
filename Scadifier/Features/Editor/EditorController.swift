@@ -193,14 +193,10 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     /// on the line to highlight.
     @discardableResult
     func toggleHighlight(onLine line: Int) -> Bool {
-        let range = lines.contentRange(ofLine: line)
         let marked = highlightMarks.filter { lines.line(at: $0) == line }
         if !marked.isEmpty {
             highlightMarks.subtract(marked)
-        } else if let start = HighlightMarks.statementStart(
-            in: currentTree ?? SyntaxTree.parse(text),
-            line: range
-        ) {
+        } else if let start = highlightableStart(onLine: line) {
             highlightMarks.insert(start)
         } else {
             return false
@@ -208,6 +204,14 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         gutter.needsDisplay = true
         onHighlightChange?()
         return true
+    }
+
+    /// Where the statement that marking `line` would highlight begins.
+    func highlightableStart(onLine line: Int) -> Int? {
+        HighlightMarks.statementStart(
+            in: currentTree ?? SyntaxTree.parse(text),
+            line: lines.contentRange(ofLine: line)
+        )
     }
 
     var highlightedLines: Set<Int> {

@@ -6,6 +6,10 @@ final class GutterView: NSView {
 
     private static let markerWidth: CGFloat = 14
     private static let foldWidth: CGFloat = 12
+    private static let tagColor = NSColor(srgbRed: 1, green: 0.4, blue: 0, alpha: 1)  // #ff6600
+
+    /// Where the pointer is, while it is over the gutter.
+    private var pointer: NSPoint?
 
     override var isFlipped: Bool { true }
 
@@ -49,13 +53,22 @@ final class GutterView: NSView {
             let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
             let size = label.size(withAttributes: attributes)
             let lineHeight = theme.lineHeight
-            if isHighlighted {
+            // Under the pointer, a faint tag shows what a click would add.
+            let isOffered =
+                !isHighlighted
+                && pointer.map {
+                    $0.y >= rect.minY && $0.y < rect.maxY
+                        && togglesHighlight(at: $0, hasMarker: worst[row.line] != nil)
+                } == true
+                && editor.highlightableStart(onLine: row.line) != nil
+            if isHighlighted || isOffered {
                 drawTag(
                     inRow: rect.minY,
                     height: lineHeight,
                     // A diagnostic marker keeps its own place, clear of the tag.
                     hasMarker: worst[row.line] != nil,
-                    font: font
+                    font: font,
+                    opacity: isHighlighted ? 1 : 0.4
                 )
             }
             label.draw(
@@ -88,7 +101,13 @@ final class GutterView: NSView {
     }
 
     /// An orange tag behind a line number, pointing at the line it highlights.
-    private func drawTag(inRow top: CGFloat, height: CGFloat, hasMarker: Bool, font: NSFont) {
+    private func drawTag(
+        inRow top: CGFloat,
+        height: CGFloat,
+        hasMarker: Bool,
+        font: NSFont,
+        opacity: CGFloat
+    ) {
         let left = hasMarker ? Self.markerWidth + 1 : 2
         let right = bounds.width - Self.foldWidth + 3
         let frame = NSRect(x: left, y: top + 0.5, width: right - left, height: height - 1)
@@ -100,7 +119,7 @@ final class GutterView: NSView {
         path.line(to: NSPoint(x: frame.maxX - point, y: frame.maxY))
         path.line(to: NSPoint(x: frame.minX, y: frame.maxY))
         path.close()
-        NSColor.systemOrange.setFill()
+        Self.tagColor.withAlphaComponent(opacity).setFill()
         path.fill()
 
         guard !hasMarker else { return }
@@ -146,6 +165,12 @@ final class GutterView: NSView {
             .first { point.y >= $0.rect.minY && point.y < $0.rect.maxY }
     }
 
+    /// Whether a click here marks the line, rather than folding it or showing its
+    /// diagnostics.
+    private func togglesHighlight(at point: NSPoint, hasMarker: Bool) -> Bool {
+        point.x < bounds.width - Self.foldWidth - 2 && !(hasMarker && point.x <= Self.markerWidth)
+    }
+
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         guard let editor, let row = row(at: point) else { return }
@@ -185,5 +210,12 @@ final class GutterView: NSView {
                 : nil
         }
         toolTip = messages?.isEmpty == false ? messages : nil
+        pointer = point
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        pointer = nil
+        needsDisplay = true
     }
 }
