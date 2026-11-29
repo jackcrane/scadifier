@@ -21,7 +21,8 @@ final class SceneRenderer {
         var section: SIMD4<Float>
     }
 
-    /// Where the thickness colors lie in the model, and what they are.
+    /// Where the thickness colors lie in the model, and what they are. `origin.w` is
+    /// how many samples look into a wall from its surface, `size.w` how far apart.
     private struct Field {
         var origin: SIMD4<Float>
         var size: SIMD4<Float>
@@ -213,13 +214,13 @@ final class SceneRenderer {
     private func field(of grid: ThicknessGrid) -> (uniforms: Field, texture: MTLTexture)? {
         let descriptor = MTLTextureDescriptor()
         descriptor.textureType = .type3D
-        descriptor.pixelFormat = .r16Unorm
+        descriptor.pixelFormat = .rg16Unorm
         descriptor.width = Int(grid.counts.x)
         descriptor.height = Int(grid.counts.y)
         descriptor.depth = Int(grid.counts.z)
         guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
-        let row = descriptor.width * MemoryLayout<UInt16>.stride
-        ThicknessColors.values(of: grid).withUnsafeBytes { bytes in
+        let row = descriptor.width * MemoryLayout<SIMD2<UInt16>>.stride
+        ThicknessColors.texels(of: grid).withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
             texture.replace(
                 region: MTLRegionMake3D(0, 0, 0, descriptor.width, descriptor.height, descriptor.depth),
@@ -233,8 +234,8 @@ final class SceneRenderer {
         let size = SIMD3<Float>(grid.counts) * grid.cellSize
         let colors = ThicknessColors.stops.map { SIMD4($0.x, $0.y, $0.z, 1) }
         let uniforms = Field(
-            origin: SIMD4(grid.origin.x, grid.origin.y, grid.origin.z, 0),
-            size: SIMD4(size.x, size.y, size.z, 0),
+            origin: SIMD4(grid.origin.x, grid.origin.y, grid.origin.z, Float(grid.inwardSteps)),
+            size: SIMD4(size.x, size.y, size.z, grid.inwardStep),
             low: colors[0],
             middle: colors[1],
             high: colors[2]
@@ -384,7 +385,7 @@ final class SceneRenderer {
 
         if let field {
             drawGrid(gridLines, with: encoder)
-            drawThickness(field, hatch: palette.surfaceEdge, with: encoder)
+            drawThickness(field, with: encoder)
             if section?.isSliceOnly != true {
                 strokeEdges(line(palette.surfaceEdge), readDepth)
             }
@@ -478,13 +479,12 @@ final class SceneRenderer {
     /// The model's surface in thickness colors and, when it is cut, the face of the cut.
     private func drawThickness(
         _ field: (uniforms: Field, texture: MTLTexture),
-        hatch: SIMD4<Float>,
         with encoder: MTLRenderCommandEncoder
     ) {
         guard let meshBuffer else { return }
         var uniforms = field.uniforms
         // Spaced to suit the model's size, so it stays put on the face while zooming.
-        uniforms.hatch = SIMD4(hatch.x, hatch.y, hatch.z, max(mesh.radius, 0.001) / 20)
+        uniforms.hatch = SIMD4(0.42, 0.42, 0.44, max(mesh.radius, 0.001) / 10)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Field>.stride, index: 2)
         encoder.setFragmentTexture(field.texture, index: 0)
         encoder.setVertexBuffer(meshBuffer, offset: 0, index: 0)

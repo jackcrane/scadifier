@@ -1,0 +1,159 @@
+import Testing
+import simd
+
+@testable import Scadifier
+
+/// The triangles of a box, facing out of it, or into it to make a cavity.
+private func box(
+    _ low: SIMD3<Float>,
+    _ high: SIMD3<Float>,
+    isCavity: Bool = false
+) -> [Mesh.Vertex] {
+    var vertices: [Mesh.Vertex] = []
+    for axis in 0..<3 {
+        let (u, v) = ((axis + 1) % 3, (axis + 2) % 3)
+        for isHigh in [false, true] {
+            var corners = [(false, false), (true, false), (true, true), (false, true)].map { i, j in
+                var corner = SIMD3<Float>()
+                corner[axis] = isHigh ? high[axis] : low[axis]
+                corner[u] = i ? high[u] : low[u]
+                corner[v] = j ? high[v] : low[v]
+                return corner
+            }
+            // Counterclockwise seen from the side the face looks toward.
+            if isHigh == isCavity { corners.reverse() }
+            var normal = SIMD3<Float>()
+            normal[axis] = isHigh == isCavity ? -1 : 1
+            for number in [0, 1, 2, 0, 2, 3] {
+                let p = corners[number]
+                vertices.append(
+                    Mesh.Vertex(
+                        x: p.x,
+                        y: p.y,
+                        z: p.z,
+                        nx: normal.x,
+                        ny: normal.y,
+                        nz: normal.z,
+                        color: .max
+                    )
+                )
+            }
+        }
+    }
+    return vertices
+}
+
+private func measure(_ vertices: [Mesh.Vertex]) async throws -> ThicknessGrid {
+    try await ThicknessGrid.measure(Mesh(opaque: vertices, translucent: []))
+}
+
+/// Within a cube of what it should be, which is as fine as the grid can tell.
+private func expect(
+    _ grid: ThicknessGrid,
+    at point: SIMD3<Float>,
+    reads expected: Float,
+    sourceLocation: SourceLocation = #_sourceLocation
+) throws {
+    let thickness = try #require(grid.thickness(at: point), sourceLocation: sourceLocation)
+    #expect(
+        abs(thickness - expected) <= grid.cellSize * 1.001,
+        "read \(thickness), expected \(expected), cube \(grid.cellSize)",
+        sourceLocation: sourceLocation
+    )
+}
+
+@Suite(.quick(.seconds(20)))
+struct ThicknessTests {
+    @Test func aPlateReadsItsThicknessOnBothFacesAndWithin() async throws {
+        let grid = try await measure(box([0, 0, 0], [20, 20, 2]))
+        for height: Float in [0, 0.5, 1, 1.5, 2] {
+            try expect(grid, at: [10, 10, height], reads: 2)
+        }
+    }
+
+    @Test func aHollowBoxReadsItsWall() async throws {
+        let grid = try await measure(
+            box([0, 0, 0], [20, 20, 20]) + box([3, 3, 3], [17, 17, 17], isCavity: true)
+        )
+        for point: SIMD3<Float> in [[0, 10, 10], [3, 10, 10], [10, 10, 20], [10, 18.5, 10]] {
+            try expect(grid, at: point, reads: 3)
+        }
+        // The middle of the cavity is not part of the model.
+        #expect(grid.thickness(at: [10, 10, 10]) == nil)
+    }
+
+    @Test func thinAndThickPartsReadDifferently() async throws {
+        let grid = try await measure(box([0, 0, 0], [10, 10, 2]) + box([12, 0, 0], [22, 10, 8]))
+        try expect(grid, at: [5, 5, 2], reads: 2)
+        try expect(grid, at: [17, 5, 8], reads: 8)
+        #expect(abs(grid.maximumThickness - 8) <= grid.cellSize * 1.001)
+    }
+
+    /// Only small spheres reach into a sharp corner, so reading right there says
+    /// thinner than the part is. Looking into the wall from the surface does not.
+    @Test func surfacesNearSharpEdgesReadTheWallBehindThem() async throws {
+        let grid = try await measure(box([0, 0, 0], [10, 10, 10]))
+        let beside = SIMD3<Float>(0.2, 5, 0)
+        let atThePoint = try #require(grid.thickness(at: beside))
+        #expect(atThePoint < 4, "read \(atThePoint) beside an edge")
+        let looking = try #require(grid.thickness(at: beside, inward: [0, 0, 1]))
+        #expect(abs(looking - 10) <= grid.cellSize * 1.001, "read \(looking)")
+    }
+
+    /// Looking inward stops at the far side, so a thick part across a gap does not
+    /// make a thin wall read thick.
+    @Test func lookingIntoAThinWallStopsAtItsFarSide() async throws {
+        let grid = try await measure(box([0, 0, 0], [10, 10, 2]) + box([0, 0, 5], [10, 10, 13]))
+        let thin = try #require(grid.thickness(at: [5, 5, 0], inward: [0, 0, 1]))
+        #expect(abs(thin - 2) <= grid.cellSize * 1.001, "read \(thin)")
+        let thick = try #require(grid.thickness(at: [5, 5, 13], inward: [0, 0, -1]))
+        #expect(abs(thick - 8) <= grid.cellSize * 1.001, "read \(thick)")
+    }
+
+    @Test func aRaySeesTheSurfaceOrTheFaceOfTheCut() async throws {
+        let grid = try await measure(box([0, 0, 0], [20, 20, 2]))
+        let origin = SIMD3<Float>(10, 10, 50)
+        let down = SIMD3<Float>(0, 0, -1)
+        func height(_ section: SectionCut?) -> Float? {
+            grid.visiblePoint(from: origin, along: down, section: section)?.position.z
+        }
+        #expect(height(nil) == 2)
+        var cut = SectionCut(axis: .z, position: 1)
+        #expect(height(cut) == 1)
+        cut.isSliceOnly = true
+        #expect(height(cut) == 1)
+        // Keeping the top, the surface comes before the cut.
+        cut = SectionCut(axis: .z, position: 1, isFlipped: true)
+        #expect(height(cut) == 2)
+    }
+
+    @Test func aRayThroughACutCavityReachesItsFloor() async throws {
+        let grid = try await measure(
+            box([0, 0, 0], [20, 20, 20]) + box([3, 3, 3], [17, 17, 17], isCavity: true)
+        )
+        let origin = SIMD3<Float>(10.1, 10.3, 50)
+        let down = SIMD3<Float>(0, 0, -1)
+        var cut = SectionCut(axis: .z, position: 10)
+        let seen = grid.visiblePoint(from: origin, along: down, section: cut)
+        #expect(abs((seen?.position.z ?? 0) - 3) < 1e-4)
+        // The floor faces up, so the wall under it is downward.
+        #expect(simd_distance(seen?.inward ?? .zero, [0, 0, -1]) < 1e-5)
+        // The slice there is only a ring, and this looks through the middle of it.
+        cut.isSliceOnly = true
+        #expect(grid.visiblePoint(from: origin, along: down, section: cut) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func aLineOfSightMatchesWhatIsDrawn(isOrthographic: Bool) {
+        var camera = OrbitCamera()
+        camera.isOrthographic = isOrthographic
+        let through = SIMD2<Float>(0.4, -0.6)
+        let ray = camera.ray(through: through, aspect: 1.5, reach: 500)
+        let point = ray.origin + ray.direction * (isOrthographic ? 480 : 120)
+        let clip =
+            camera.projectionMatrix(aspect: 1.5, reach: 500) * camera.viewMatrix
+            * SIMD4(point.x, point.y, point.z, 1)
+        #expect(abs(clip.x / clip.w - through.x) < 1e-3)
+        #expect(abs(clip.y / clip.w - through.y) < 1e-3)
+    }
+}

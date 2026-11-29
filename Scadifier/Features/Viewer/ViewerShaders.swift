@@ -261,6 +261,8 @@ nonisolated enum ViewerShaders {
             float4 position [[position]];
             float3 world;
             float3 normal;
+            // Into the model from its surface, in the model's own coordinates.
+            float3 inward;
             // 0 for the face of a cut, which keeps its true colors.
             float lit;
         };
@@ -275,6 +277,7 @@ nonisolated enum ViewerShaders {
             out.world = float3(v.position);
             out.position = uniforms.viewProjection * float4(out.world, 1);
             out.normal = (uniforms.view * float4(float3(v.normal), 0)).xyz;
+            out.inward = -float3(v.normal);
             out.lit = 1;
             return out;
         }
@@ -288,6 +291,7 @@ nonisolated enum ViewerShaders {
             out.world = corners[id].xyz;
             out.position = uniforms.viewProjection * float4(out.world, 1);
             out.normal = float3(0, 0, 1);
+            out.inward = float3(0);
             out.lit = 0;
             return out;
         }
@@ -302,10 +306,24 @@ nonisolated enum ViewerShaders {
                 discard_fragment();
             }
             constexpr sampler smooth(filter::linear, address::clamp_to_edge);
-            float t = values.sample(smooth, (in.world - field.origin.xyz) / field.size.xyz).r;
+            // A cut face is read where it is. From a surface, look into the wall until
+            // out the other side and take the most passed, or every sharp edge would
+            // read thin. The same as ThicknessGrid.thickness(at:inward:).
+            int steps = in.lit == 0 ? 0 : int(field.origin.w);
+            float t = -1;
+            for (int i = 0; i <= steps; i++) {
+                float3 point = in.world + in.inward * (float(i) * field.size.w);
+                float3 place = (point - field.origin.xyz) / field.size.xyz;
+                // Red holds the thickness, green how much of the blend had one.
+                float2 found = values.sample(smooth, place, level(0)).rg;
+                if (i > 2 && found.g < 0.5) break;
+                if (found.g > 0.001) t = max(t, found.r / found.g);
+            }
             float3 color = t < 0.5
                 ? mix(field.low.rgb, field.middle.rgb, t * 2)
                 : mix(field.middle.rgb, field.high.rgb, t * 2 - 1);
+            // Grey where the wall is too thin for any cube to have landed in it.
+            if (t < 0) color = float3(0.6);
             if (in.lit == 0) {
                 // The cut face: hatched, in lines as fine as the model's edges.
                 float3 axis = abs(uniforms.section.xyz);

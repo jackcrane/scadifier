@@ -1,5 +1,6 @@
 import MetalKit
 import SwiftUI
+import simd
 
 /// The interactive 3D view. It draws only when something changes.
 ///
@@ -9,7 +10,11 @@ final class ModelView: MTKView, MTKViewDelegate {
     private let renderer: SceneRenderer
 
     var camera = OrbitCamera() {
-        didSet { if camera != oldValue { needsDisplay = true } }
+        didSet {
+            guard camera != oldValue else { return }
+            needsDisplay = true
+            reportHover()
+        }
     }
     var showsGrid = true {
         didSet { needsDisplay = true }
@@ -22,8 +27,20 @@ final class ModelView: MTKView, MTKViewDelegate {
         didSet {
             renderer.section = section
             needsDisplay = true
+            reportHover()
         }
     }
+    /// Told what the pointer is over as it moves, or `nil` once it is over nothing.
+    var onHover: ((Hover?) -> Void)?
+
+    struct Hover {
+        /// In points from the view's top left corner.
+        var location: CGPoint
+        /// The line of sight under the pointer.
+        var origin, direction: SIMD3<Float>
+    }
+
+    private var pointer: NSPoint?
     /// Set until a model has been framed once, so later edits keep the view.
     private var needsFit = true
     private var dragPoint = NSPoint.zero
@@ -96,12 +113,69 @@ final class ModelView: MTKView, MTKViewDelegate {
         }
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero,
+                options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                owner: self
+            )
+        )
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        point(at: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        pointer = nil
+        reportHover()
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        point(at: event)
+    }
+
+    private func point(at event: NSEvent) {
+        pointer = convert(event.locationInWindow, from: nil)
+        reportHover()
+    }
+
+    private func reportHover() {
+        guard let onHover else { return }
+        guard let pointer, bounds.contains(pointer), bounds.width > 0, bounds.height > 0 else {
+            onHover(nil)
+            return
+        }
+        let across = SIMD2(
+            Float(pointer.x / bounds.width) * 2 - 1,
+            Float(pointer.y / bounds.height) * 2 - 1
+        )
+        let ray = camera.ray(
+            through: across,
+            aspect: Float(bounds.width / bounds.height),
+            reach: mesh.radius * 4 + simd_distance(mesh.center, camera.target)
+        )
+        onHover(
+            Hover(
+                location: CGPoint(x: pointer.x, y: bounds.height - pointer.y),
+                origin: ray.origin,
+                direction: ray.direction
+            )
+        )
+    }
+
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         dragPoint = event.locationInWindow
+        // Nothing is read out while dragging.
+        pointer = nil
+        reportHover()
         if event.clickCount == 2 { fit() }
     }
 

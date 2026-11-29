@@ -13,7 +13,14 @@ final class WallThicknessModel {
         case failed(String)
     }
 
+    /// The thickness under the pointer; `nil` there means too thin to measure.
+    struct Readout: Equatable {
+        var location: CGPoint
+        var thickness: Float?
+    }
+
     private(set) var state = State.rendering
+    private(set) var readout: Readout?
 
     var isSectioned = false {
         didSet { showCut() }
@@ -26,6 +33,7 @@ final class WallThicknessModel {
     @ObservationIgnored private(set) lazy var view: ModelView? = SceneRenderer().map {
         let view = ModelView(renderer: $0)
         view.style = .shaded
+        view.onHover = { [weak self] in self?.hovered($0) }
         return view
     }
 
@@ -93,6 +101,23 @@ final class WallThicknessModel {
         case .preparing, .measuring: state = .measuring(done)
         default: break
         }
+    }
+
+    private func hovered(_ hover: ModelView.Hover?) {
+        var next: Readout?
+        if let hover, let grid,
+            let point = grid.visiblePoint(
+                from: hover.origin,
+                along: hover.direction,
+                section: isSectioned ? cut : nil
+            )
+        {
+            next = Readout(
+                location: hover.location,
+                thickness: grid.thickness(at: point.position, inward: point.inward)
+            )
+        }
+        if readout != next { readout = next }
     }
 
     private func showCut() {

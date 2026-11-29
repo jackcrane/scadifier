@@ -26,25 +26,22 @@ nonisolated struct SectionCut: Sendable, Equatable {
     }
 }
 
-/// How a thickness grid is colored: red at a wall, through yellow, to green as far
-/// from one as the model gets.
+/// How a thickness grid is colored: red where the wall is thinnest, through yellow,
+/// to green at the thickest the model gets.
 nonisolated enum ThicknessColors {
     static let stops: [SIMD3<Float>] = [
         SIMD3(0.90, 0.16, 0.16), SIMD3(0.98, 0.82, 0.12), SIMD3(0.16, 0.72, 0.30),
     ]
 
-    /// Every cube of the grid, x changing fastest: its distance as a share of the
-    /// largest, from 0 to `UInt16.max`. Cubes outside the model are 0.
-    static func values(of grid: ThicknessGrid) -> [UInt16] {
-        let counts = SIMD3<Int>(truncatingIfNeeded: grid.counts)
-        var values = [UInt16](repeating: 0, count: counts.x * counts.y * counts.z)
-        guard grid.maximumDistance > 0 else { return values }
-        for cell in grid.cells {
-            let index = SIMD3<Int>(truncatingIfNeeded: cell.index)
-            let share = min(max(cell.distance / grid.maximumDistance, 0), 1)
-            values[(index.z * counts.y + index.y) * counts.x + index.x] =
-                UInt16((share * Float(UInt16.max)).rounded())
+    /// Every cube of the grid, x changing fastest: its thickness as a share of the
+    /// largest, and whether it has one. Blending both and dividing the first by the
+    /// second keeps cubes outside the model from thinning the surface's color.
+    static func texels(of grid: ThicknessGrid) -> [SIMD2<UInt16>] {
+        let largest = max(grid.maximumThickness, .leastNormalMagnitude)
+        return grid.field.map { thickness in
+            guard thickness > 0 else { return SIMD2(0, 0) }
+            let share = min(thickness / largest, 1)
+            return SIMD2(UInt16((share * Float(UInt16.max)).rounded()), .max)
         }
-        return values
     }
 }

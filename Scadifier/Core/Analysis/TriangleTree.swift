@@ -1,9 +1,43 @@
 import simd
 
+/// Where a ray passes through a triangle.
+nonisolated struct Crossing: Sendable {
+    var distance: Float
+    /// +1 where the ray leaves through the triangle's front and -1 where it enters.
+    var direction: Int
+    /// Out of the triangle's front.
+    var normal: SIMD3<Float>
+}
+
 nonisolated struct Triangle: Sendable {
     var a, b, c: SIMD3<Float>
 
     var center: SIMD3<Float> { (a + b + c) / 3 }
+
+    /// Where a ray passes through the triangle, after Möller and Trumbore.
+    func crossing(
+        from origin: SIMD3<Float>,
+        along ray: SIMD3<Float>
+    ) -> Crossing? {
+        let ab = b - a
+        let ac = c - a
+        let p = simd_cross(ray, ac)
+        let determinant = simd_dot(ab, p)
+        // Seen edge on.
+        if determinant == 0 { return nil }
+        let from = origin - a
+        let u = simd_dot(from, p) / determinant
+        let q = simd_cross(from, ab)
+        let v = simd_dot(ray, q) / determinant
+        guard u >= 0, v >= 0, u + v <= 1 else { return nil }
+        let distance = simd_dot(ac, q) / determinant
+        guard distance > 0 else { return nil }
+        return Crossing(
+            distance: distance,
+            direction: determinant < 0 ? 1 : -1,
+            normal: simd_normalize(simd_cross(ab, ac))
+        )
+    }
 
     /// Squared distance from `p` to the closest point of the triangle.
     /// From Ericson, Real-Time Collision Detection, section 5.1.5.
@@ -125,6 +159,29 @@ nonisolated struct TriangleTree: Sendable {
         var best = Float.infinity
         if !nodes.isEmpty { search(0, p, &best) }
         return best.squareRoot()
+    }
+
+    /// Every triangle the ray passes through, nearest first.
+    func crossings(from origin: SIMD3<Float>, along ray: SIMD3<Float>) -> [Crossing] {
+        var found: [Crossing] = []
+        var waiting = nodes.isEmpty ? [] : [0]
+        let inverse = 1 / ray
+        while let index = waiting.popLast() {
+            let node = nodes[index]
+            let first = (node.minimum - origin) * inverse
+            let second = (node.maximum - origin) * inverse
+            let enter = simd_reduce_max(simd_min(first, second))
+            let leave = simd_reduce_min(simd_max(first, second))
+            if leave < max(enter, 0) { continue }
+            if let (left, right) = node.children {
+                waiting += [left, right]
+                continue
+            }
+            for triangle in triangles[node.range] {
+                if let hit = triangle.crossing(from: origin, along: ray) { found.append(hit) }
+            }
+        }
+        return found.sorted { $0.distance < $1.distance }
     }
 
     private func search(_ index: Int, _ p: SIMD3<Float>, _ best: inout Float) {

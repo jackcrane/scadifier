@@ -47,6 +47,23 @@ nonisolated struct OrbitCamera: Equatable {
     var up: SIMD3<Float> { simd_cross(back, right) }
     var eye: SIMD3<Float> { target + back * distance }
 
+    /// The line of sight through a point of the view.
+    /// - Parameters:
+    ///   - point: from -1 to 1 across and up the view.
+    ///   - reach: how far from the target an orthographic ray has to start.
+    func ray(
+        through point: SIMD2<Float>,
+        aspect: Float,
+        reach: Float
+    ) -> (origin: SIMD3<Float>, direction: SIMD3<Float>) {
+        let spread = tan(Self.fieldOfView / 2)
+        let across = right * (point.x * spread * aspect) + up * (point.y * spread)
+        if isOrthographic {
+            return (eye + across * distance + back * reach, -back)
+        }
+        return (eye, simd_normalize(across - back))
+    }
+
     mutating func orbit(horizontal: Float, vertical: Float) {
         azimuth = (azimuth + horizontal).truncatingRemainder(dividingBy: 2 * .pi)
         elevation = min(.pi / 2, max(-.pi / 2, elevation + vertical))

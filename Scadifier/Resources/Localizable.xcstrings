@@ -79,9 +79,6 @@
     "Dark" : {
 
     },
-    "Distance to nearest wall" : {
-
-    },
     "Editor" : {
 
     },
@@ -236,6 +233,9 @@
     "Toggle Comment" : {
 
     },
+    "Too thin to measure" : {
+
+    },
     "Use Bundled" : {
 
     },
@@ -246,6 +246,9 @@
 
     },
     "Wall Thickness" : {
+
+    },
+    "Wall thickness" : {
 
     },
     "Walls thinner than a cube can be missed." : {

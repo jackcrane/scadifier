@@ -1,17 +1,22 @@
 import Foundation
 import simd
 
-/// The model cut into cubes, each one inside it knowing how far the nearest wall is.
+/// The model cut into cubes, each one inside it knowing how thick the wall is there.
+///
+/// Thickness is the diameter of the largest sphere that fits inside the model and
+/// holds the point (Hildebrand and Rüegsegger's "local thickness").
 nonisolated struct ThicknessGrid: Sendable {
     struct Cell: Sendable, Equatable {
         /// Position in the grid, along x, y and z.
         var index: SIMD3<Int32>
         /// From the cube's center to the closest point of the surface.
         var distance: Float
+        /// Across the largest fitting sphere that reaches this cube.
+        var thickness: Float = 0
     }
 
     /// About how many cubes the bounding box is cut into.
-    static let targetCount = 100_000
+    static let targetCount = 10_000
 
     /// The corner of the first cube. The grid is centered on the model.
     var origin: SIMD3<Float>
@@ -20,11 +25,15 @@ nonisolated struct ThicknessGrid: Sendable {
     var counts: SIMD3<Int32>
     /// Only the cubes whose center is inside the model.
     var cells: [Cell]
-    /// The largest of the cells' distances.
-    var maximumDistance: Float
+    /// The largest of the cells' thicknesses.
+    var maximumThickness: Float
     /// The bounding box of the model.
     var minimum: SIMD3<Float>
     var maximum: SIMD3<Float>
+    /// The model's triangles, for finding what is under the pointer.
+    var surface = TriangleTree([])
+    /// Every cube's thickness, x changing fastest; 0 for cubes outside the model.
+    private(set) var field: [Float] = []
 
     func center(of index: SIMD3<Int32>) -> SIMD3<Float> {
         origin + (SIMD3<Float>(index) + 0.5) * cellSize
@@ -55,7 +64,7 @@ nonisolated struct ThicknessGrid: Sendable {
             cellSize: cellSize,
             counts: counts,
             cells: [],
-            maximumDistance: 0,
+            maximumThickness: 0,
             minimum: mesh.minimum,
             maximum: mesh.maximum
         )
@@ -64,9 +73,121 @@ nonisolated struct ThicknessGrid: Sendable {
         let inside = try grid.indicesInside(triangles)
         let tree = TriangleTree(triangles)
         await progress(0)
+        grid.surface = tree
         grid.cells = try await grid.cells(at: inside, nearestIn: tree, progress: progress)
-        grid.maximumDistance = grid.cells.reduce(0) { max($0, $1.distance) }
+        try grid.fitSpheres()
         return grid
+    }
+
+    /// How far apart the samples are when looking into a wall from its surface.
+    var inwardStep: Float { cellSize / 2 }
+
+    /// How many such samples reach as far as the largest sphere is wide.
+    var inwardSteps: Int { Int((maximumThickness / inwardStep).rounded(.up)) }
+
+    /// The thickness shown at a point, matching the colors there. `nil` where no
+    /// cube near it is inside.
+    ///
+    /// Only small spheres reach into a sharp corner, so reading right at a surface
+    /// would show every edge as thin. From a surface this instead looks into the
+    /// wall until it comes out the other side, and takes the most it passes.
+    /// - Parameter inward: from a surface point, into the model; `nil` for a point
+    ///   on the face of a cut, which is read where it is.
+    func thickness(at point: SIMD3<Float>, inward: SIMD3<Float>? = nil) -> Float? {
+        guard let inward else { return blend(at: point).thickness }
+        var best: Float?
+        for number in 0...inwardSteps {
+            let sample = blend(at: point + inward * (Float(number) * inwardStep))
+            // The first samples sit on the surface, where little is inside yet.
+            if number > 2, sample.inside < 0.5 { break }
+            if let thickness = sample.thickness { best = max(best ?? 0, thickness) }
+        }
+        return best
+    }
+
+    /// The cubes around a point blended as the renderer's texture sampler does, and
+    /// what share of that blend is inside the model.
+    private func blend(at point: SIMD3<Float>) -> (thickness: Float?, inside: Float) {
+        guard !field.isEmpty else { return (nil, 0) }
+        let position = (point - origin) / cellSize - 0.5
+        let base = position.rounded(.down)
+        let part = position - base
+        var total: Float = 0
+        var weight: Float = 0
+        for corner in 0..<8 {
+            let step = SIMD3<Int32>(Int32(corner & 1), Int32(corner >> 1 & 1), Int32(corner >> 2 & 1))
+            let index = simd_clamp(SIMD3<Int32>(base) &+ step, SIMD3(repeating: 0), counts &- 1)
+            let value = field[slot(index)]
+            if value == 0 { continue }
+            var share: Float = 1
+            for axis in 0..<3 { share *= step[axis] == 1 ? part[axis] : 1 - part[axis] }
+            total += value * share
+            weight += share
+        }
+        return (weight > 0.001 ? total / weight : nil, weight)
+    }
+
+    /// Where a cube is in `field`.
+    private func slot(_ index: SIMD3<Int32>) -> Int {
+        (Int(index.z) * Int(counts.y) + Int(index.y)) * Int(counts.x) + Int(index.x)
+    }
+
+    /// Each cube's distance is the radius of a sphere that fits there. Every sphere
+    /// gives its diameter to the cubes it reaches, and each cube keeps the largest.
+    private mutating func fitSpheres() throws {
+        let total = Int(counts.x) * Int(counts.y) * Int(counts.z)
+        var distances = [Float](repeating: -1, count: total)
+        for cell in cells { distances[slot(cell.index)] = cell.distance }
+        func isInGrid(_ index: SIMD3<Int32>) -> Bool {
+            index.min() >= 0 && index.x < counts.x && index.y < counts.y && index.z < counts.z
+        }
+        var around: [(offset: SIMD3<Int32>, length: Float)] = []
+        for z in Int32(-1)...1 {
+            for y in Int32(-1)...1 {
+                for x in Int32(-1)...1 where x != 0 || y != 0 || z != 0 {
+                    around.append((SIMD3(x, y, z), simd_length(SIMD3<Float>(Float(x), Float(y), Float(z)))))
+                }
+            }
+        }
+
+        var result = [Float](repeating: 0, count: total)
+        // The nearest wall can be half a cube further from a cube's center than the
+        // sphere beside it reaches, so spheres are given that much slack.
+        let slack = cellSize / 2
+        for (number, cell) in cells.enumerated() {
+            if number % 256 == 0 { try Task.checkCancellation() }
+            // A sphere wholly inside a neighbor's adds nothing. This drops most.
+            let isCovered = around.contains { offset, length in
+                let other = cell.index &+ offset
+                return isInGrid(other)
+                    && distances[slot(other)] >= cell.distance + (length - 1e-4) * cellSize
+            }
+            if isCovered { continue }
+
+            let reach = cell.distance + slack
+            let steps = Int32((reach / cellSize).rounded(.down))
+            let low = simd_max(cell.index &- steps, SIMD3(repeating: 0))
+            let high = simd_min(cell.index &+ steps, counts &- 1)
+            let limit = (reach / cellSize) * (reach / cellSize)
+            for z in low.z...high.z {
+                for y in low.y...high.y {
+                    for x in low.x...high.x {
+                        let index = SIMD3(x, y, z)
+                        let away = SIMD3<Float>(index &- cell.index)
+                        let slot = slot(index)
+                        if distances[slot] >= 0, simd_length_squared(away) <= limit {
+                            result[slot] = max(result[slot], cell.distance * 2)
+                        }
+                    }
+                }
+            }
+        }
+
+        for number in cells.indices {
+            cells[number].thickness = result[slot(cells[number].index)]
+        }
+        maximumThickness = cells.reduce(0) { max($0, $1.thickness) }
+        field = result
     }
 
     /// The cube size that cuts a box of `size` into about `targetCount` cubes.

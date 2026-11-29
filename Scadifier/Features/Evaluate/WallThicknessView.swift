@@ -51,6 +51,7 @@ struct WallThicknessView: View {
                 ModelViewHost(view: view)
                     .overlay(alignment: .topTrailing) { viewControls(view) }
                     .overlay(alignment: .bottomLeading) { legend(grid) }
+                    .overlay(alignment: .topLeading) { readout }
             } else {
                 Text("This Mac cannot draw 3D previews.")
                     .foregroundStyle(.secondary)
@@ -94,9 +95,30 @@ struct WallThicknessView: View {
         .padding(12)
     }
 
+    /// The thickness under the pointer, beside it.
+    @ViewBuilder private var readout: some View {
+        if let readout = model.readout {
+            Group {
+                if let thickness = readout.thickness {
+                    Text(verbatim: Self.number(thickness))
+                } else {
+                    Text("Too thin to measure")
+                }
+            }
+            .font(.system(size: 12, weight: .medium))
+            .monospacedDigit()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+            .fixedSize()
+            .offset(x: readout.location.x + 14, y: readout.location.y + 14)
+            .allowsHitTesting(false)
+        }
+    }
+
     private func legend(_ grid: ThicknessGrid) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Distance to nearest wall")
+            Text("Wall thickness")
             LinearGradient(
                 colors: ThicknessColors.stops.map { rgb in
                     Color(.sRGB, red: Double(rgb.x), green: Double(rgb.y), blue: Double(rgb.z))
@@ -108,7 +130,7 @@ struct WallThicknessView: View {
             HStack {
                 Text(verbatim: "0")
                 Spacer()
-                Text(Self.number(grid.maximumDistance))
+                Text(Self.number(grid.maximumThickness))
             }
             .monospacedDigit()
             Text("Cube size \(Self.number(grid.cellSize))")
@@ -155,7 +177,7 @@ struct WallThicknessView: View {
     }
 
     private static func number(_ value: Float) -> String {
-        Double(value).formatted(.number.precision(.fractionLength(0...2)))
+        Double(value).formatted(.number.precision(.fractionLength(0...3)))
     }
 }
 
