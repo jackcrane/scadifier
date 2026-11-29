@@ -112,12 +112,22 @@ final class GutterView: NSView {
         let right = bounds.width - Self.foldWidth + 3
         let frame = NSRect(x: left, y: top + 0.5, width: right - left, height: height - 1)
         let point: CGFloat = 5
+        let radius: CGFloat = 3
         let path = NSBezierPath()
-        path.move(to: NSPoint(x: frame.minX, y: frame.minY))
+        path.move(to: NSPoint(x: frame.minX + radius, y: frame.minY))
         path.line(to: NSPoint(x: frame.maxX - point, y: frame.minY))
         path.line(to: NSPoint(x: frame.maxX, y: frame.midY))
         path.line(to: NSPoint(x: frame.maxX - point, y: frame.maxY))
-        path.line(to: NSPoint(x: frame.minX, y: frame.maxY))
+        path.appendArc(
+            from: NSPoint(x: frame.minX, y: frame.maxY),
+            to: NSPoint(x: frame.minX, y: frame.minY),
+            radius: radius
+        )
+        path.appendArc(
+            from: NSPoint(x: frame.minX, y: frame.minY),
+            to: NSPoint(x: frame.maxX, y: frame.minY),
+            radius: radius
+        )
         path.close()
         Self.tagColor.withAlphaComponent(isPreview ? 0.2 : 1).setFill()
         path.fill()
