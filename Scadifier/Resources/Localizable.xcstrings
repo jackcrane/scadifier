@@ -95,6 +95,9 @@
     "Archive" : {
 
     },
+    "Asked you to mark the model" : {
+
+    },
     "Assistant" : {
 
     },
@@ -142,6 +145,9 @@
 
     },
     "Choose…" : {
+
+    },
+    "Clear" : {
 
     },
     "Clear filter" : {
@@ -206,6 +212,12 @@
 
     },
     "Done" : {
+
+    },
+    "Draw on the model" : {
+
+    },
+    "Draw on the model, then send it to the assistant." : {
 
     },
     "Earlier" : {
@@ -315,6 +327,9 @@
     "macOS won't let Scadifier run this build, so the bundled one is used." : {
 
     },
+    "Mark up the model" : {
+
+    },
     "Measured geometry" : {
 
     },
@@ -361,6 +376,9 @@
 
     },
     "Not logged in" : {
+
+    },
+    "Not marked" : {
 
     },
     "Not met" : {
@@ -480,7 +498,13 @@
     "Section View" : {
 
     },
+    "See what I marked on the model." : {
+
+    },
     "Send" : {
+
+    },
+    "Send Markup" : {
 
     },
     "Shaded" : {
@@ -603,6 +627,9 @@
     "Try Again" : {
 
     },
+    "Turn On Pen" : {
+
+    },
     "Unarchive" : {
 
     },
@@ -658,6 +685,9 @@
 
     },
     "You decide" : {
+
+    },
+    "Your markup will be sent" : {
 
     },
     "Your session has ended. Log in again." : {
