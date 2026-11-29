@@ -81,6 +81,16 @@ struct ProjectTextTests {
         }
     }
 
+    @Test(arguments: [
+        ("", "cube(1);", true),
+        ("a = 1;\nb = 2;\ncube(a);\n", "r = 5;\nsphere(r);\n", true),
+        ("a = 1;\nb = 2;\ncube(a);\n", "a = 3;\nb = 2;\ncube(a);\n", false),
+        ("cube(1);\n", "", false),
+    ])
+    func tellsARewriteFromAnEdit(_ old: String, _ new: String, _ isRewrite: Bool) {
+        #expect(ProjectText.isRewrite(from: old, to: new) == isRewrite)
+    }
+
     @Test func countsLinesAddedAndRemoved() {
         let changes = ProjectText.lineChanges(from: text, to: "a = 2;\ncube(a);\ncube(a);\nsphere(a);\n")
         #expect(changes.added == 2)

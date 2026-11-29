@@ -14,7 +14,7 @@ struct MainView: View {
         } detail: {
             VStack(spacing: 0) {
                 // Between the title bar and the panes, always.
-                Divider()
+                Hairline()
                 SplitPanes {
                     EditorPane(controller: workspace.editor)
                 } trailing: {

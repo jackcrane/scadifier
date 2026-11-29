@@ -23,6 +23,8 @@ final class AgentTools {
 
     /// The text the task started from, which its line counts are measured against.
     var baseline: String
+    /// Called when a change replaces most of the file.
+    var onRewrite: () -> Void = {}
     /// The revision the model last saw.
     private var knownRevision: Int?
     private var renders = 0
@@ -165,6 +167,7 @@ final class AgentTools {
     private func change(from old: String, to new: String, note: String?) async throws -> ToolResult {
         project.replaceProject(with: new)
         changedFiles = true
+        if ProjectText.isRewrite(from: old, to: new) { onRewrite() }
         knownRevision = project.projectRevision
         var result: [String: JSONValue] = [
             "revision": .int(project.projectRevision), "checkpoint_id": .string(checkpoint()),

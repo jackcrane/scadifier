@@ -66,6 +66,8 @@ final class ViewerModel {
     @ObservationIgnored var debounce: Duration = .milliseconds(500)
 
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// The next model shown is to be framed.
+    @ObservationIgnored private var fitsNextRender = false
     /// The text behind `model`, so unchanged text is not rendered twice.
     @ObservationIgnored private var renderedSource: String?
 
@@ -113,6 +115,10 @@ final class ViewerModel {
                 self.renderedSource = source
                 self.model = model
                 self.view?.show(model.mesh, isFlat: model.isFlat)
+                if self.fitsNextRender, !model.mesh.isEmpty {
+                    self.fitsNextRender = false
+                    self.view?.fit()
+                }
                 self.state = .finished
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
@@ -120,6 +126,11 @@ final class ViewerModel {
                 self.state = .failed(error.localizedDescription)
             }
         }
+    }
+
+    /// Zooms to fit whatever the next render that builds something shows.
+    func fitNextRender() {
+        fitsNextRender = true
     }
 
     func zoomToFit() {

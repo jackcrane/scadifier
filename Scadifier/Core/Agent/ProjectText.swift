@@ -110,6 +110,21 @@ nonisolated enum ProjectText {
         return (difference.insertions.count, difference.removals.count)
     }
 
+    /// Whether most of what was there has been replaced, as when a new model takes
+    /// the place of an old one. Blank lines and braces alone do not count.
+    static func isRewrite(from old: String, to new: String) -> Bool {
+        func meaningful(_ text: String) -> [String] {
+            lines(of: text)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.allSatisfy { "{}();".contains($0) } }
+        }
+        let before = meaningful(old)
+        let after = meaningful(new)
+        guard !after.isEmpty else { return false }
+        guard !before.isEmpty else { return true }
+        return after.difference(from: before).removals.count * 10 >= before.count * 6
+    }
+
     /// Top-level parameters and the signatures of modules and functions.
     static func outline(of text: String) -> [String] {
         var result: [String] = []

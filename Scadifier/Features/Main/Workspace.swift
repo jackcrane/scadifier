@@ -17,7 +17,12 @@ final class Workspace {
         return viewer
     }()
 
-    private(set) lazy var agent = AgentModel(project: editor)
+    private(set) lazy var agent: AgentModel = {
+        let agent = AgentModel(project: editor)
+        // A different model altogether wants framing afresh.
+        agent.onRewrite = { [weak self] in self?.viewer.fitNextRender() }
+        return agent
+    }()
 
     /// Picks up the compiler chosen in Settings.
     func loadCompiler() {

@@ -37,6 +37,8 @@ final class AgentModel {
     @ObservationIgnored private var defaultModelID = ""
 
     @ObservationIgnored let account: AccountModel
+    /// Called when the assistant replaces most of the document.
+    @ObservationIgnored var onRewrite: () -> Void = {}
     @ObservationIgnored private let project: any AgentProject
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var session: AgentSession?
@@ -329,6 +331,7 @@ final class AgentModel {
             checkpoints: local.checkpoints,
             plan: Self.plan(in: local.messages)
         )
+        executor.onRewrite = onRewrite
         var setup = AgentSession.Setup(
             model: model,
             system: prompt,
