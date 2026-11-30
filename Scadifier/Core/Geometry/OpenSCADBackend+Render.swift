@@ -114,11 +114,11 @@ nonisolated extension OpenSCADBackend: ModelBackend {
         return RenderedModel(mesh: try OFFParser.parse(data), messages: messages, isFlat: true)
     }
 
-    private static var timeoutFailure: CompilerFailure {
+    static var timeoutFailure: CompilerFailure {
         CompilerFailure(errorDescription: "The render took too long and was stopped.")
     }
 
-    private static func failure(from outcome: OpenSCADProcess.Outcome) -> CompilerFailure {
+    static func failure(from outcome: OpenSCADProcess.Outcome) -> CompilerFailure {
         let lines = messages(in: outcome.log)
         let reason =
             lines.first { $0.hasPrefix("ERROR:") }

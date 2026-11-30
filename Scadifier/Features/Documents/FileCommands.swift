@@ -55,6 +55,12 @@ struct FileCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .shift])
         }
+        CommandGroup(replacing: .printItem) {
+            Button("Print…") {
+                if let workspace = Workspace.key { PrintJob.run(for: workspace) }
+            }
+            .keyboardShortcut("p")
+        }
         CommandGroup(before: .windowList) {
             Button("Show Next File") { workspace?.selectNeighbor(1) }
                 .keyboardShortcut(.tab, modifiers: .control)

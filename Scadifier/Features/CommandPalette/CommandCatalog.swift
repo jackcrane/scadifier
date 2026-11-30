@@ -118,6 +118,18 @@ struct CommandCatalog {
             result += [
                 command("file.save", "Save", "File", shortcut: "⌘S") { workspace.save(tab) },
                 command("file.saveAs", "Save As…", "File", shortcut: "⇧⌘S") { workspace.saveAs(tab) },
+                command(
+                    "file.print",
+                    "Print…",
+                    "File",
+                    keywords: "pdf drawing views export 3d bambu",
+                    shortcut: "⌘P"
+                ) {
+                    PrintJob.run(for: workspace)
+                },
+                command("file.bambu", "3D Print with Bambu Studio", "File", keywords: "slice stl export") {
+                    PrintJob.run(for: workspace, startsPrinting: true)
+                },
                 command("file.close", "Close Tab", "File", keywords: "file", shortcut: "⌘W") {
                     workspace.close(tab)
                 },

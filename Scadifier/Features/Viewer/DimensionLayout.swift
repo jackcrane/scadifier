@@ -65,20 +65,23 @@ nonisolated struct DimensionLayout {
     private var labels: [CGRect]
     private var drawn: [Segment] = []
     private let previous: [Int: Choice]
+    private let excluded: Set<Int>
     private let sight = Sight()
 
     /// - Parameters:
     ///   - reserved: parts of the view that something else covers.
     ///   - previous: what was shown a moment ago, to stay close to.
+    ///   - excluded: dimensions not to place, such as those another view already has.
     static func annotations(
         for dimensions: ModelDimensions,
         camera: OrbitCamera,
         size: CGSize,
         reserved: [CGRect] = [],
-        previous: [Annotation] = []
+        previous: [Annotation] = [],
+        excluding excluded: Set<Int> = []
     ) -> [Annotation] {
         guard !dimensions.surface.isEmpty, size.width > 50, size.height > 50 else { return [] }
-        var layout = DimensionLayout(dimensions, camera, size, reserved, previous)
+        var layout = DimensionLayout(dimensions, camera, size, reserved, previous, excluded)
         return layout.place()
     }
 
@@ -87,8 +90,10 @@ nonisolated struct DimensionLayout {
         _ camera: OrbitCamera,
         _ size: CGSize,
         _ reserved: [CGRect],
-        _ previous: [Annotation]
+        _ previous: [Annotation],
+        _ excluded: Set<Int>
     ) {
+        self.excluded = excluded
         self.previous = Dictionary(previous.map { ($0.id, $0.choice) }) { first, _ in first }
         self.dimensions = dimensions
         self.camera = camera
@@ -184,7 +189,7 @@ nonisolated struct DimensionLayout {
     }
 
     private mutating func place() -> [Annotation] {
-        var waiting = items()[...]
+        var waiting = items().filter { !excluded.contains($0.id) }[...]
         var result: [Annotation] = []
         // As many as there is room for; any that find none give up their turn.
         while result.count < Self.limit, !waiting.isEmpty {

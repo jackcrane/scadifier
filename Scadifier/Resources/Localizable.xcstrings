@@ -237,6 +237,12 @@
     "Command Palette…" : {
 
     },
+    "Comments" : {
+
+    },
+    "COMMENTS" : {
+
+    },
     "Compiled the model" : {
 
     },
@@ -294,6 +300,12 @@
     "Dark" : {
 
     },
+    "Date" : {
+
+    },
+    "DATE" : {
+
+    },
     "Decrease Text Size" : {
 
     },
@@ -347,6 +359,15 @@
 
     },
     "Draw on the model, then send it to the assistant." : {
+
+    },
+    "Drawing" : {
+
+    },
+    "Drawing preview" : {
+
+    },
+    "Drawing views…" : {
 
     },
     "Drop to attach" : {
@@ -419,6 +440,9 @@
     "Finishing" : {
 
     },
+    "Fit" : {
+
+    },
     "Fix Problems with AI" : {
 
     },
@@ -432,6 +456,9 @@
 
     },
     "Four attachments is the most one message takes." : {
+
+    },
+    "FRONT" : {
 
     },
     "General" : {
@@ -580,6 +607,12 @@
         }
       }
     },
+    "Name" : {
+
+    },
+    "NAME" : {
+
+    },
     "New" : {
 
     },
@@ -617,6 +650,9 @@
 
     },
     "New Window" : {
+
+    },
+    "Next" : {
 
     },
     "No compiler — nothing to preview" : {
@@ -730,6 +766,12 @@
     "Overhangs" : {
 
     },
+    "Part Name" : {
+
+    },
+    "PART NAME" : {
+
+    },
     "Picture of the model" : {
 
     },
@@ -751,7 +793,16 @@
     "Previous 7 Days" : {
 
     },
+    "Print…" : {
+
+    },
     "Progress" : {
+
+    },
+    "Project" : {
+
+    },
+    "PROJECT" : {
 
     },
     "Project Name:" : {
@@ -814,6 +865,9 @@
     "Retrying…" : {
 
     },
+    "RIGHT" : {
+
+    },
     "Run undone, except for files changed since: %@" : {
 
     },
@@ -836,6 +890,12 @@
 
     },
     "Scadifier" : {
+
+    },
+    "Scale" : {
+
+    },
+    "SCALE" : {
 
     },
     "Search" : {
@@ -988,6 +1048,12 @@
     "The server answered with error %lld." : {
 
     },
+    "The views do not fit at this scale." : {
+
+    },
+    "There is no rendered model to draw." : {
+
+    },
     "These files have include or use paths that the rename would break:" : {
 
     },
@@ -1009,6 +1075,9 @@
     "Title" : {
 
     },
+    "Title Block" : {
+
+    },
     "Today" : {
 
     },
@@ -1022,6 +1091,9 @@
 
     },
     "Too thin to measure" : {
+
+    },
+    "TOP" : {
 
     },
     "Try Again" : {
@@ -1043,6 +1115,12 @@
 
     },
     "Undo run" : {
+
+    },
+    "Units" : {
+
+    },
+    "UNITS" : {
 
     },
     "Unpin" : {
