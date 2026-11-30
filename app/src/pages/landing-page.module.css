@@ -1,3 +1,36 @@
+/* The grid of rising squares behind the headline and the top of the
+   screenshot. It runs down until .features paints over it. */
+.heroBackdrop {
+  position: relative;
+  overflow: hidden;
+}
+
+.squares {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.heroContent {
+  position: relative;
+  z-index: 1;
+}
+
+/* A soft white wash so the headline stays clear of the grid. */
+.heroContent::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse closest-side,
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 255, 255, 0.6) 55%,
+    rgba(255, 255, 255, 0)
+  );
+}
+
 /* The image column. It's a size container so the corner radius can scale with
    the image's width, and it sits above .features so the full border shows. */
 .section {
@@ -22,9 +55,15 @@
    min(100% - 2 * var(--gutter), 800px) column as .section. Pulling up by half of its height
    (0.325 of the width) puts this block's top edge at 50% down the image. */
 .features {
+  /* Positioned so it paints over the hero's grid. */
+  position: relative;
   margin-top: calc(-0.325 * min(100% - 2 * var(--gutter), 800px));
-  /* Clears the half of the image that overlaps this block, plus a gap. */
-  padding-top: calc(0.325 * min(100% - 2 * var(--gutter), 800px) + 40px);
+  /* The space between sections. */
+  --section-gap: 80px;
+  /* Clears the half of the image that overlaps this block, plus that space. */
+  padding-top: calc(
+    0.325 * min(100% - 2 * var(--gutter), 800px) + var(--section-gap)
+  );
   background-color: hsl(0, 0%, 98%);
   color: rgb(0, 0, 0);
   padding-left: var(--gutter);
@@ -36,4 +75,12 @@
 /* No extra space above the heading; the padding sets the gap under the image. */
 .features h1 {
   margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.intro {
+  margin: 0 0 24px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #666666;
 }

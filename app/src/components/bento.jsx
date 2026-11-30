@@ -81,8 +81,14 @@ export const Bento = ({ children }) => {
       const overflow = grid.scrollWidth - grid.clientWidth;
       track.style.height = `${height + DEAD_SCROLL + overflow}px`;
       // Room below, so the page can scroll to the end of the track even when
-      // little or nothing follows it.
-      track.style.marginBottom = `${Math.max(0, window.innerHeight - top - height)}px`;
+      // little follows it. Only what the content after it doesn't already give,
+      // so no gap opens up before the next section.
+      const margin = parseFloat(track.style.marginBottom) || 0;
+      const following =
+        document.documentElement.scrollHeight -
+        (track.getBoundingClientRect().bottom + window.scrollY) -
+        margin;
+      track.style.marginBottom = `${Math.max(0, window.innerHeight - top - height - following)}px`;
       update();
     };
 
