@@ -293,7 +293,7 @@ final class CodeTextView: NSTextView {
         editor?.requestCompletions(explicitly: true)
     }
 
-    /// ⌘{ and ⌘}. A menu item matches only one chord, and its shifted form is not
+    /// ⌘{, ⌘} and ⌘=. A menu item matches only one chord, and its shifted form is not
     /// matched reliably, so the shifted brackets are caught here.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
@@ -309,6 +309,11 @@ final class CodeTextView: NSTextView {
             default:
                 break
             }
+        }
+        // ⌘+ is on the same key as ⌘=, and is meant by it.
+        if window?.firstResponder === self, flags == .command, event.charactersIgnoringModifiers == "=" {
+            TextSize.change(by: 1)
+            return true
         }
         return super.performKeyEquivalent(with: event)
     }

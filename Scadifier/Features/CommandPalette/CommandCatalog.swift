@@ -243,6 +243,24 @@ struct CommandCatalog {
             )
         }
         result += [
+            command(
+                "editor.textLarger",
+                "Increase Text Size",
+                "Editor",
+                keywords: "font bigger zoom in",
+                shortcut: "⌘+"
+            ) {
+                TextSize.change(by: 1)
+            },
+            command(
+                "editor.textSmaller",
+                "Decrease Text Size",
+                "Editor",
+                keywords: "font zoom out",
+                shortcut: "⌘−"
+            ) {
+                TextSize.change(by: -1)
+            },
             edit("editor.comment", "Toggle Comment", shortcut: "⌘/") { $0.toggleLineComment(nil) },
             edit("editor.right", "Shift Right", keywords: "indent", shortcut: "⌘]") {
                 $0.shiftLinesRight(nil)

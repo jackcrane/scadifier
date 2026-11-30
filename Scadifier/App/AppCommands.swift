@@ -36,6 +36,12 @@ struct AppCommands: Commands {
             Divider()
             Button("Toggle Comment") { send(#selector(CodeTextView.toggleLineComment)) }
                 .keyboardShortcut("/")
+            Divider()
+            // The text view also takes these as typed without Shift, as ⌘=.
+            Button("Increase Text Size") { TextSize.change(by: 1) }
+                .keyboardShortcut("+")
+            Button("Decrease Text Size") { TextSize.change(by: -1) }
+                .keyboardShortcut("-")
         }
         CommandMenu("Viewport") {
             Button("Render") { viewer?.render() }

@@ -3,6 +3,8 @@ enum PreferenceKey {
     static let appearance = "appearance"
     /// Columns per level of indentation in the editor.
     static let tabSize = "tabSize"
+    /// Point size of the code in the editor.
+    static let textSize = "editorTextSize"
     /// How the 3D viewer draws, as last chosen.
     static let renderStyle = "renderStyle"
     /// Which of the editor and viewer a window shows, as last chosen.

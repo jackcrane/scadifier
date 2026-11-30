@@ -13,6 +13,20 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
             apply(theme: theme)
         }
     }
+    /// Point size of the code, and of what is drawn around it.
+    var textSize = TextSize.standard {
+        didSet {
+            guard textSize != oldValue else { return }
+            dismissPopups()
+            let visible = visibleLineRange()
+            var resized = theme
+            resized.fontSize = CGFloat(textSize)
+            apply(theme: resized)
+            view.needsLayout = true  // the line numbers change width
+            // The same part of the file stays in view.
+            if textView.window != nil { center(line: (visible.lowerBound + visible.upperBound) / 2) }
+        }
+    }
     let status = EditorStatus()
     let outline = OutlineModel()
 

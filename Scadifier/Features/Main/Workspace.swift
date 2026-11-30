@@ -39,6 +39,7 @@ final class Workspace {
     @ObservationIgnored private(set) weak var window: NSWindow?
     @ObservationIgnored private var compiler: (any CompilerBackend & ModelBackend)?
     @ObservationIgnored private var tabSize = TabSize.standard
+    @ObservationIgnored private var textSize = TextSize.standard
 
     /// Windows now open, the frontmost last.
     private(set) static var all: [Workspace] = []
@@ -91,6 +92,13 @@ final class Workspace {
         self.tabSize = tabSize
         for tab in tabs {
             tab.editor.tabSize = tabSize
+        }
+    }
+
+    func use(textSize: Int) {
+        self.textSize = TextSize.clamped(textSize)
+        for tab in tabs {
+            tab.editor.textSize = self.textSize
         }
     }
 
@@ -172,6 +180,7 @@ final class Workspace {
     private func configure(_ tab: DocumentTab) {
         tab.projectRoot = project?.root
         tab.editor.tabSize = tabSize
+        tab.editor.textSize = textSize
         tab.editor.compiler = compiler
         tab.viewer.backend = compiler
         tab.editor.onOpenReference = { [weak self, weak tab] path in

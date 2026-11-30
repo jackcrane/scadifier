@@ -12,6 +12,7 @@ struct MainView: View {
     @Environment(\.openSettings) private var openSettings
     @AppStorage(PreferenceKey.compilerPath) private var compilerPath = ""
     @AppStorage(PreferenceKey.tabSize) private var tabSize = TabSize.standard
+    @AppStorage(PreferenceKey.textSize) private var textSize = TextSize.standard
     /// Where the panes are across the window, which the tabs above them follow.
     @State private var detail = CGRect(x: 220, y: 0, width: 600, height: 0)
 
@@ -94,6 +95,9 @@ struct MainView: View {
         }
         .onChange(of: tabSize, initial: true) {
             workspace.use(tabSize: tabSize)
+        }
+        .onChange(of: textSize, initial: true) {
+            workspace.use(textSize: textSize)
         }
         .onChange(of: compilerPath, initial: true) {
             workspace.loadCompiler()
