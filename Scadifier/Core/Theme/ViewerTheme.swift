@@ -16,9 +16,9 @@ nonisolated struct ViewerTheme: Sendable, Equatable {
     var printable: ThemeColor
     var overhang: ThemeColor
 
-    /// Sits beside the editor's Xcode-matched colors.
+    /// Sits beside the editor's Xcode-matched colors, on the same background.
     static let scadifier = ViewerTheme(
-        background: ThemeColor(0xF4F4F6, 0x292A30),
+        background: EditorTheme.scadifier.background,
         grid: ThemeColor(0x000000, 0xFFFFFF, alpha: (0.07, 0.07)),
         gridMajor: ThemeColor(0x000000, 0xFFFFFF, alpha: (0.16, 0.16)),
         axisX: ThemeColor(0xD12F1B, 0xFF6B5E),
