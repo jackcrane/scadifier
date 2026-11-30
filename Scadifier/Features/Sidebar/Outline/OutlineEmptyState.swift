@@ -5,6 +5,8 @@ struct OutlineEmptyState: View {
     let symbol: String
     let title: String
     let message: String
+    /// An example, set apart under the message.
+    var code: AttributedString?
     var actionTitle: String?
     var action: () -> Void = {}
 
@@ -21,6 +23,18 @@ struct OutlineEmptyState: View {
             Text(message)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
+            if let code {
+                Text(code)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(EditorTheme.scadifier.background.color, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7).strokeBorder(.primary.opacity(0.12))
+                    }
+                    .padding(.top, 4)
+            }
             if let actionTitle {
                 Button(actionTitle, action: action)
                     .controlSize(.small)

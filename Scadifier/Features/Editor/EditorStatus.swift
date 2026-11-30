@@ -20,4 +20,13 @@ final class EditorStatus {
     var unplaced: [CompilerDiagnostic] = []
     /// Everything wrong with the file, in the order the Errors panel lists it.
     var problems: [Problem] = []
+    /// What the last check's `echo()` calls printed, for the Logs panel.
+    var logs: [LogEntry] = []
+    /// An `echo` whose entry the Logs panel is asked to show.
+    var logReveal: LogReveal?
+    /// The last request the panel has answered.
+    @ObservationIgnored var answeredReveal: LogReveal.ID?
+
+    /// Whether there is a request still to be answered.
+    var isRevealPending: Bool { logReveal.map { $0.id != answeredReveal } ?? false }
 }

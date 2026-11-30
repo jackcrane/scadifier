@@ -326,6 +326,13 @@ final class CodeTextView: NSTextView {
         let point = convert(event.locationInWindow, from: nil)
         editor?.dismissPopups()
         if editor?.expandFold(at: point) == true { return }
+        // ⌘-click on an `echo` goes to what it printed.
+        if event.clickCount == 1,
+            event.modifierFlags.intersection([.shift, .command, .option, .control]) == .command,
+            editor?.revealLog(at: point) == true
+        {
+            return
+        }
         // `super` tracks the pointer until release; move the line band before that.
         if let editor, event.clickCount == 1,
             event.modifierFlags.intersection([.shift, .command, .option, .control]).isEmpty

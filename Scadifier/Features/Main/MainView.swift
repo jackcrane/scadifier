@@ -70,6 +70,12 @@ struct MainView: View {
                 tabsWidth: max(0, detail.maxX - max(detail.minX, 150))
             )
         )
+        .onChange(of: tab.editor.status.logReveal) {
+            // Not for one already answered, seen again on coming back to its file.
+            guard tab.editor.status.isRevealPending else { return }
+            sidebarTab = .logs
+            columnVisibility = .all
+        }
         .onChange(of: tabSize, initial: true) {
             workspace.use(tabSize: tabSize)
         }

@@ -72,7 +72,7 @@ struct OpenSCADBackendTests {
     }
 
     @Test func reportsRealDiagnostics() async throws {
-        let found = try await backend.check(source: "cube(1);\ncubee(2);\n", directory: nil)
+        let found = try await backend.check(source: "cube(1);\ncubee(2);\n", directory: nil).diagnostics
         #expect(found.count == 1)
         #expect(found.first?.line == 2)
         #expect(found.first?.otherFile == nil)
@@ -80,14 +80,44 @@ struct OpenSCADBackendTests {
 
     @Test func reportsParserErrorsAndCleanFiles() async throws {
         let broken = try await backend.check(source: "cube([1,2,3)\n", directory: nil)
-        #expect(broken.first?.severity == .error)
-        #expect(try await backend.check(source: "cube(1);\n", directory: nil).isEmpty)
+        #expect(broken.diagnostics.first?.severity == .error)
+        #expect(try await backend.check(source: "cube(1);\n", directory: nil) == CompilerReport())
+    }
+
+    @Test func returnsEchoes() async throws {
+        let report = try await backend.check(source: "echo(\"hi\");\necho(1 + 1);\n", directory: nil)
+        #expect(report.echoes.map(\.line) == [1, 2])
+        #expect(report.echoes.map(\.plainText) == ["hi", "2"])
+    }
+
+    @Test func echoesAreNamedAfterTheirArguments() async throws {
+        let source = "w = 10; // echo(0)\necho(\"Width:\", w, size = [w, 2],\n  \"a, b\");\necho();\n"
+        let echoes = try await backend.check(source: source, directory: nil).echoes
+        #expect(echoes.map(\.line) == [2, 4])
+        #expect(echoes.first?.values.map(\.label) == ["Width", "size", nil])
+        #expect(echoes.first?.values.map(\.text) == ["10", "[10, 2]", "a, b"])
+        #expect(echoes.last?.values.isEmpty == true)
+    }
+
+    @Test func stringsPairOffAsNameAndValue() async throws {
+        let source = "echo(\"hi\", \"HI\", \"odd\");\necho(\"kept\", a = 1);\n"
+        let echoes = try await backend.check(source: source, directory: nil).echoes
+        #expect(echoes.map(\.plainText) == ["hi: HI, odd", "kept, a: 1"])
+    }
+
+    @Test func findsTheEchoAtAnOffset() {
+        let source = "cube(1);\necho(1, echo(2) 3);"
+        let at = { (offset: Int) in EchoInstrumentation.call(at: offset, in: source) }
+        #expect(at(0) == nil)
+        #expect(at(9) == 0)
+        #expect(at(18) == 1)
+        #expect(at(source.count - 1) == nil)
     }
 
     @Test func handlesLargeInputAndOutput() async throws {
         let source = String(repeating: "cubee();\n", count: 20_000)
         let found = try await backend.check(source: source, directory: nil)
-        #expect(!found.isEmpty)
+        #expect(!found.diagnostics.isEmpty)
     }
 
     @Test func cancellationStopsARunningCheck() async throws {

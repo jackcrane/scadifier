@@ -48,7 +48,11 @@ struct SidebarView: View {
                 selection = .ai
                 Task { await agent.askToFix(problems) }
             }
-        case .logs: LogsSidebarView()
+        case .logs:
+            LogsSidebarView(status: editor.status) { line in
+                showEditor()
+                editor.jump(toLine: line)
+            }
         case .git: GitSidebarView()
         case .ai: AISidebarView(model: agent)
         }

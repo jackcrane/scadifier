@@ -11,10 +11,11 @@ nonisolated struct OpenSCADBackend: CompilerBackend {
     var name: String { "OpenSCAD" }
 
     @concurrent
-    func check(source: String, directory: URL?) async throws -> [CompilerDiagnostic] {
+    func check(source: String, directory: URL?) async throws -> CompilerReport {
+        let (instrumented, calls) = EchoInstrumentation.instrument(source)
         let outcome = try await OpenSCADProcess(executable: executable, timeout: timeout).run(
             ["-o", "/dev/null", "--export-format", "csg", "-"],
-            source: source,
+            source: instrumented,
             directory: directory
         )
         let found = OpenSCADOutputParser.parse(outcome.log)
@@ -28,6 +29,9 @@ nonisolated struct OpenSCADBackend: CompilerBackend {
                 errorDescription: reason ?? "The compiler exited with status \(outcome.status)."
             )
         }
-        return found
+        return CompilerReport(
+            diagnostics: found,
+            echoes: OpenSCADOutputParser.echoes(in: outcome.log).map { LogEntry($0, calls: calls) }
+        )
     }
 }

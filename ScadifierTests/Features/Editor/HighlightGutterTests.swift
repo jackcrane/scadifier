@@ -200,7 +200,7 @@ nonisolated private struct WarningCompiler: CompilerBackend {
     var name: String { "Stub" }
 
     @concurrent
-    func check(source: String, directory: URL?) async throws -> [CompilerDiagnostic] {
-        [CompilerDiagnostic(line: 2, severity: .warning, message: "bad line")]
+    func check(source: String, directory: URL?) async throws -> CompilerReport {
+        CompilerReport(diagnostics: [CompilerDiagnostic(line: 2, severity: .warning, message: "bad line")])
     }
 }

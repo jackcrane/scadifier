@@ -47,6 +47,13 @@ nonisolated enum OpenSCADOutputParser {
         return result
     }
 
+    /// What follows `ECHO: ` on each such line.
+    static func echoes(in output: String) -> [String] {
+        // The latest are kept: a long loop can print far more than can be read.
+        output.split(whereSeparator: \.isNewline).compactMap { strip($0, "ECHO: ") }.suffix(1000)
+            .map(String.init)
+    }
+
     private static func strip(_ line: Substring, _ prefix: String) -> Substring? {
         line.hasPrefix(prefix) ? line.dropFirst(prefix.count) : nil
     }

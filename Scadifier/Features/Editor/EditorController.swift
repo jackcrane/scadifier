@@ -590,7 +590,10 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
 
     private func compilerChanged() {
         status.compiler = compiler == nil ? .unavailable : .waiting
-        if compiler == nil { setCompilerDiagnostics([]) }
+        if compiler == nil {
+            status.logs = []
+            setCompilerDiagnostics([])
+        }
         scheduleCheck(after: .milliseconds(50))
     }
 
@@ -605,10 +608,12 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
                 guard let self, requested == self.version else { return }
                 self.status.compiler = .checking
                 let source = self.textStorage.mutableString.copy() as! String
-                let reports = try await compiler.check(source: source, directory: nil)
+                let report = try await compiler.check(source: source, directory: nil)
                 // Results for text that has since changed are discarded.
                 guard requested == self.version, !Task.isCancelled else { return }
                 self.status.compiler = .finished
+                if self.status.logs != report.echoes { self.status.logs = report.echoes }
+                let reports = report.diagnostics
                 self.status.unplaced = reports.filter { $0.line == nil || $0.otherFile != nil }
                 self.setCompilerDiagnostics(
                     DiagnosticPlacement.place(reports, in: self.textStorage.mutableString, lines: self.lines)
@@ -618,6 +623,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
                 guard let self, requested == self.version else { return }
                 self.status.compiler = .failed(error.localizedDescription)
                 self.status.unplaced = []
+                self.status.logs = []
                 self.setCompilerDiagnostics([])
             }
         }
@@ -682,6 +688,33 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         select(target)
     }
 
+    /// The number of the `echo` call the character at `offset` is part of.
+    func echoCall(at offset: Int) -> Int? {
+        let before = textStorage.mutableString.substring(to: min(offset, textStorage.length))
+        return EchoInstrumentation.call(at: before.unicodeScalars.count, in: text)
+    }
+
+    /// Asks the Logs panel for what the `echo` drawn under `point` printed. False
+    /// if there is no `echo` there.
+    func revealLog(at point: NSPoint) -> Bool {
+        guard let offset = characterOffset(at: point), let number = echoCall(at: offset) else { return false }
+        status.logReveal = LogReveal(number: number)
+        return true
+    }
+
+    /// Selects a one-based line and brings it into view, if the file still has it.
+    func jump(toLine line: Int) {
+        guard line >= 1, line <= lines.lineCount else { return }
+        let offset = lines.start(ofLine: line - 1)
+        reveal(offset)
+        textView.window?.makeFirstResponder(textView)
+        let content = lines.contentRange(ofLine: line - 1)
+        textView.setSelectedRange(content)
+        center(line: line - 1)
+        textView.showFindIndicator(for: content)
+        dismissPopups()
+    }
+
     /// Puts the caret on a listed problem, if it is on a line of this file.
     func select(_ problem: Problem) {
         guard let range = problem.range, NSMaxRange(range) <= textStorage.length else { return }
@@ -737,16 +770,20 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
 
     /// The documented thing drawn under `point`, in the text view's coordinates.
     private func target(at point: NSPoint) -> HoverTarget? {
-        guard let tree = currentTree, textStorage.length > 0,
-            let container = textView.textContainer
-        else { return nil }
+        guard let tree = currentTree, let offset = characterOffset(at: point) else { return nil }
+        return HoverTarget.at(offset, in: textStorage.mutableString, tree: tree)
+    }
+
+    /// The character drawn under `point`, if any.
+    private func characterOffset(at point: NSPoint) -> Int? {
+        guard textStorage.length > 0, let container = textView.textContainer else { return nil }
         let origin = textView.textContainerOrigin
         let inContainer = NSPoint(x: point.x - origin.x, y: point.y - origin.y)
         let glyph = layoutManager.glyphIndex(for: inContainer, in: container)
         let offset = layoutManager.characterIndexForGlyph(at: glyph)
         // The nearest glyph may be far away, past the end of a line.
         guard rect(forCharacterAt: offset)?.contains(point) == true else { return nil }
-        return HoverTarget.at(offset, in: textStorage.mutableString, tree: tree)
+        return offset
     }
 
     private func hoverDocumentation(at point: NSPoint?) {

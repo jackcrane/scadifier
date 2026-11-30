@@ -231,6 +231,9 @@
     "Copy" : {
 
     },
+    "Copy All" : {
+
+    },
     "Cube size" : {
 
     },
@@ -383,10 +386,16 @@
     "Grid and Axes" : {
 
     },
+    "Haiku is not available." : {
+
+    },
     "Hidden Lines" : {
 
     },
     "Hide Sidebar" : {
+
+    },
+    "Highlight line %lld" : {
 
     },
     "History" : {
@@ -436,9 +445,6 @@
 
     },
     "Logged out on this Mac, but the server couldn't be told to end the session." : {
-
-    },
-    "Logs" : {
 
     },
     "Looked up “%@”" : {
@@ -517,6 +523,9 @@
 
     },
     "Not met" : {
+
+    },
+    "Nothing" : {
 
     },
     "Nothing archived." : {
@@ -706,6 +715,9 @@
 
     },
     "Show Sidebar" : {
+
+    },
+    "Show This echo() in Logs" : {
 
     },
     "Show tool details" : {

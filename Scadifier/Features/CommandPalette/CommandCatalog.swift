@@ -197,6 +197,13 @@ struct CommandCatalog {
                 }
             )
         }
+        if let number = editor.echoCall(at: editor.textView.selectedRange().location) {
+            result.append(
+                command("editor.showLog", "Show This echo() in Logs", "Editor", keywords: "output reveal") {
+                    editor.status.logReveal = LogReveal(number: number)
+                }
+            )
+        }
         result += [
             edit("editor.comment", "Toggle Comment", shortcut: "⌘/") { $0.toggleLineComment(nil) },
             edit("editor.right", "Shift Right", keywords: "indent", shortcut: "⌘]") {

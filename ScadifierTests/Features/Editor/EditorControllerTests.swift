@@ -79,12 +79,13 @@ nonisolated private struct StubCompiler: CompilerBackend {
 
     /// Warns about every line containing `bad`, slowly if the text says `slow`.
     @concurrent
-    func check(source: String, directory: URL?) async throws -> [CompilerDiagnostic] {
+    func check(source: String, directory: URL?) async throws -> CompilerReport {
         if source.contains("slow") { try await Task.sleep(for: .milliseconds(300)) }
-        return source.components(separatedBy: "\n").enumerated().compactMap { index, line in
+        let found = source.components(separatedBy: "\n").enumerated().compactMap { index, line in
             line.contains("bad")
                 ? CompilerDiagnostic(line: index + 1, severity: .warning, message: "bad line") : nil
         }
+        return CompilerReport(diagnostics: found)
     }
 }
 

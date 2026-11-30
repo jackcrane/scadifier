@@ -106,6 +106,14 @@ Clicking one goes to its line. Fix with AI sends the list to the assistant; the
 sparkles beside an entry send just that one. Its context menu can copy it. These
 always use Haiku, whichever model is picked for new conversations.
 
+### Logs
+
+The sidebar's Logs panel shows what the file's `echo()` calls print, as of the
+last check. Each entry names its values and shows its line, which clicking it highlights.
+⌘-clicking an `echo` in the editor goes the other way, to its first entry. OpenSCAD does not
+report either, so the checked copy of the file passes each `echo` a numbering
+argument first (`Core/Diagnostics/EchoInstrumentation.swift`).
+
 ### Account
 
 Settings ▸ Account ▸ Log In… shows the web app in [`api/`](api/README.md) in a
