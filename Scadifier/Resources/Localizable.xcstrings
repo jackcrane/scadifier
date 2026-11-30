@@ -171,6 +171,9 @@
     "Checking" : {
 
     },
+    "Choose a file in the Outline." : {
+
+    },
     "Choose…" : {
 
     },
@@ -193,6 +196,9 @@
 
     },
     "Close %@" : {
+
+    },
+    "Close Folder" : {
 
     },
     "Close it first, or save under another name." : {
@@ -232,6 +238,9 @@
 
     },
     "Copy All" : {
+
+    },
+    "Create" : {
 
     },
     "Cube size" : {
@@ -374,6 +383,9 @@
     "Git" : {
 
     },
+    "Go to File" : {
+
+    },
     "Go to Next Error" : {
 
     },
@@ -453,6 +465,9 @@
     "macOS won't let Scadifier run this build, so the bundled one is used." : {
 
     },
+    "Make a folder for several files" : {
+
+    },
     "Mark Up the Model" : {
 
     },
@@ -492,6 +507,15 @@
     "New conversation" : {
 
     },
+    "New File" : {
+
+    },
+    "New Project" : {
+
+    },
+    "New Project…" : {
+
+    },
     "New Tab" : {
 
     },
@@ -510,10 +534,16 @@
     "No conversations yet." : {
 
     },
+    "No File Open" : {
+
+    },
     "No matching commands" : {
 
     },
     "Not finished yet" : {
+
+    },
+    "Not found" : {
 
     },
     "Not logged in" : {
@@ -535,6 +565,27 @@
 
     },
     "Nothing to show" : {
+
+    },
+    "Only the first %lld files are listed." : {
+
+    },
+    "Open (⌘O)" : {
+
+    },
+    "Open a file or a project folder" : {
+
+    },
+    "Open a file to use the assistant" : {
+
+    },
+    "Open Folder" : {
+
+    },
+    "Open Folder (⇧⌘O)" : {
+
+    },
+    "Open Folder…" : {
 
     },
     "Open Recent" : {
@@ -591,10 +642,16 @@
     "Progress" : {
 
     },
+    "Project Name:" : {
+
+    },
     "Put the code back as it was before the last run" : {
 
     },
     "Read %@" : {
+
+    },
+    "Recent" : {
 
     },
     "Redo" : {
@@ -607,6 +664,9 @@
 
     },
     "Remove" : {
+
+    },
+    "Remove from Recent" : {
 
     },
     "Remove Markup" : {
@@ -708,6 +768,9 @@
     "Show estimated cost" : {
 
     },
+    "Show in Finder" : {
+
+    },
     "Show Next File" : {
 
     },
@@ -723,6 +786,9 @@
     "Show tool details" : {
 
     },
+    "Show Welcome Window" : {
+
+    },
     "Sidebar" : {
 
     },
@@ -733,6 +799,9 @@
 
     },
     "Slice Only" : {
+
+    },
+    "Start a single .scad file" : {
 
     },
     "Status:" : {
@@ -864,6 +933,9 @@
     "Untitled %lld" : {
 
     },
+    "Untitled Project" : {
+
+    },
     "Unverified" : {
 
     },
@@ -871,6 +943,9 @@
 
     },
     "Use Bundled" : {
+
+    },
+    "Version %@" : {
 
     },
     "View" : {
@@ -892,6 +967,9 @@
 
     },
     "Warning" : {
+
+    },
+    "Welcome to Scadifier" : {
 
     },
     "Went back to a checkpoint" : {
