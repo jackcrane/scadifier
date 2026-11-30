@@ -3,14 +3,20 @@ import SwiftUI
 /// Root view of the main window: sidebar, editor pane, and viewer pane, left to right.
 struct MainView: View {
     @State private var workspace = Workspace()
+    @State private var palette = CommandPalette()
+    @State private var columnVisibility = NavigationSplitViewVisibility.automatic
+    // Each window remembers its own tab.
+    @SceneStorage("sidebarTab") private var sidebarTab = SidebarTab.outline
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @AppStorage(PreferenceKey.compilerPath) private var compilerPath = ""
     @AppStorage(PreferenceKey.tabSize) private var tabSize = TabSize.standard
     /// Where the panes are across the window, which the tabs above them follow.
     @State private var detail = CGRect(x: 220, y: 0, width: 600, height: 0)
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView(outline: tab.editor.outline, agent: workspace.agent)
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            SidebarView(selection: $sidebarTab, outline: tab.editor.outline, agent: workspace.agent)
                 // Wide enough to hold a conversation.
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
         } detail: {
@@ -35,6 +41,18 @@ struct MainView: View {
         .frame(minWidth: 820, minHeight: 450)
         .focusedSceneValue(\.viewer, tab.viewer)
         .focusedSceneValue(\.viewport, tab.viewer.view)
+        .focusedSceneValue(\.commandPalette, palette)
+        .onAppear {
+            palette.commands = {
+                CommandCatalog(
+                    workspace: workspace,
+                    sidebarTab: $sidebarTab,
+                    columnVisibility: $columnVisibility,
+                    openWindow: openWindow,
+                    openSettings: openSettings
+                ).commands
+            }
+        }
         .background(
             WindowGuard(
                 workspace: workspace,

@@ -36,6 +36,13 @@ Vendor/          Pinned Tree-sitter runtime and OpenSCAD grammar
 Config/         Build settings (.xcconfig), Info.plist, entitlements
 ```
 
+## Command palette
+
+⇧⌘P (View ▸ Command Palette…) searches the app's commands: sidebar panels, files,
+viewport and render styles, evaluation, editing, the assistant and appearance.
+Typing also finds open and recent files and the file's own definitions. New menu
+commands belong in `Features/CommandPalette/CommandCatalog.swift` too.
+
 ## Files
 
 Each window holds several `.scad` files, as tabs in the title bar. The File menu

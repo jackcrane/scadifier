@@ -2,10 +2,9 @@ import SwiftUI
 
 /// Left column of the main window: a tab bar over the selected panel.
 struct SidebarView: View {
+    @Binding var selection: SidebarTab
     let outline: OutlineModel
     let agent: AgentModel
-    // Each window remembers its own tab.
-    @SceneStorage("sidebarTab") private var selection = SidebarTab.outline
 
     var body: some View {
         panel
@@ -47,6 +46,7 @@ struct SidebarView: View {
 
 #Preview {
     SidebarView(
+        selection: .constant(.outline),
         outline: OutlineModel(),
         agent: AgentModel(project: EditorController(text: SampleDocument.text))
     )

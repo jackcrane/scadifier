@@ -13,6 +13,12 @@
     "· Unverified" : {
 
     },
+    "“%@” is open in another tab." : {
+
+    },
+    "“%@” was changed by another application." : {
+
+    },
     "%@ %@ %@" : {
       "localizations" : {
         "en" : {
@@ -22,6 +28,9 @@
           }
         }
       }
+    },
+    "%@ couldn't be read." : {
+
     },
     "%@ is not a picture or a PDF." : {
 
@@ -101,6 +110,9 @@
     "Answer" : {
 
     },
+    "Appearance" : {
+
+    },
     "Appearance:" : {
 
     },
@@ -165,7 +177,37 @@
     "Clear filter" : {
 
     },
+    "Clear Markup" : {
+
+    },
+    "Clear Menu" : {
+
+    },
+    "Clear Recent Files" : {
+
+    },
+    "Close" : {
+
+    },
+    "Close %@" : {
+
+    },
+    "Close it first, or save under another name." : {
+
+    },
+    "Close Tab" : {
+
+    },
+    "Close Window" : {
+
+    },
     "Collapse %@" : {
+
+    },
+    "Command" : {
+
+    },
+    "Command Palette…" : {
 
     },
     "Compiled the model" : {
@@ -223,6 +265,12 @@
     "Dimensions" : {
 
     },
+    "Do you want to save the changes to “%@”?" : {
+
+    },
+    "Don't Save" : {
+
+    },
     "Done" : {
 
     },
@@ -232,7 +280,13 @@
     "Draw on the model, then send it to the assistant." : {
 
     },
+    "Drop to attach" : {
+
+    },
     "Earlier" : {
+
+    },
+    "Edited" : {
 
     },
     "Edited %@ (+%lld −%lld)" : {
@@ -266,7 +320,19 @@
     "Expand %@" : {
 
     },
+    "File" : {
+
+    },
     "Filter" : {
+
+    },
+    "Find and Replace…" : {
+
+    },
+    "Find…" : {
+
+    },
+    "Finish Markup" : {
 
     },
     "Finishing" : {
@@ -284,10 +350,22 @@
     "Git" : {
 
     },
+    "Go to Next Error" : {
+
+    },
+    "Go to Next Warning" : {
+
+    },
+    "Go to Symbol" : {
+
+    },
     "Grid and Axes" : {
 
     },
     "Hidden Lines" : {
+
+    },
+    "Hide Sidebar" : {
 
     },
     "History" : {
@@ -342,7 +420,7 @@
     "macOS won't let Scadifier run this build, so the bundled one is used." : {
 
     },
-    "Mark up the model" : {
+    "Mark Up the Model" : {
 
     },
     "Measured geometry" : {
@@ -369,10 +447,22 @@
     "Move Line Up" : {
 
     },
+    "New" : {
+
+    },
+    "New (⌘N)" : {
+
+    },
     "New Chat" : {
 
     },
     "New conversation" : {
+
+    },
+    "New Tab" : {
+
+    },
+    "New Window" : {
 
     },
     "No compiler — nothing to preview" : {
@@ -385,6 +475,9 @@
 
     },
     "No conversations yet." : {
+
+    },
+    "No matching commands" : {
 
     },
     "Not finished yet" : {
@@ -408,7 +501,13 @@
     "Nothing to show" : {
 
     },
+    "Open Recent" : {
+
+    },
     "Open Settings…" : {
+
+    },
+    "Open…" : {
 
     },
     "OpenSCAD documentation" : {
@@ -462,6 +561,9 @@
     "Read %@" : {
 
     },
+    "Redo" : {
+
+    },
     "Refining…" : {
 
     },
@@ -510,6 +612,21 @@
     "Running on %@" : {
 
     },
+    "Save" : {
+
+    },
+    "Save Anyway" : {
+
+    },
+    "Save As…" : {
+
+    },
+    "Saving replaces those changes with what is here." : {
+
+    },
+    "Scadifier" : {
+
+    },
     "Search" : {
 
     },
@@ -523,6 +640,9 @@
 
     },
     "Send Markup" : {
+
+    },
+    "Settings…" : {
 
     },
     "Shaded" : {
@@ -540,13 +660,31 @@
     "Shift Right" : {
 
     },
+    "Show %@" : {
+
+    },
     "Show archived" : {
+
+    },
+    "Show Completions" : {
 
     },
     "Show estimated cost" : {
 
     },
+    "Show Next File" : {
+
+    },
+    "Show Previous File" : {
+
+    },
+    "Show Sidebar" : {
+
+    },
     "Show tool details" : {
+
+    },
+    "Sidebar" : {
 
     },
     "Skip" : {
@@ -580,6 +718,9 @@
 
     },
     "Submit" : {
+
+    },
+    "Switch to File" : {
 
     },
     "Syntax" : {
@@ -621,6 +762,9 @@
     "The server answered with error %lld." : {
 
     },
+    "This chat is from a different file" : {
+
+    },
     "This conversation is full. Start a new one." : {
 
     },
@@ -639,6 +783,12 @@
     "Toggle Comment" : {
 
     },
+    "Toggle Fold on Current Line" : {
+
+    },
+    "Toggle Highlight on Current Line" : {
+
+    },
     "Too thin to measure" : {
 
     },
@@ -648,13 +798,28 @@
     "Turn On Pen" : {
 
     },
+    "Type a command" : {
+
+    },
     "Unarchive" : {
+
+    },
+    "Undo" : {
+
+    },
+    "Undo Last Run" : {
 
     },
     "Undo run" : {
 
     },
     "Unpin" : {
+
+    },
+    "Untitled" : {
+
+    },
+    "Untitled %lld" : {
 
     },
     "Unverified" : {
@@ -703,6 +868,9 @@
 
     },
     "You decide" : {
+
+    },
+    "Your changes will be lost if you don't save them." : {
 
     },
     "Your markup" : {

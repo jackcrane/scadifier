@@ -5,12 +5,16 @@ struct AppCommands: Commands {
     @FocusedValue(\.viewer) private var viewer
     @FocusedValue(\.viewport) private var viewport
     @FocusedValue(\.sidebarTab) private var sidebarTab
+    @FocusedValue(\.commandPalette) private var commandPalette
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         SidebarCommands()
         ToolbarCommands()
         CommandGroup(after: .sidebar) {
+            Button("Command Palette…") { commandPalette?.toggle(over: Workspace.key?.window) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(commandPalette == nil)
             Button("AI Assistant") {
                 guard let sidebarTab else { return }
                 sidebarTab.wrappedValue = sidebarTab.wrappedValue == .ai ? .outline : .ai
@@ -94,4 +98,6 @@ extension FocusedValues {
     @Entry var viewport: ModelView?
     /// The sidebar tab of the frontmost window.
     @Entry var sidebarTab: Binding<SidebarTab>?
+    /// The command palette of the frontmost window.
+    @Entry var commandPalette: CommandPalette?
 }

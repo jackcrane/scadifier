@@ -18,15 +18,18 @@ nonisolated enum RenderStyle: String, CaseIterable, Identifiable, Sendable {
 
     var id: Self { self }
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringKey { LocalizedStringKey(name) }
+
+    /// The title as plain text, for searching.
+    var name: String {
         switch self {
-        case .shadedWithEdges: "Shaded with Edges"
-        case .shaded: "Shaded"
-        case .outline: "Outline"
-        case .hiddenLines: "Hidden Lines"
-        case .wireframe: "Wireframe"
-        case .xray: "X-Ray"
-        case .overhangs: "Overhangs"
+        case .shadedWithEdges: String(localized: "Shaded with Edges")
+        case .shaded: String(localized: "Shaded")
+        case .outline: String(localized: "Outline")
+        case .hiddenLines: String(localized: "Hidden Lines")
+        case .wireframe: String(localized: "Wireframe")
+        case .xray: String(localized: "X-Ray")
+        case .overhangs: String(localized: "Overhangs")
         }
     }
 }
