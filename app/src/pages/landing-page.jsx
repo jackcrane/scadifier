@@ -7,32 +7,32 @@ import React, {
 import styles from "./landing-page.module.css";
 
 const taglines = ["fast", "fun", "fluid", "native", "agentic", "best"];
+const LAST = taglines.length - 1;
 
-// How long each word sits in the spotlight before the stack moves.
-const HOLD_MS = 1000;
+// Time per typed letter.
+const TYPE_MS = 70;
 
-// How long to wait after the last word arrives before fading the older words,
+// Pause before a word's first letter appears, after the stack has shifted.
+const BEFORE_TYPE_MS = 500;
+
+// How long a fully typed word sits in the spotlight before the stack shifts.
+const AFTER_TYPE_MS = 1000;
+
+// How long to wait after the last word is typed before fading the older words,
 // shrinking the underline, and recoloring it.
 const SETTLE_MS = 1000;
 
 // Geometry, in em of the word's own font size (all words share one size, so
 // every pose lines up exactly with the others).
-const ENTER_RISE = 0.6; // new words start this far below the underline
 const STACK_BASE = 0.45; // lift of the first word that has left the spotlight
 const STACK_STEP = 0.55; // extra lift for each older word
 const STACK_SCALE = 0.65; // older words shrink to this size
 
 const ACCENT = "#ff8c00";
 
-// Where a word belongs for a given depth:
-//   -1 = about to enter from below
-//    0 = the spotlight word
-//   1+ = older words, stacked upward and fading out
+// Where a word belongs for a given depth: 0 is the spotlight, 1+ are older
+// words stacked upward and fading out.
 const poseFor = (depth, faded) => {
-  if (depth < 0) {
-    return { transform: `translateY(${ENTER_RISE}em)`, opacity: 0 };
-  }
-
   if (depth === 0) {
     return { transform: "translateY(0em) scale(1)", opacity: 1 };
   }
@@ -43,47 +43,47 @@ const poseFor = (depth, faded) => {
   };
 };
 
-const Word = ({ text, depth, faded }) => {
-  const ref = useRef(null);
-  const [mounted, setMounted] = useState(false);
-
-  // A new word first paints in its entry pose, then is moved to its slot. The
-  // forced style read makes the browser commit that pose before the change,
-  // so the CSS transition actually runs.
-  useLayoutEffect(() => {
-    ref.current.getBoundingClientRect();
-    setMounted(true);
-  }, []);
-
-  return (
-    <span
-      ref={ref}
-      className={styles.word}
-      style={poseFor(mounted ? depth : -1, faded)}
-      aria-hidden={depth !== 0 || undefined}
-    >
-      {text}
-    </span>
-  );
-};
+const Word = ({ text, depth, faded }) => (
+  <span
+    className={styles.word}
+    style={poseFor(depth, faded)}
+    aria-hidden={depth !== 0 || undefined}
+  >
+    {text}
+  </span>
+);
 
 export const LandingPage = () => {
+  // Which word is in the spotlight, and how many of its letters are typed.
   const [current, setCurrent] = useState(0);
+  const [typed, setTyped] = useState(0);
   const [settled, setSettled] = useState(false);
   const [fitWidth, setFitWidth] = useState(null);
   const [tailShift, setTailShift] = useState(null);
   const swapperRef = useRef(null);
   const tailRef = useRef(null);
 
-  const done = current === taglines.length - 1;
+  const word = taglines[current];
+  const done = current === LAST && typed === word.length;
 
+  // Each word waits before its first letter, types one letter at a time, then
+  // sits fully typed before the stack shifts and the next word begins.
   useEffect(() => {
-    if (done) return;
+    let timer;
 
-    const timer = setTimeout(() => setCurrent((value) => value + 1), HOLD_MS);
+    if (typed === 0) {
+      timer = setTimeout(() => setTyped(1), BEFORE_TYPE_MS);
+    } else if (typed < word.length) {
+      timer = setTimeout(() => setTyped((value) => value + 1), TYPE_MS);
+    } else if (current < LAST) {
+      timer = setTimeout(() => {
+        setCurrent((value) => value + 1);
+        setTyped(0);
+      }, AFTER_TYPE_MS);
+    }
 
     return () => clearTimeout(timer);
-  }, [current, done]);
+  }, [current, typed, word]);
 
   useEffect(() => {
     if (!done) return;
@@ -134,14 +134,18 @@ export const LandingPage = () => {
                 borderBottomColor: settled ? ACCENT : undefined,
               }}
             />
-            {taglines.slice(0, current + 1).map((word, index) => (
-              <Word
-                key={index}
-                text={word}
-                depth={current - index}
-                faded={settled}
-              />
-            ))}
+            {taglines.slice(0, current + 1).map((text, index) => {
+              const isSpotlight = index === current;
+
+              return (
+                <Word
+                  key={index}
+                  text={isSpotlight ? text.slice(0, typed) : text}
+                  depth={current - index}
+                  faded={settled}
+                />
+              );
+            })}
           </span>{" "}
           <span
             ref={tailRef}
