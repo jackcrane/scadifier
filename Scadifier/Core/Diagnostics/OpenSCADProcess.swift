@@ -12,13 +12,22 @@ nonisolated struct OpenSCADProcess: Sendable {
     var executable: URL
     var timeout: Duration
 
+    /// The sandbox grants a file opened on its own, not the folder around it, and
+    /// OpenSCAD fails outright when started in a folder it may not read.
+    static func canRead(_ directory: URL) -> Bool {
+        guard let stream = opendir(directory.path) else { return false }
+        closedir(stream)
+        return true
+    }
+
     /// Throws `CancellationError`, stopping the process, if the task is cancelled.
     @concurrent
     func run(_ arguments: [String], source: String, directory: URL?) async throws -> Outcome {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
-        process.currentDirectoryURL = directory ?? FileManager.default.temporaryDirectory
+        process.currentDirectoryURL =
+            directory.flatMap { Self.canRead($0) ? $0 : nil } ?? FileManager.default.temporaryDirectory
 
         let input = Pipe()
         let errors = Pipe()

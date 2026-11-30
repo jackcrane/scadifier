@@ -237,6 +237,16 @@ final class Workspace {
         }
     }
 
+    /// Catches up with what other applications wrote while the window was away.
+    private func syncWithDisk() {
+        var reloaded = false
+        for tab in tabs where tab.reloadIfChanged() {
+            reloaded = true
+        }
+        if reloaded { filesChanged() }
+        rescanProject()
+    }
+
     // MARK: Files
 
     private static var fileTypes: [UTType] {
@@ -420,7 +430,7 @@ final class Workspace {
     }
 
     func becameFrontmost() {
-        rescanProject()
+        syncWithDisk()
         guard Self.all.last !== self else { return }
         Self.all.removeAll { $0 === self }
         Self.all.append(self)

@@ -34,14 +34,28 @@ extension EditorController: AgentProject {
 
     /// One undo step, with what changed flashed.
     func replaceProject(with new: String) {
+        guard let inserted = replaceChanged(with: new) else { return }
+        textView.scrollRangeToVisible(inserted)
+        if inserted.length > 0, textView.window != nil { textView.showFindIndicator(for: inserted) }
+    }
+
+    /// Takes the file as something else wrote it, as one undo step, leaving the
+    /// view where it is.
+    func reload(_ new: String) {
+        _ = replaceChanged(with: new)
+    }
+
+    /// Replaces only the stretch that differs, and says where that now is; `nil` if
+    /// nothing was changed.
+    private func replaceChanged(with new: String) -> NSRange? {
         let change = ProjectText.change(from: text, to: new)
         guard change.range.length > 0 || !change.replacement.isEmpty, let storage = textView.textStorage
-        else { return }
+        else { return nil }
         folding.collapsed.forEach(expand)
         dismissPopups()
         textView.breakUndoCoalescing()
         guard textView.shouldChangeText(in: change.range, replacementString: change.replacement) else {
-            return
+            return nil
         }
         storage.replaceCharacters(
             in: change.range,
@@ -49,11 +63,6 @@ extension EditorController: AgentProject {
         )
         textView.didChangeText()
         textView.breakUndoCoalescing()
-        let inserted = NSRange(
-            location: change.range.location,
-            length: (change.replacement as NSString).length
-        )
-        textView.scrollRangeToVisible(inserted)
-        if inserted.length > 0, textView.window != nil { textView.showFindIndicator(for: inserted) }
+        return NSRange(location: change.range.location, length: (change.replacement as NSString).length)
     }
 }

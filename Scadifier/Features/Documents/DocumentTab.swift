@@ -110,6 +110,21 @@ final class DocumentTab: Identifiable {
         return now != savedDate
     }
 
+    /// Reads the file again if something else has written it and there are no
+    /// changes here to lose. `true` if the text is now different.
+    func reloadIfChanged() -> Bool {
+        // One with changes keeps them, and is asked about when it is saved.
+        guard !isEdited, changedOnDisk, let url else { return false }
+        let date = Self.modificationDate(of: url)
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return false }
+        savedDate = date
+        guard !editor.matches(text) else { return false }
+        // First, so that the new text does not count as an edit.
+        savedText = text
+        editor.reload(text)
+        return true
+    }
+
     func isFile(at other: URL) -> Bool {
         url.map { FileIdentity.path(of: $0) == FileIdentity.path(of: other) } ?? false
     }

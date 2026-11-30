@@ -47,7 +47,9 @@ commands belong in `Features/CommandPalette/CommandCatalog.swift` too.
 
 Each window holds several `.scad` files, as tabs in the title bar. The File menu
 has New (⌘N), New Window (⇧⌘N), Open (⌘O), Open Recent, Close (⌘W), Save (⌘S)
-and Save As (⇧⌘S); ⌃Tab moves between tabs. Double-clicking a tab saves a new file,
+and Save As (⇧⌘S); ⌃Tab moves between tabs. Coming back to a window reloads any
+tab whose file another application has written, unless the tab has unsaved changes;
+saving one of those asks first. Double-clicking a tab saves a new file,
 or renames a saved one, which keeps its conversations.
 
 An assistant conversation belongs to the file it was first used on. While another
@@ -63,6 +65,7 @@ declares. `include`, `use` and `import` paths start from the file's own folder, 
 in OpenSCAD, and from the project folder for a file not saved yet. They read
 what is on disk, so save a file for others to see its changes. Library folders
 outside the project are not read, and the assistant edits only the file in front.
+A file opened without its folder builds, but cannot reach its neighbors.
 
 ## Code editor
 
