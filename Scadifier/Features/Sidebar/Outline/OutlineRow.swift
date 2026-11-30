@@ -81,13 +81,24 @@ struct OutlineRow: View {
         case .module: badge("M", .builtinModule)
         case .function: badge("F", .builtinFunction)
         case .variable: badge("V", .specialVariable)
-        case .file: symbol("doc.text", theme.color(for: .preprocessor).color)
+        case .file:
+            // `use` also takes fonts, which are not SCAD files.
+            if item.name.lowercased().hasSuffix(".scad") {
+                scadFile
+            } else {
+                symbol("doc.text", theme.color(for: .preprocessor).color)
+            }
         case .folder: symbol("folder", .secondary)
-        case .document: symbol("doc", .accentColor)
+        case .document: scadFile
         case .shape: symbol(Self.symbolName(forShape: item.name), .accentColor)
         case .control: symbol(Self.symbolName(forControl: item.name), theme.color(for: .keyword).color)
         case .section: EmptyView()
         }
+    }
+
+    private var scadFile: some View {
+        SCADFileIcon(size: 14)
+            .foregroundStyle(Color.accentColor)
     }
 
     private func badge(_ letter: String, _ kind: TokenKind) -> some View {

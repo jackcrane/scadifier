@@ -4,7 +4,8 @@ import SwiftUI
 struct WelcomeAction: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
-    let symbol: String
+    /// An SF Symbol, or nil for the mark of a .scad file.
+    var symbol: String?
     let action: () -> Void
 
     @State private var isHovered = false
@@ -12,8 +13,7 @@ struct WelcomeAction: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18))
+                icon
                     .foregroundStyle(.tint)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 1) {
@@ -32,5 +32,14 @@ struct WelcomeAction: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let symbol {
+            Image(systemName: symbol)
+                .font(.system(size: 18))
+        } else {
+            SCADFileIcon(size: 21)
+        }
     }
 }

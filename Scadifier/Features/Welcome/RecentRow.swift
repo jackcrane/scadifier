@@ -14,9 +14,7 @@ struct RecentRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
-                Image(systemName: isFolder ? "folder.fill" : "doc.text.fill")
-                    .font(.system(size: 17))
-                    .foregroundStyle(isFolder ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                icon
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.url.lastPathComponent)
@@ -49,6 +47,22 @@ struct RecentRow: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(entry.path)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if isFolder {
+            // Outlined over a faint fill, to match the file's mark.
+            ZStack {
+                Image(systemName: "folder.fill")
+                    .opacity(0.2)
+                Image(systemName: "folder")
+            }
+            .font(.system(size: 17))
+            .foregroundStyle(.secondary)
+        } else {
+            SCADFileIcon(size: 19)
+                .foregroundStyle(.secondary)
+        }
     }
 
     /// The folder it is in, with the home folder as `~`. The system's own shorthand

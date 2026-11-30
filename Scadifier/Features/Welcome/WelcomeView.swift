@@ -14,6 +14,8 @@ struct WelcomeView: View {
                 inWindow { $0.open(recent: entry) }
             }
             .frame(width: 400)
+            // Up into the title bar, which is empty on this side.
+            .ignoresSafeArea(edges: .top)
             .background { Color.sidebarGray.ignoresSafeArea() }
         }
         // Under the title bar, which has nothing in it to make room for.
@@ -35,8 +37,7 @@ struct WelcomeView: View {
             VStack(spacing: 6) {
                 WelcomeAction(
                     title: "New File",
-                    detail: "Start a single .scad file",
-                    symbol: "doc.badge.plus"
+                    detail: "Start a single .scad file"
                 ) {
                     inWindow { $0.newDocument() }
                 }
