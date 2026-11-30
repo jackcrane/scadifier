@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Can't check your subscription" : {
+
+    },
+    "Subscribe to check wall thickness." : {
+
+    },
     "· Interrupted" : {
 
     },

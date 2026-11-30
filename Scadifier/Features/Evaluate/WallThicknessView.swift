@@ -17,27 +17,70 @@ struct WallThicknessView: View {
     @State private var model = WallThicknessModel()
     @State private var showsDetails = false
     @State private var isOverControls = false
+    /// Whether the account subscribes; `nil` until the server has said.
+    @State private var isSubscribed: Bool?
+    /// Why the server could not be asked.
+    @State private var subscriptionFailure: String?
+    /// Changing this asks the server again.
+    @State private var subscriptionAttempt = 0
     private let theme = ViewerTheme.scadifier
     private let account = AccountModel.shared
 
     var body: some View {
         ZStack {
             theme.background.color
-            if account.isLoggedIn {
-                content
-            } else {
+            if !account.isLoggedIn {
                 SignInPrompt(icon: "ruler", message: "Log in to check wall thickness.")
+            } else if isSubscribed == true {
+                content
+            } else if isSubscribed == false {
+                SubscribePrompt(icon: "ruler", message: "Subscribe to check wall thickness.") {
+                    subscriptionAttempt += 1
+                }
+            } else if let subscriptionFailure {
+                ContentUnavailableView {
+                    Label("Can't check your subscription", systemImage: "wifi.exclamationmark")
+                } description: {
+                    Text(subscriptionFailure)
+                } actions: {
+                    Button("Try Again") { subscriptionAttempt += 1 }
+                }
+            } else {
+                ProgressView()
             }
         }
         .frame(minWidth: 600, minHeight: 400)
         .navigationTitle("Check Wall Thickness")
-        // Only for an account, so that logging in starts the check.
-        .task(id: account.userID) {
-            guard account.isLoggedIn else { return }
+        // Another account has a subscription of its own.
+        .onChange(of: account.userID) { isSubscribed = nil }
+        .task(id: [account.userID, String(subscriptionAttempt)]) {
+            await loadSubscription()
+        }
+        // Only for a subscriber, so that subscribing starts the check.
+        .task(id: isSubscribed) {
+            guard isSubscribed == true else { return }
             await model.run(source: source, directory: directory)
         }
         // For the Viewport menu's shortcuts, once there is something to look at.
-        .focusedSceneValue(\.viewport, model.grid == nil ? nil : model.view)
+        .focusedSceneValue(\.viewport, isSubscribed != true || model.grid == nil ? nil : model.view)
+    }
+
+    /// Asks the server. A top-up balance alone does not open the evaluation tools.
+    private func loadSubscription() async {
+        subscriptionFailure = nil
+        guard account.isLoggedIn, let server = AccountPage.url else {
+            isSubscribed = nil
+            return
+        }
+        let account = account
+        let client = AgentClient(server: server) { fresh in
+            await account.accessToken(forceRefresh: fresh)
+        }
+        do {
+            isSubscribed = try await client.usage().isSubscribed
+        } catch {
+            if !Task.isCancelled { subscriptionFailure = error.localizedDescription }
+        }
     }
 
     @ViewBuilder private var content: some View {
