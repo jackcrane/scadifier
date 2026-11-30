@@ -130,6 +130,8 @@ export async function startFakeStripe() {
     ["GET", /^\/v1\/payment_methods$/, (p) => list([...fake.cards.values()].filter((c) => c.customer === p.customer))],
     ["GET", /^\/v1\/subscriptions$/, (p) => list([...fake.subscriptions.values()].filter((s) => s.customer === p.customer))],
     ["GET", /^\/v1\/subscriptions\/([^/]+)$/, (p, key) => found(fake.subscriptions, key)],
+    // Cancelled at once: Stripe answers with the subscription as it now is.
+    ["DELETE", /^\/v1\/subscriptions\/([^/]+)$/, (p, key) => Object.assign(found(fake.subscriptions, key), { status: "canceled" })],
     ["GET", /^\/v1\/checkout\/sessions$/, (p) =>
       list([...fake.sessions.values()].filter((s) => s.customer === p.customer && (!p.status || s.status === p.status)))],
     ["POST", /^\/v1\/checkout\/sessions$/, (p) => {
@@ -196,7 +198,7 @@ export async function startFakeStripe() {
         response.writeHead(status, { "content-type": "application/json", "stripe-should-retry": "false" });
         response.end(JSON.stringify(body));
       };
-      if (fake.broken?.test(url.pathname) && request.method === "POST") {
+      if (fake.broken?.test(url.pathname) && (request.method === "POST" || request.method === "DELETE")) {
         return send(500, { error: { type: "api_error", message: "Broken" } });
       }
       if (key && answered.has(key)) return send(...answered.get(key));
