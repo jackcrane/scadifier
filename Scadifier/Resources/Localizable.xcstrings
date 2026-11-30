@@ -1,42 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ used" : {
-
-    },
-    "Can't load the page" : {
-
-    },
-    "Increase limit" : {
-
-    },
-    "Increase Usage Limit" : {
-
-    },
-    "Not subscribed" : {
-
-    },
-    "Send Again" : {
-
-    },
-    "Send again" : {
-
-    },
-    "Subscribe" : {
-
-    },
-    "Subscribe for $5 a month" : {
-
-    },
-    "Subscribe to get access to the assistant." : {
-
-    },
-    "Top-up balance" : {
-
-    },
-    "Usage this billing period" : {
-
-    },
     "· Interrupted" : {
 
     },
@@ -128,6 +92,9 @@
 
     },
     "%@ tokens" : {
+
+    },
+    "%@ used" : {
 
     },
     "%@ View" : {
@@ -356,6 +323,9 @@
 
     },
     "Can't load the login page" : {
+
+    },
+    "Can't load the page" : {
 
     },
     "Cancel" : {
@@ -869,7 +839,13 @@
     "Incoming" : {
 
     },
+    "Increase limit" : {
+
+    },
     "Increase Text Size" : {
+
+    },
+    "Increase Usage Limit" : {
 
     },
     "Initialize Repository" : {
@@ -934,6 +910,9 @@
 
     },
     "Log in to %@" : {
+
+    },
+    "Log in to check wall thickness." : {
 
     },
     "Log In to Remote…" : {
@@ -1181,6 +1160,9 @@
     "Not set" : {
 
     },
+    "Not subscribed" : {
+
+    },
     "Nothing" : {
 
     },
@@ -1239,9 +1221,6 @@
 
     },
     "Open Recent" : {
-
-    },
-    "Open Settings…" : {
 
     },
     "Open the folder holding your files to follow paths between them." : {
@@ -1515,6 +1494,12 @@
     "Send" : {
 
     },
+    "Send again" : {
+
+    },
+    "Send Again" : {
+
+    },
     "Send Markup" : {
 
     },
@@ -1642,6 +1627,15 @@
 
     },
     "Submit" : {
+
+    },
+    "Subscribe" : {
+
+    },
+    "Subscribe for $5 a month" : {
+
+    },
+    "Subscribe to get access to the assistant." : {
 
     },
     "Switch Branch" : {
@@ -1797,6 +1791,9 @@
     "TOP" : {
 
     },
+    "Top-up balance" : {
+
+    },
     "Try Again" : {
 
     },
@@ -1867,6 +1864,9 @@
 
     },
     "URL" : {
+
+    },
+    "Usage this billing period" : {
 
     },
     "Use an access token as the password. On GitHub, make one in Settings ▸ Developer settings." : {

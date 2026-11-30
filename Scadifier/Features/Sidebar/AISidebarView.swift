@@ -12,11 +12,7 @@ struct AISidebarView: View {
         if model.account.isLoggedIn {
             panel
         } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Log in to use the assistant.").foregroundStyle(.secondary)
-                SettingsLink { Text("Open Settings…") }
-            }
-            .padding(.horizontal, 12)
+            SignInPrompt(icon: "sparkles", message: "Log in to use the assistant.")
         }
     }
 

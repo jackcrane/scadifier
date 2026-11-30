@@ -18,15 +18,24 @@ struct WallThicknessView: View {
     @State private var showsDetails = false
     @State private var isOverControls = false
     private let theme = ViewerTheme.scadifier
+    private let account = AccountModel.shared
 
     var body: some View {
         ZStack {
             theme.background.color
-            content
+            if account.isLoggedIn {
+                content
+            } else {
+                SignInPrompt(icon: "ruler", message: "Log in to check wall thickness.")
+            }
         }
         .frame(minWidth: 600, minHeight: 400)
         .navigationTitle("Check Wall Thickness")
-        .task { await model.run(source: source, directory: directory) }
+        // Only for an account, so that logging in starts the check.
+        .task(id: account.userID) {
+            guard account.isLoggedIn else { return }
+            await model.run(source: source, directory: directory)
+        }
         // For the Viewport menu's shortcuts, once there is something to look at.
         .focusedSceneValue(\.viewport, model.grid == nil ? nil : model.view)
     }
