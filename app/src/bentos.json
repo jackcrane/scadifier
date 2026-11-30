@@ -1,8 +1,8 @@
 [
   {
-    "image": "/editing.mp4",
-    "title": "Fast, live editing",
-    "description": "See the impact of your changes immediately, without waiting for compilation and rendering.",
+    "image": "/agentic.mp4",
+    "title": "Agentic modeling",
+    "description": "Hand a design spec, technical drawing, photograph, or stream-of-consciousness rambling and let AI create your model for you, while it self-evaluates its creation's accuracy. ‡",
     "width": 2,
     "height": 2,
     "layout": "v"
@@ -56,9 +56,9 @@
     "layout": "v"
   },
   {
-    "image": "/agentic.mp4",
-    "title": "Agentic modeling",
-    "description": "Hand a design spec, technical drawing, photograph, or stream-of-consciousness rambling and let AI create your model for you, while it self-evaluates its creation's accuracy. ‡",
+    "image": "/editing.mp4",
+    "title": "Fast, live editing",
+    "description": "See the impact of your changes immediately, without waiting for compilation and rendering.",
     "width": 2,
     "height": 2,
     "layout": "v"
@@ -80,26 +80,18 @@
     "layout": "v"
   },
   {
-    "image": "/app-icon.png",
-    "title": "Feature 11",
-    "description": "Description of the feature.",
+    "image": "/dark-mode.png",
+    "title": "Bravo Six.",
+    "description": "Going dark (mode).",
+    "width": 1,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/git.png",
+    "title": "Version control with Git",
+    "description": "Commits, branches, remotes, conflict resolution, diff views, history, reverts and more. Create and collaborate with confidence backed by the tool trusted by millions.",
     "width": 2,
-    "height": 1,
-    "layout": "h"
-  },
-  {
-    "image": "/app-icon.png",
-    "title": "Feature 12",
-    "description": "Description of the feature.",
-    "width": 1,
-    "height": 1,
-    "layout": "h"
-  },
-  {
-    "image": "/app-icon.png",
-    "title": "Feature 13",
-    "description": "Description of the feature.",
-    "width": 1,
     "height": 2,
     "layout": "v"
   }
