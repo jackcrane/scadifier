@@ -1,6 +1,7 @@
 .hero {
   height: 70vh;
-  padding: 32px;
+  width: min(100% - 128px, 800px);
+  margin-inline: auto;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -97,4 +98,27 @@
   transition:
     transform var(--move-duration) ease,
     opacity var(--move-duration) ease;
+}
+
+.section {
+  width: min(100% - 128px, 800px);
+  margin-inline: auto;
+}
+
+.section .screenshot {
+  width: 100%;
+  border: 1px solid black;
+  border-radius: 18px;
+  background-color: white;
+}
+
+.dark {
+  margin-top: -200px;
+  padding-top: 240px;
+  background-color: hsl(0, 0%, 98%);
+  color: rgb(0, 0, 0);
+  padding-left: 64px;
+  padding-right: 64px;
+  padding-bottom: 40px;
+  border-top: 1px solid black;
 }

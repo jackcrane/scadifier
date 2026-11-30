@@ -6,12 +6,18 @@
   right: 0;
   z-index: 100;
   height: 56px;
-  padding: 0 16px;
+  border-bottom: 1px solid #eeeeee;
+  background: #ffffff;
+}
+
+/* Same column as the hero: 800px max, with the same side gutters. */
+.inner {
+  width: min(100% - 128px, 800px);
+  height: 100%;
+  margin-inline: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #eeeeee;
-  background: #ffffff;
 }
 
 /* Keeps page content clear of the fixed header. */

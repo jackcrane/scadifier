@@ -1,10 +1,6 @@
-import React, {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./landing-page.module.css";
+import heroImage from "../assets/hero-image.png";
 
 const taglines = ["fast", "fun", "fluid", "native", "agentic", "best"];
 const LAST = taglines.length - 1;
@@ -68,6 +64,8 @@ export const LandingPage = () => {
   const [current, setCurrent] = useState(0);
   const [typed, setTyped] = useState(0);
   const [settled, setSettled] = useState(false);
+  const [atTop, setAtTop] = useState(true);
+  const [shrunk, setShrunk] = useState(false);
   const [fitWidth, setFitWidth] = useState(null);
   const [tailShift, setTailShift] = useState(null);
   const swapperRef = useRef(null);
@@ -103,6 +101,22 @@ export const LandingPage = () => {
     return () => clearTimeout(timer);
   }, [done]);
 
+  // Track whether the page is at the top. The hero only shrinks there, so the
+  // animation keeps running while someone reads further down the page.
+  useEffect(() => {
+    const onScroll = () => setAtTop(window.scrollY < 10);
+
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Once settled and back at the top, shrink the hero. It stays shrunk after that.
+  useEffect(() => {
+    if (settled && atTop) setShrunk(true);
+  }, [settled, atTop]);
+
   // Once settled, shrink the underline to exactly fit the last word. Measured in
   // em so it keeps tracking the font size at every breakpoint.
   useLayoutEffect(() => {
@@ -131,7 +145,7 @@ export const LandingPage = () => {
 
   return (
     <div>
-      <div className={`${styles.hero} ${settled ? styles.heroSettled : ""}`}>
+      <div className={`${styles.hero} ${shrunk ? styles.heroSettled : ""}`}>
         <h1>
           Scadifier is the{" "}
           {/* The swapper keeps a fixed footprint so the line wrapping never
@@ -169,6 +183,12 @@ export const LandingPage = () => {
           </span>{" "}
           editor
         </h1>
+      </div>
+      <div className={styles.section}>
+        <img src={heroImage} className={styles.screenshot} />
+      </div>
+      <div className={styles.dark}>
+        <div className={styles.section}>hi</div>
       </div>
     </div>
   );
