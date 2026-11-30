@@ -57,7 +57,8 @@ open and empty. Coming back to a window reloads any
 tab whose file another application has written, unless the tab has unsaved changes;
 saving one of those asks first. Double-clicking a tab saves a new file,
 or renames a saved one, which keeps its conversations. Names are typed on the tab
-or in the Outline; Return takes one and Escape leaves the old.
+or in the Outline; Return takes one and Escape leaves the old. Drag a tab to move
+it along the row.
 
 An assistant conversation belongs to the file it was first used on, or to the
 project for a file inside one. While another file or project is in front it can be

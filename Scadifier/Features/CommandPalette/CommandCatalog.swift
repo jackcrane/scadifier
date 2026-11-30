@@ -136,6 +136,12 @@ struct CommandCatalog {
                 command("file.previous", "Show Previous File", "File", keywords: "tab", shortcut: "⌃⇧⇥") {
                     workspace.selectNeighbor(-1)
                 },
+                command("file.moveLeft", "Move Tab Left", "File", keywords: "reorder order") {
+                    workspace.moveActiveTab(by: -1)
+                },
+                command("file.moveRight", "Move Tab Right", "File", keywords: "reorder order") {
+                    workspace.moveActiveTab(by: 1)
+                },
             ]
         }
         if !RecentFiles.shared.entries.isEmpty {

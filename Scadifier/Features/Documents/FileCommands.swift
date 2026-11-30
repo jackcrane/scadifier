@@ -60,6 +60,8 @@ struct FileCommands: Commands {
                 .keyboardShortcut(.tab, modifiers: .control)
             Button("Show Previous File") { workspace?.selectNeighbor(-1) }
                 .keyboardShortcut(.tab, modifiers: [.control, .shift])
+            Button("Move Tab Left") { workspace?.moveActiveTab(by: -1) }
+            Button("Move Tab Right") { workspace?.moveActiveTab(by: 1) }
             Divider()
         }
     }

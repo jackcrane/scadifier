@@ -552,6 +552,12 @@
     "Move Line Up" : {
 
     },
+    "Move Tab Left" : {
+
+    },
+    "Move Tab Right" : {
+
+    },
     "Move the files it reads into the project folder, so that it can reach them." : {
 
     },

@@ -110,6 +110,20 @@ final class Workspace {
         select(tabs[(index + offset + tabs.count) % tabs.count])
     }
 
+    /// Puts a tab at `index` of the row, or at the nearest end of it.
+    func move(_ tab: DocumentTab, to index: Int) {
+        guard let from = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        let to = min(max(index, 0), tabs.count - 1)
+        guard to != from else { return }
+        tabs.insert(tabs.remove(at: from), at: to)
+    }
+
+    /// Moves the tab in front `offset` places along, stopping at the ends.
+    func moveActiveTab(by offset: Int) {
+        guard let index = tabs.firstIndex(where: { $0.id == activeID }) else { return }
+        move(activeTab, to: index + offset)
+    }
+
     func newDocument() {
         add(DocumentTab(untitledNumber: nextUntitledNumber()))
     }
