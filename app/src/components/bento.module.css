@@ -1,0 +1,119 @@
+/* Cancels the parent's side padding so the grid can run to both screen edges.
+   A size container, so the grid can find the content column from its width. */
+.bento {
+  margin-inline: calc(-1 * var(--gutter));
+  container-type: inline-size;
+}
+
+/* `top` is set from the component. */
+.pin {
+  position: sticky;
+}
+
+/* The same column as the image. */
+.heading {
+  width: min(100% - 2 * var(--gutter), 800px);
+  margin-inline: auto;
+}
+
+.grid {
+  --gap: 12px;
+  /* The same column as the image and heading. */
+  --content: min(100cqi - 2 * var(--gutter), 800px);
+  /* Narrower on small screens, so a two-wide box still fits. */
+  --column: min(200px, (var(--content) - var(--gap)) / 2);
+  /* Lines the first and last boxes up with the content column. */
+  --inset: max(var(--gutter), (100cqi - 800px) / 2);
+
+  display: grid;
+  /* Fills down then across, backfilling any gap a wide box leaves. */
+  grid-auto-flow: column dense;
+  grid-auto-columns: var(--column);
+  grid-template-rows: repeat(2, 220px);
+  gap: var(--gap);
+  padding-inline: var(--inset);
+  /* Only the page scroll moves it. */
+  overflow: hidden;
+}
+
+.box {
+  position: relative;
+  background-color: #ffffff;
+  border-radius: 18px;
+  box-sizing: border-box;
+  /* Lets the media size itself against the card. */
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The card's border is drawn over its content, so media can run right to the
+   edge without ever painting over it. */
+.box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #dddddd;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Reserves the media's space: in a vertical card, the full width and up to 70%
+   of the height, giving some back if the text needs it. */
+.media {
+  /* The extra pixel is the divider. */
+  flex: 0 1 calc(min(70cqh, 100cqw / var(--ratio)) + 1px);
+  box-sizing: border-box;
+  min-height: 0;
+  /* The only line: between the media and the text. */
+  border-bottom: 1px solid #dddddd;
+}
+
+/* Fills that space, cropping when a size limit changes its shape. */
+.media > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Stays at the bottom when there's no media. */
+.text {
+  flex: none;
+  margin-top: auto;
+  padding: 14px;
+}
+
+/* Text on the left, image on the right, sharing the width equally. */
+.horizontal {
+  flex-direction: row-reverse;
+}
+
+/* The full height, and up to 60% of the width. */
+.horizontal .media {
+  flex: 0 0 calc(min(60cqw, 100cqh * var(--ratio)) + 1px);
+  border-bottom: none;
+  border-left: 1px solid #dddddd;
+}
+
+.horizontal .text {
+  flex: 1;
+  min-width: 0;
+  margin-block: auto;
+}
+
+.box .title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.box .description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #666666;
+}

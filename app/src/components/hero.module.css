@@ -1,0 +1,95 @@
+/* Height is set from the heading's measured size in the component, so it fits
+   however the text wraps at each width. */
+.hero {
+  width: min(100% - 2 * var(--gutter), 800px);
+  margin-inline: auto;
+  /* Vertical room scales with the viewport width. */
+  padding-block: clamp(48px, 10vw, 120px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  transition: height 450ms ease;
+}
+
+.hero h1 {
+  font-size: 64px;
+  line-height: 1.1;
+}
+
+@media (max-width: 600px) {
+  .hero h1 {
+    font-size: 40px;
+  }
+}
+
+.swapper {
+  --stage-offset: 0.18em;
+  /* Puts each word's baseline on the surrounding text's baseline (measured in
+     the browser at 64px: 0 lines them up). */
+  --text-offset: 0em;
+  --move-duration: 450ms;
+
+  display: inline-block;
+  position: relative;
+  top: var(--stage-offset);
+  width: 3.6em; /* fits the longest word ("agentic") at any font size */
+  height: 1em;
+  line-height: 1;
+  vertical-align: baseline;
+  /* Transparent, but keeps the same box geometry the words were aligned
+     against. */
+  border-bottom: 4px solid transparent;
+}
+
+/* The gradient is sized to the full footprint, so it doesn't stretch as the
+   word is typed. */
+/* Background-clip only paints inside the box, so pad it enough for descenders.
+   The bottom offset shifts down by the same amount, so the baseline doesn't move. */
+.word.gradient {
+  padding: 0.1em 0 0.3em;
+  bottom: calc(var(--text-offset) - 0.3em);
+  background: linear-gradient(90deg, #7c3aed, #ec4899, #f59e0b);
+  background-size: 3.6em 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* The trailing "OpenSCAD" slides left into the space the underline frees up.
+   A transform doesn't affect line breaking, so the wrap never changes. */
+.tail {
+  display: inline-block;
+  transition: transform 450ms ease;
+}
+
+/* The underline. It lives inside the fixed-size swapper so shrinking it never
+   reflows the surrounding text. */
+.rule {
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 3.6em;
+  height: 0;
+  border-bottom: 4px solid black;
+
+  transition:
+    width var(--move-duration) ease,
+    border-color var(--move-duration) ease;
+}
+
+.word {
+  position: absolute;
+  left: 0;
+  bottom: var(--text-offset);
+  white-space: nowrap;
+  line-height: 1;
+  transform-origin: left bottom;
+  pointer-events: none;
+
+  transition:
+    transform var(--move-duration) ease,
+    opacity var(--move-duration) ease;
+}

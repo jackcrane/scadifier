@@ -1,0 +1,106 @@
+[
+  {
+    "image": "/editing.mp4",
+    "title": "Fast, live editing",
+    "description": "See the impact of your changes immediately, without waiting for compilation and rendering.",
+    "width": 2,
+    "height": 2,
+    "layout": "v"
+  },
+  {
+    "image": "/error-catching.png",
+    "title": "Live debugging",
+    "description": "Automatically identify issues, right from the editor. If you're stuck, use AI to fix them!",
+    "width": 1,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/rendering-mode.png",
+    "title": "Rendering modes",
+    "description": "Analyze your part with different rendering modes for graphics, evaluation, and engineering.",
+    "width": 1,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/intellisense.png",
+    "title": "\"Intellisense\"",
+    "description": "Get code completion, definitions, inline documentation, and inline previews while you work.",
+    "width": 2,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 5",
+    "description": "Description of the feature.",
+    "width": 1,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/engineering-tools.png",
+    "title": "Tools for everyone",
+    "description": "Engineering-grade tools like thickness analysis directly in the app.",
+    "width": 2,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 7",
+    "description": "Description of the feature.",
+    "width": 1,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 8",
+    "description": "Description of the feature.",
+    "width": 2,
+    "height": 2,
+    "layout": "v"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 9",
+    "description": "Description of the feature.",
+    "width": 1,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 10",
+    "description": "Description of the feature.",
+    "width": 1,
+    "height": 1,
+    "layout": "v"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 11",
+    "description": "Description of the feature.",
+    "width": 2,
+    "height": 1,
+    "layout": "h"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 12",
+    "description": "Description of the feature.",
+    "width": 2,
+    "height": 1,
+    "layout": "h"
+  },
+  {
+    "image": "/app-icon.png",
+    "title": "Feature 13",
+    "description": "Description of the feature.",
+    "width": 1,
+    "height": 2,
+    "layout": "v"
+  }
+]
