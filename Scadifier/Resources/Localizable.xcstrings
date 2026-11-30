@@ -302,6 +302,12 @@
     "Editor" : {
 
     },
+    "Editor and Viewport" : {
+
+    },
+    "Editor Only" : {
+
+    },
     "Elapsed" : {
 
     },
@@ -372,6 +378,9 @@
 
     },
     "Interrupted" : {
+
+    },
+    "Layout" : {
 
     },
     "Light" : {
@@ -835,6 +844,9 @@
 
     },
     "Viewport" : {
+
+    },
+    "Viewport Only" : {
 
     },
     "Waiting for your answer" : {

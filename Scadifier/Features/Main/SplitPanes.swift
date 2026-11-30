@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// Two panes side by side with a divider that can be dragged.
+/// Two panes side by side with a divider that can be dragged. Either may be
+/// hidden, leaving the other the whole width.
 ///
 /// `HSplitView` is not used: inside `NavigationSplitView` it adds the sidebar's
 /// width to its own minimum and runs off both edges of smaller windows.
 struct SplitPanes<Leading: View, Trailing: View>: View {
     var minimum: CGFloat = 300
+    var showsLeading = true
+    var showsTrailing = true
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
 
@@ -16,12 +19,18 @@ struct SplitPanes<Leading: View, Trailing: View>: View {
         GeometryReader { available in
             let width = available.size.width - 1
             HStack(spacing: 0) {
-                leading
-                    .frame(width: clamped(share * width, in: width))
-                divider(width: width)
-                    .zIndex(1)  // its grab area overlaps both panes
-                trailing
-                    .frame(maxWidth: .infinity)
+                if showsLeading {
+                    leading
+                        .frame(width: showsTrailing ? clamped(share * width, in: width) : nil)
+                }
+                if showsLeading, showsTrailing {
+                    divider(width: width)
+                        .zIndex(1)  // its grab area overlaps both panes
+                }
+                if showsTrailing {
+                    trailing
+                        .frame(maxWidth: .infinity)
+                }
             }
             .coordinateSpace(.named("panes"))
         }

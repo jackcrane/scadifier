@@ -15,7 +15,7 @@ struct CommandCatalog {
     private var viewer: ViewerModel { tab.viewer }
 
     var commands: [PaletteCommand] {
-        sidebarCommands + fileCommands + viewportCommands + evaluateCommands + editorCommands
+        sidebarCommands + layoutCommands + fileCommands + viewportCommands + evaluateCommands + editorCommands
             + assistantCommands + appCommands + namedCommands
     }
 
@@ -54,6 +54,22 @@ struct CommandCatalog {
                 columnVisibility.wrappedValue = isHidden ? .all : .detailOnly
             }
         ]
+    }
+
+    // MARK: Layout
+
+    private var layoutCommands: [PaletteCommand] {
+        PaneLayout.allCases.map { layout in
+            command(
+                "layout.\(layout.rawValue)",
+                layout.title,
+                "Layout",
+                keywords: "show hide panes split code preview",
+                isOn: workspace.layout == layout
+            ) {
+                workspace.layout = layout
+            }
+        }
     }
 
     // MARK: Files
@@ -298,6 +314,7 @@ struct CommandCatalog {
                     keywords: item.kind.rawValue,
                     isSearchOnly: true
                 ) {
+                    showEditor()
                     editor.jump(to: item)
                 }
                 return [found] + inner
@@ -308,6 +325,13 @@ struct CommandCatalog {
     }
 
     // MARK: Making commands
+
+    private func showEditor() {
+        guard !workspace.layout.showsEditor else { return }
+        workspace.layout = .both
+        // The editor is to be in the window before the command acts on it.
+        workspace.window?.contentView?.layoutSubtreeIfNeeded()
+    }
 
     private func command(
         _ id: String,
@@ -374,6 +398,7 @@ struct CommandCatalog {
     ) -> PaletteCommand {
         let view = editor.textView
         return command(id, title, "Editor", keywords: keywords, shortcut: shortcut) {
+            showEditor()
             view.window?.makeFirstResponder(view)
             action(view)
         }

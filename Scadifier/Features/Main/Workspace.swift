@@ -11,6 +11,17 @@ final class Workspace {
     /// Never empty.
     private(set) var tabs: [DocumentTab]
     private var activeID: UUID
+    /// Which panes the window shows. A new window starts as the last one was set.
+    var layout =
+        UserDefaults.standard.string(forKey: PreferenceKey.paneLayout)
+        .flatMap(PaneLayout.init) ?? .both
+    {
+        didSet {
+            UserDefaults.standard.set(layout.rawValue, forKey: PreferenceKey.paneLayout)
+            // The keyboard is not to stay with a pane that has gone.
+            if !layout.showsEditor { activeTab.editor.dismissPopups() }
+        }
+    }
 
     /// The window, once there is one.
     @ObservationIgnored private(set) weak var window: NSWindow?

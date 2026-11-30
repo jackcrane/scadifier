@@ -26,6 +26,8 @@ struct DocumentTabBar: View {
                 .help("New (⌘N)")
                 .frame(width: 28, height: Self.tabHeight)
             Spacer(minLength: 0)
+            PaneLayoutPicker(workspace: workspace)
+                .frame(height: Self.tabHeight)
         }
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

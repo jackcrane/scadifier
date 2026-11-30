@@ -21,7 +21,10 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
         } detail: {
             // The rule between the title bar and the panes comes with the tabs.
-            SplitPanes {
+            SplitPanes(
+                showsLeading: workspace.layout.showsEditor,
+                showsTrailing: workspace.layout.showsViewer
+            ) {
                 // Each file has its own views, swapped whole.
                 EditorPane(controller: tab.editor)
                     .id(tab.id)

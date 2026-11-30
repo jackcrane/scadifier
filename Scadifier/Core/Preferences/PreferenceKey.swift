@@ -5,6 +5,8 @@ enum PreferenceKey {
     static let tabSize = "tabSize"
     /// How the 3D viewer draws, as last chosen.
     static let renderStyle = "renderStyle"
+    /// Which of the editor and viewer a window shows, as last chosen.
+    static let paneLayout = "paneLayout"
     /// Path to the OpenSCAD executable or app used for diagnostics.
     static let compilerPath = "compilerPath"
     /// Security-scoped bookmark that keeps sandbox access to that path.
