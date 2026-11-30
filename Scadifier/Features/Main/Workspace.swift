@@ -125,7 +125,7 @@ final class Workspace {
     func discard(_ tab: DocumentTab) {
         guard hasOpenFile, let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         // The assistant is not to go on working on a file out of sight for good.
-        if agent.runningFileID == tab.fileID { agent.stop() }
+        if agent.isWorking(on: tab) { agent.stop() }
         tab.editor.dismissPopups()
         tab.release()
         if tabs.count == 1 {
@@ -185,9 +185,24 @@ final class Workspace {
         return (1...).first { !used.contains($0) } ?? 1
     }
 
+    /// Whether `url` is a file of the folder open as the project.
+    func isInProject(_ url: URL?) -> Bool {
+        guard let root = project?.root, let url else { return false }
+        return ProjectReferences.covers(FileIdentity.path(of: root), FileIdentity.path(of: url))
+    }
+
     private func follow(_ tab: DocumentTab, with agent: AgentModel) {
         let viewer = tab.viewer
-        agent.attach(project: tab.editor, fileID: hasOpenFile ? tab.fileID : nil, viewer: viewer)
+        // In a project, a conversation is about the whole of it, whichever of its
+        // files is in front.
+        let identity = FileIdentity()
+        let root = isInProject(tab.url) ? project?.root : nil
+        agent.attach(
+            project: WorkspaceAgentProject(workspace: self, tab: tab),
+            fileID: hasOpenFile ? root.map(identity.id) ?? tab.fileID : nil,
+            alsoAccepting: root.map { identity.ids(under: $0).union([tab.fileID]) } ?? [],
+            viewer: viewer
+        )
         // A different model altogether wants framing afresh.
         agent.onRewrite = { [weak viewer] in viewer?.fitNextRender() }
         viewer.isMarkupRequested = { [weak agent] in
@@ -242,28 +257,30 @@ final class Workspace {
 
     /// Makes a folder for the file in front, moves the file into it, and opens the
     /// folder as the project. A file not saved yet becomes its `main.scad`.
-    func convertToProject() {
-        guard hasOpenFile, project == nil else { return }
+    /// `false` if the file did not move, as when the user cancels.
+    @discardableResult
+    func convertToProject(suggesting name: String? = nil) -> Bool {
+        guard hasOpenFile, project == nil else { return false }
         let tab = activeTab
         let old = tab.url
-        guard confirmReplacingChanges(to: tab) else { return }
+        guard confirmReplacingChanges(to: tab) else { return false }
         let panel = NSSavePanel()
         panel.title = String(localized: "Convert to Project")
         panel.nameFieldLabel = String(localized: "Project Name:")
         panel.nameFieldStringValue =
-            old?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled Project")
+            name ?? old?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled Project")
         panel.directoryURL = old?.deletingLastPathComponent()
         panel.prompt = String(localized: "Convert")
         if let old {
             panel.message = String(localized: "“\(old.lastPathComponent)” will move into this folder.")
         }
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        guard panel.runModal() == .OK, let folder = panel.url else { return false }
         do {
             // Never into, or over, something already there.
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         } catch {
             Self.report(error)
-            return
+            return false
         }
         openFolder(folder)
         let destination = folder.appending(path: old?.lastPathComponent ?? "main.scad")
@@ -273,7 +290,7 @@ final class Workspace {
         } catch {
             Self.report(error)
         }
-        guard let now = tab.url, now != old else { return }
+        guard let now = tab.url, now != old else { return false }
         if let old { RecentFiles.shared.forget(path: old.path) }
         RecentFiles.shared.note(now)
         follow(tab, with: agent)
@@ -287,6 +304,7 @@ final class Workspace {
             )
             alert.runModal()
         }
+        return true
     }
 
     static func chooseFolder() -> URL? {
@@ -310,6 +328,7 @@ final class Workspace {
             tab.projectRoot = project.root
         }
         RecentFiles.shared.note(url)
+        follow(activeTab, with: agent)
         Task { await project.rescan() }
     }
 
@@ -320,6 +339,7 @@ final class Workspace {
         for tab in tabs {
             tab.projectRoot = nil
         }
+        follow(activeTab, with: agent)
     }
 
     /// Brings up what an entry of the project's outline stands for: opens its file,
@@ -409,7 +429,7 @@ final class Workspace {
             let tab = try DocumentTab(contentsOf: url)
             // An untouched tab the assistant is working or talking about stays.
             let isSpare =
-                activeTab.isDisposable && agent.runningFileID != activeTab.fileID
+                activeTab.isDisposable && !agent.isWorking(on: activeTab)
                 && agent.thread?.summary.fileID != activeTab.fileID
             let replaced = isSpare ? activeTab : nil
             add(tab)

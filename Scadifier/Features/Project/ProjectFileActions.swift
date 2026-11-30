@@ -223,7 +223,7 @@ extension Workspace {
     // MARK: Looking
 
     /// The project's `.scad` files, read fresh.
-    private func projectFiles() -> [String] {
+    func projectFiles() -> [String] {
         guard let root = project?.root,
             let found = FileManager.default.enumerator(
                 at: root,
@@ -250,7 +250,7 @@ extension Workspace {
     }
 
     /// The tabs, in any window, of files at or inside `path`.
-    private func tabsShowing(_ path: String) -> [(workspace: Workspace, tab: DocumentTab)] {
+    func tabsShowing(_ path: String) -> [(workspace: Workspace, tab: DocumentTab)] {
         ([self] + Self.all.filter { $0 !== self }).flatMap { workspace in
             workspace.openTabs
                 .filter { tab in
@@ -269,7 +269,7 @@ extension Workspace {
         return lines.joined(separator: "\n")
     }
 
-    private func refreshAfterFileOperation() {
+    func refreshAfterFileOperation() {
         for workspace in Self.all {
             workspace.filesChanged()
             workspace.rescanProject()

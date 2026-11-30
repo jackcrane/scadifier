@@ -51,6 +51,10 @@ final class AgentModel {
     /// The window's 3D view, which can be drawn on.
     var viewer: ViewerModel?
     @ObservationIgnored private var project: any AgentProject
+    /// What the run is changing.
+    @ObservationIgnored private var runningProject: (any AgentProject)?
+    /// Other names the file in front answers to: those of its project's files.
+    private var alsoAccepted: Set<String> = []
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var session: AgentSession?
 
@@ -60,10 +64,16 @@ final class AgentModel {
     }
 
     /// Turns to another file, or to the same one under a new identity.
-    func attach(project: any AgentProject, fileID: String?, viewer: ViewerModel) {
+    func attach(
+        project: any AgentProject,
+        fileID: String?,
+        alsoAccepting others: Set<String> = [],
+        viewer: ViewerModel
+    ) {
         hasNoFile = fileID == nil
         self.project = project
         self.fileID = fileID
+        alsoAccepted = others
         self.viewer = viewer
     }
 
@@ -74,8 +84,13 @@ final class AgentModel {
     var isFromOtherFile: Bool {
         // Read first, so that views follow a change of file whatever the answer.
         let current = fileID
+        let others = alsoAccepted
         guard let current, let made = thread?.summary.fileID else { return false }
-        return made != current
+        return made != current && !others.contains(made)
+    }
+
+    func isWorking(on tab: DocumentTab) -> Bool {
+        (runningProject as? WorkspaceAgentProject)?.tab === tab
     }
 
     /// The user's own pick, which new conversations start with from now on.
@@ -122,6 +137,9 @@ final class AgentModel {
         guard !isRunning, !isLocked, let thread, let id = thread.runStartCheckpoint,
             let checkpoint = thread.checkpoints.first(where: { $0.id == id })
         else { return false }
+        if let folder = project.folder {
+            return folder.differs(from: checkpoint, after: thread.fileChanges ?? [])
+        }
         return checkpoint.text != project.projectText
     }
 
@@ -130,16 +148,24 @@ final class AgentModel {
         guard !isRunning, !isLocked, var local = thread, let id = local.runStartCheckpoint,
             let checkpoint = local.checkpoints.first(where: { $0.id == id })
         else { return }
-        project.replaceProject(with: checkpoint.text)
+        var said = String(localized: "Run undone. The code is back as it was before it.")
+        if let folder = project.folder {
+            var made = local.fileChanges ?? []
+            let result = folder.restore(checkpoint, undoing: made)
+            made += result.made
+            local.fileChanges = made
+            if !result.skipped.isEmpty {
+                said = String(
+                    localized:
+                        "Run undone, except for files changed since: \(result.skipped.joined(separator: ", "))"
+                )
+            }
+        } else {
+            project.replaceProject(with: checkpoint.text)
+        }
         // For the user only: the model sees that the file changed.
         local.messages.append(
-            AgentMessage(
-                role: .user,
-                content: [
-                    ContentBlock.text(String(localized: "Run undone. The code is back as it was before it."))
-                ],
-                kind: .systemNote
-            )
+            AgentMessage(role: .user, content: [ContentBlock.text(said)], kind: .systemNote)
         )
         local.runStartCheckpoint = nil
         thread = local
@@ -453,6 +479,7 @@ final class AgentModel {
             renderer: AgentRenderer(),
             cache: cache,
             checkpoints: local.checkpoints,
+            changes: local.fileChanges ?? [],
             plan: Self.plan(in: local.messages)
         )
         executor.onRewrite = onRewrite
@@ -477,6 +504,7 @@ final class AgentModel {
         thread = local
         runningThreadID = id
         runningFileID = begun.summary.fileID
+        runningProject = project
         run = Run(threadID: id, started: .now)
         self.session = session
         failure = nil
@@ -505,6 +533,7 @@ final class AgentModel {
             }
             self.runningThreadID = nil
             self.runningFileID = nil
+            self.runningProject = nil
             self.run?.ended = .now
             self.session = nil
             self.streaming = nil

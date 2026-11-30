@@ -25,6 +25,9 @@
     "“%@” was changed by another application." : {
 
     },
+    "“%@” will move into this folder." : {
+
+    },
     "%@ %@ %@" : {
       "localizations" : {
         "en" : {
@@ -167,6 +170,9 @@
     "Cancel" : {
 
     },
+    "Check this file's include and use paths" : {
+
+    },
     "Check Wall Thickness" : {
 
     },
@@ -247,6 +253,21 @@
 
     },
     "Continue" : {
+
+    },
+    "Convert" : {
+
+    },
+    "Convert to Project" : {
+
+    },
+    "Convert to Project…" : {
+
+    },
+    "Converted to a project" : {
+
+    },
+    "Converting your file to a project will create a folder in which you can store and reference related files" : {
 
     },
     "Copy" : {
@@ -531,8 +552,21 @@
     "Move Line Up" : {
 
     },
+    "Move the files it reads into the project folder, so that it can reach them." : {
+
+    },
     "Move to Trash" : {
 
+    },
+    "Moved %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Moved %1$@ to %2$@"
+          }
+        }
+      }
     },
     "New" : {
 
@@ -589,6 +623,9 @@
 
     },
     "No matching commands" : {
+
+    },
+    "Not converted to a project" : {
 
     },
     "Not finished yet" : {
@@ -652,6 +689,9 @@
 
     },
     "Open…" : {
+
+    },
+    "Opened %@" : {
 
     },
     "OpenSCAD documentation" : {
@@ -760,6 +800,9 @@
 
     },
     "Retrying…" : {
+
+    },
+    "Run undone, except for files changed since: %@" : {
 
     },
     "Run undone. The code is back as it was before it." : {
@@ -1018,6 +1061,9 @@
 
     },
     "Use Bundled" : {
+
+    },
+    "Validated the project" : {
 
     },
     "Version %@" : {

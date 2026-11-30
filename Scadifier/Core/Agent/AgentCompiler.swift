@@ -10,10 +10,13 @@ nonisolated struct CompileIssue: Sendable, Equatable {
     var kind: String
     var hint: String?
 
-    var json: JSONValue {
+    var json: JSONValue { json(in: ProjectText.path) }
+
+    /// - Parameter source: the file that was compiled, meant when no other is named.
+    func json(in source: String) -> JSONValue {
         var value: [String: JSONValue] = [
             "severity": severity == .error ? "error" : "warning",
-            "file": .string(file ?? ProjectText.path), "message": .string(message),
+            "file": .string(file ?? source), "message": .string(message),
         ]
         value["line"] = line.map(JSONValue.int)
         value["hint"] = hint.map(JSONValue.string)

@@ -1,6 +1,7 @@
 import AppKit
 
-/// What the assistant may read and change: the window's one document.
+/// What the assistant may read and change: the file in front, and the project
+/// folder around it if there is one.
 protocol AgentProject: AnyObject {
     var projectText: String { get }
     /// Goes up with every change to the text, the user's or the assistant's.
@@ -11,11 +12,18 @@ protocol AgentProject: AnyObject {
     var projectDirectory: URL? { get }
     /// The folder paths may not leave.
     var projectRoot: URL? { get }
+    /// `nil` for a file on its own.
+    var folder: (any AgentFolder)? { get }
+    /// Asks the user to make a project folder and move the file into it. `false` if
+    /// they would not.
+    func convertToProject(suggesting name: String?) -> Bool
 }
 
 extension AgentProject {
     var projectDirectory: URL? { nil }
     var projectRoot: URL? { nil }
+    var folder: (any AgentFolder)? { nil }
+    func convertToProject(suggesting name: String?) -> Bool { false }
 }
 
 extension EditorController: AgentProject {

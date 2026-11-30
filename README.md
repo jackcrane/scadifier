@@ -59,8 +59,9 @@ saving one of those asks first. Double-clicking a tab saves a new file,
 or renames a saved one, which keeps its conversations. Names are typed on the tab
 or in the Outline; Return takes one and Escape leaves the old.
 
-An assistant conversation belongs to the file it was first used on. While another
-file is in front it can be read but not written to. A first save keeps a file's
+An assistant conversation belongs to the file it was first used on, or to the
+project for a file inside one. While another file or project is in front it can be
+read but not written to. A first save keeps a file's
 conversations; Save As on a saved file makes a new file, without them.
 `Core/Files/FileIdentity.swift` tells files apart by path, on this Mac only.
 
@@ -71,7 +72,7 @@ lists its `.scad` files, nested folders included, each opening to show what it
 declares. `include`, `use` and `import` paths start from the file's own folder, as
 in OpenSCAD, and from the project folder for a file not saved yet. They read
 what is on disk, so save a file for others to see its changes. Library folders
-outside the project are not read, and the assistant edits only the file in front.
+outside the project are not read.
 A file opened without its folder builds, but cannot reach its neighbors.
 Convert to Project, below its outline, makes a folder and moves the file into it.
 
@@ -151,7 +152,9 @@ The app loads `SCADIFIER_WEB_URL` from
 
 The sidebar's AI tab (⇧⌘A) is a modeling assistant. It runs in the app: it edits
 the document, compiles it, renders and measures the result, and checks its work
-before saying it is done. All model traffic goes through `api/`, which holds the
+before saying it is done. In a project it can read, create, edit, move, open and
+validate the project's `.scad` files, saving what it changes; for a file on its own
+it can offer to convert it to a project. All model traffic goes through `api/`, which holds the
 AI provider's key; set `ANTHROPIC_API_KEY` in `api/.env`. Log in first. See
 [`docs/agent/`](docs/agent/AUDIT.md) for the design, and
 [what is not built yet](docs/agent/DEVIATIONS.md).

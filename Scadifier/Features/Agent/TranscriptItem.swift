@@ -119,6 +119,15 @@ struct TranscriptItem: Identifiable, Equatable {
             return checks.isEmpty
                 ? String(localized: "Measured geometry")
                 : String(localized: "Checked geometry: \(passed)/\(checks.count) passed")
+        case "open_file": return String(localized: "Opened \(path)")
+        case "move_file":
+            let destination = call.input["new_path"]?.stringValue ?? ""
+            return String(localized: "Moved \(path) to \(destination)")
+        case "validate_project": return String(localized: "Validated the project")
+        case "convert_to_project":
+            return failed
+                ? String(localized: "Not converted to a project")
+                : String(localized: "Converted to a project")
         case "lookup_reference":
             return String(localized: "Looked up “\(call.input["query"]?.stringValue ?? "")”")
         case "update_plan": return String(localized: "Updated the plan")

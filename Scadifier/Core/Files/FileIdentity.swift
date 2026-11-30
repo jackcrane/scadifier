@@ -16,6 +16,12 @@ struct FileIdentity {
         url.standardizedFileURL.resolvingSymlinksInPath().path
     }
 
+    /// The names already given to what is in `folder`, or to the folder itself.
+    func ids(under folder: URL) -> Set<String> {
+        let folder = Self.path(of: folder)
+        return Set(known.filter { ProjectReferences.covers(folder, $0.key) }.values)
+    }
+
     /// The file's name, made up the first time it is asked for.
     func id(for url: URL) -> String {
         if let id = known[Self.path(of: url)] { return id }

@@ -94,7 +94,7 @@
   },
   {
     "name": "list_files",
-    "description": "List the project's files with their size, line count, revision and, for .scad files, an outline of top-level parameters and module/function signatures with line numbers.",
+    "description": "List the project's files: for .scad files the size, line count, what they include/use/import, and an outline of top-level parameters and module/function signatures with line numbers; also assets that can be imported. Says whether this is a single file or a project folder, and which file is active. Paths are relative to the project folder.",
     "input_schema": {
       "type": "object",
       "properties": {}
@@ -123,7 +123,7 @@
   },
   {
     "name": "write_file",
-    "description": "Write a whole file. Overwriting an existing file requires overwrite: true. Prefer edit_file for changes. The result includes diagnostics from a quick evaluation.",
+    "description": "Write a whole .scad file. In a project folder this can create new files and subfolders, and the file is saved to disk; a single file with no project cannot gain others. Overwriting an existing file requires overwrite: true. Prefer edit_file for changes. The result includes diagnostics from a quick evaluation.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -147,7 +147,7 @@
   },
   {
     "name": "edit_file",
-    "description": "Replace text in a file. All edits apply or none do. Each old_string must match exactly once unless replace_all is set. Edits apply in order. The result shows the changed region and diagnostics from a quick evaluation.",
+    "description": "Replace text in a file. In a project folder the change is saved to disk. All edits apply or none do. Each old_string must match exactly once unless replace_all is set. Edits apply in order. The result shows the changed region and diagnostics from a quick evaluation.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -186,8 +186,63 @@
     "eager_input_streaming": true
   },
   {
+    "name": "open_file",
+    "description": "Bring a project file up in a tab for the user to see. Use it when they ask to open or see a file, or to leave the most relevant file in front after creating several. It does not change which file this task is about, and you do not need it in order to read or edit.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "move_file",
+    "description": "Rename or move a .scad file within the project folder. include/use paths that point at it, and its own relative paths, are rewritten automatically. The active file cannot be moved.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "new_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "new_path"
+      ]
+    }
+  },
+  {
+    "name": "validate_project",
+    "description": "Check a project folder as a whole: include/use/import references that lead nowhere, include/use cycles, files that the active file and main.scad never read, and evaluation errors in each .scad file. Run it after creating, splitting or moving files, and when asked what is wrong with a project.",
+    "input_schema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "convert_to_project",
+    "description": "Turn the single file into a project: the user is shown a save dialog for a new folder, and the file moves into it (an unsaved file becomes main.scad). Required before you can create further files. Only call it when the user asked for a project or multiple files, or agreed when you asked with ask_user. The user may cancel.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Suggested folder name; the user can change it."
+        }
+      }
+    }
+  },
+  {
     "name": "compile_model",
-    "description": "Build the full geometry with the real backend and return errors, warnings, echo output and geometry statistics. `parameters` overrides top-level variables for this compile only.",
+    "description": "Build the full geometry with the real backend and return errors, warnings, echo output and geometry statistics. `entry_file` chooses which project file to build (default: the active file); build the file that assembles the parts, not a file that only defines modules. `parameters` overrides top-level variables for this compile only.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -202,10 +257,13 @@
   },
   {
     "name": "render_views",
-    "description": "Render the current model to images so you can check it. Use after every meaningful change and before finishing. Principal views are ORTHOGRAPHIC (accurate proportions); 'iso' is perspective. Overlays show colored axes (X red, Y green, Z blue), a labelled mm grid, and the bounding-box dimensions: READ THE NUMBERS from the overlay rather than estimating from pixels. Use 'section' to look inside (holes, cavities, wall thickness). Use 'markers' to place labelled 3D points and confirm features are where you intended. Use 'compare_to' to see an earlier checkpoint for before/after on modifications. If compilation fails you get the errors instead of images.",
+    "description": "Render the current model to images so you can check it. Use after every meaningful change and before finishing. Principal views are ORTHOGRAPHIC (accurate proportions); 'iso' is perspective. Overlays show colored axes (X red, Y green, Z blue), a labelled mm grid, and the bounding-box dimensions: READ THE NUMBERS from the overlay rather than estimating from pixels. Use 'section' to look inside (holes, cavities, wall thickness). Use 'markers' to place labelled 3D points and confirm features are where you intended. Use 'compare_to' to see an earlier checkpoint for before/after on modifications. If compilation fails you get the errors instead of images. `entry_file` chooses which project file to render (default: the active file). In a project, compare_to only works if no other file changed since that checkpoint.",
     "input_schema": {
       "type": "object",
       "properties": {
+        "entry_file": {
+          "type": "string"
+        },
         "views": {
           "type": "array",
           "minItems": 1,
@@ -368,6 +426,9 @@
     "input_schema": {
       "type": "object",
       "properties": {
+        "entry_file": {
+          "type": "string"
+        },
         "checks": {
           "type": "array",
           "items": {

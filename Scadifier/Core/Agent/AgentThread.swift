@@ -134,6 +134,32 @@ nonisolated struct ThreadSummary: Sendable, Equatable, Identifiable, Codable {
 nonisolated struct Checkpoint: Sendable, Equatable, Codable, Identifiable {
     var id: String
     var text: String
+    /// How many changes to a project's files had been made; `nil` for a checkpoint
+    /// of a file on its own.
+    var changes: Int?
+}
+
+/// One file of a project as the assistant found it and as it left it. `nil` where
+/// there was no file. Paths are from the project folder.
+nonisolated struct FileChange: Sendable, Equatable, Codable {
+    var path: String
+    var before: String?
+    var after: String?
+
+    /// Each file's changes taken together, leaving out what ended as it began.
+    static func net(_ changes: some Sequence<FileChange>) -> [FileChange] {
+        var order: [String] = []
+        var found: [String: FileChange] = [:]
+        for change in changes {
+            if found[change.path] == nil {
+                order.append(change.path)
+                found[change.path] = change
+            } else {
+                found[change.path]?.after = change.after
+            }
+        }
+        return order.compactMap { found[$0] }.filter { $0.before != $0.after }
+    }
 }
 
 /// Everything the app keeps about one conversation.
@@ -145,6 +171,9 @@ nonisolated struct LocalThread: Sendable, Equatable, Codable {
     var checkpoints: [Checkpoint] = []
     /// The checkpoint taken as the last run began, for "Undo run".
     var runStartCheckpoint: String?
+    /// What the assistant has done to a project's files, in order. Like the
+    /// checkpoints, kept on this Mac only.
+    var fileChanges: [FileChange]?
     /// The project's text as the last run left it.
     var lastText: String?
     /// The trace of the run that stopped to ask something, for the next to link to.

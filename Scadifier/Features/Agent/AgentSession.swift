@@ -96,6 +96,7 @@ final class AgentSession {
             let start = thread.checkpoints.first(where: { $0.id == thread.runStartCheckpoint })
         {
             tools.baseline = start.text
+            tools.firstChange = start.changes ?? tools.changes.count
             tools.checkpoint()
         } else {
             thread.runStartCheckpoint = tools.checkpoint()
@@ -199,6 +200,7 @@ final class AgentSession {
 
     private func saveThread() {
         thread.checkpoints = tools.checkpoints
+        thread.fileChanges = tools.changes.isEmpty ? nil : tools.changes
         thread.summary.updatedAt = .now
         thread.summary.messageCount = thread.messages.count
         if let answer = thread.messages.last(where: { $0.role == .assistant }),
@@ -284,13 +286,14 @@ final class AgentSession {
     /// prompt, which must not change if it is to be cached.
     private func context() -> String {
         let text = project.projectText
-        let lineCount = ProjectText.lines(of: text).count
+        let folder = project.folder
+        let file = folder?.activePath ?? ProjectText.path
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         var selection = ""
         if let selected = project.projectSelection {
             selection = """
                   <editor>
-                    <selection file="\(ProjectText.path)" lines="\(selected.lines.lowerBound)-\(selected.lines.upperBound)">\(selected.text.prefix(2000))</selection>
+                    <selection file="\(file)" lines="\(selected.lines.lowerBound)-\(selected.lines.upperBound)">\(selected.text.prefix(2000))</selection>
                   </editor>
 
                 """
@@ -307,14 +310,33 @@ final class AgentSession {
                 <openscad backend="manifold" />
                 <app_version>\(version)</app_version>
               </environment>
-              <project name="Untitled" revision="\(project.projectRevision)">
-                <entry_file>\(ProjectText.path)</entry_file>
-                <active_file>\(ProjectText.path)</active_file>
-                <files>\(ProjectText.path), \(lineCount) lines. The project is this one file; no assets or libraries.</files>
-              </project>
+            \(Self.describe(folder, text: text, revision: project.projectRevision))
             \(selection)  <empty_project>\(text.allSatisfy(\.isWhitespace))</empty_project>
               <thread id="\(thread.summary.id)" turn_count="\(thread.messages.count)"\(resumed) project_changed_since_last_turn="\(changed)" />
             </scadifier_context>
+            """
+    }
+
+    /// What there is to work on: one file, or a project folder of them.
+    private static func describe(_ folder: (any AgentFolder)?, text: String, revision: Int) -> String {
+        guard let folder else {
+            let lineCount = ProjectText.lines(of: text).count
+            return """
+                  <project kind="single_file" revision="\(revision)">
+                    <active_file>\(ProjectText.path)</active_file>
+                    <files>\(ProjectText.path), \(lineCount) lines. There is no project folder: no other files, assets or libraries. convert_to_project can make one.</files>
+                  </project>
+                """
+        }
+        let files = folder.files()
+        let shown = 100
+        var list = files.prefix(shown).map(\.path).joined(separator: ", ")
+        if files.count > shown { list += ", and \(files.count - shown) more (see list_files)" }
+        return """
+              <project kind="folder" name="\(folder.name)" revision="\(revision)">
+                <active_file>\(folder.activePath)</active_file>
+                <files>\(list)</files>
+              </project>
             """
     }
 
