@@ -121,10 +121,6 @@ private struct PrintChoice<Icon: View>: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.primary.opacity(isLit ? 0.09 : 0.045), in: shape)
-            .overlay {
-                shape.strokeBorder(.tint, lineWidth: 1.5)
-                    .opacity(isLit ? 1 : 0)
-            }
             .contentShape(shape)
             .opacity(isEnabled || isBusy ? 1 : 0.45)
         }

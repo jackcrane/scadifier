@@ -104,6 +104,12 @@
     "2D shapes have no wall thickness." : {
 
     },
+    "3D Print" : {
+
+    },
+    "3D Print with Bambu Studio" : {
+
+    },
     "A name can't start with a dot or contain “/” or “:”." : {
 
     },
@@ -162,6 +168,9 @@
 
     },
     "Back to conversations" : {
+
+    },
+    "Bambu Studio is not installed" : {
 
     },
     "Can't load the login page" : {
@@ -727,6 +736,9 @@
     "Open Folder…" : {
 
     },
+    "Open in Bambu Studio" : {
+
+    },
     "Open Recent" : {
 
     },
@@ -766,6 +778,9 @@
     "Overhangs" : {
 
     },
+    "Paper or PDF" : {
+
+    },
     "Part Name" : {
 
     },
@@ -790,7 +805,13 @@
     "Preparing model…" : {
 
     },
+    "Preparing the model…" : {
+
+    },
     "Previous 7 Days" : {
+
+    },
+    "Print “%@”" : {
 
     },
     "Print…" : {

@@ -64,17 +64,17 @@
     "layout": "v"
   },
   {
-    "image": "/app-icon.png",
-    "title": "Feature 9",
-    "description": "Description of the feature.",
-    "width": 1,
+    "image": "/drawing.png",
+    "title": "Instant drawings",
+    "description": "Easily print your part to a PDF including dimensions, scaling, and a title block.",
+    "width": 2,
     "height": 1,
-    "layout": "v"
+    "layout": "h"
   },
   {
-    "image": "/app-icon.png",
-    "title": "Feature 10",
-    "description": "Description of the feature.",
+    "image": "/printing.png",
+    "title": "Print in 2d AND 3d",
+    "description": "3d printing is a first-class citizen, right from ⌘P",
     "width": 1,
     "height": 1,
     "layout": "v"
@@ -91,7 +91,7 @@
     "image": "/app-icon.png",
     "title": "Feature 12",
     "description": "Description of the feature.",
-    "width": 2,
+    "width": 1,
     "height": 1,
     "layout": "h"
   },
