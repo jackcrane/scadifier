@@ -6,7 +6,14 @@ import { log } from "../telemetry/otel.js";
 import { allowanceOf } from "./allowance.js";
 import { toUserMicroUSD } from "./money.js";
 import { BillingError } from "./stripe.js";
-import { confirmCheckout, createCheckout, currentAccount, savedCard } from "./subscriptions.js";
+import {
+  confirmCheckout,
+  createCheckout,
+  createPortal,
+  currentAccount,
+  refreshAccount,
+  savedCard,
+} from "./subscriptions.js";
 import { amounts, createTopUp, reconcileTopUps } from "./topups.js";
 
 export const billing = new Hono();
@@ -72,9 +79,20 @@ billing.get("/", async (c) => {
 
 billing.post("/checkout", async (c) => {
   // Back to the address the user is logged in at, if it is one of ours.
-  const { origin } = await body(c);
-  const url = await createCheckout(c.get("user"), env.webOrigins.includes(origin) ? origin : env.appOrigin);
+  const { origin, from } = await body(c);
+  const url = await createCheckout(c.get("user"), env.webOrigins.includes(origin) ? origin : env.appOrigin, from);
   return c.json({ url });
+});
+
+billing.post("/portal", async (c) => {
+  const { origin, from } = await body(c);
+  const url = await createPortal(c.get("user").id, env.webOrigins.includes(origin) ? origin : env.appOrigin, from);
+  return c.json({ url });
+});
+
+billing.post("/sync", async (c) => {
+  await refreshAccount(c.get("user").id);
+  return c.json({ ok: true });
 });
 
 billing.post("/checkout/confirm", async (c) => {

@@ -62,7 +62,7 @@ function assertDaysFromNow(date, days) {
 describe("pages", () => {
   // Needs the web app built: npm run build in app/.
   it("serves the web app at each of its pages", async () => {
-    for (const path of ["/", "/login", "/register", "/account"]) {
+    for (const path of ["/", "/login", "/register", "/welcome", "/account"]) {
       const response = await request(path);
       assert.equal(response.status, 200);
       assert.match(response.headers.get("content-type"), /text\/html/);

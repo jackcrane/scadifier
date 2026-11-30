@@ -119,7 +119,8 @@ export const AuthPage = ({ mode }) => {
       if (inMacApp) {
         sendToMacApp(token);
       } else {
-        window.location.assign("/account");
+        // A new account is offered the subscription on the way.
+        window.location.assign(mode === "register" ? "/welcome" : "/account");
       }
     } catch (failure) {
       setError(describe(failure));

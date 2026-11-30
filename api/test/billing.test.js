@@ -202,6 +202,14 @@ describe("checkout", () => {
     }
   });
 
+  it("returns to the welcome step if left from there, and to no address given", async () => {
+    for (const [from, path] of [["welcome", "/welcome"], ["https://evil.example", "/account#top-up"]]) {
+      fake.requests.length = 0;
+      await call(await person(), "/checkout", { origin: baseURL, from });
+      assert.equal(fake.calls("POST", "/v1/checkout/sessions")[0].params.cancel_url, `${baseURL}${path}`);
+    }
+  });
+
   it("makes one customer, and leaves only the newest page open", async () => {
     const who = await person();
     const together = await Promise.all([1, 2, 3].map(() => call(who, "/checkout", {})));
@@ -252,6 +260,57 @@ describe("checkout", () => {
     assert.equal((await call(who, "/checkout/confirm", { session_id: session.id })).status, 200);
     assert.equal((await summary(who)).subscription.active, true);
     assert.equal(fake.customers.get(customer).invoice_settings.default_payment_method, subscription.default_payment_method);
+  });
+});
+
+describe("the billing portal", () => {
+  const open = (who, body = {}, options) => call(who, "/portal", body, options);
+
+  it("opens for the user's own customer, and returns to where it was opened", async () => {
+    const who = await subscriber();
+    const returns = {
+      settings: "/account?billing=back#settings",
+      usage: "/account?billing=back#top-up",
+      "usage-page": "/account#top-up",
+      "https://evil.example": "/account",
+    };
+    for (const [from, path] of Object.entries(returns)) {
+      fake.requests.length = 0;
+      const result = await open(who, { origin: baseURL, from, customer: "cus_someone_else" });
+      assert.equal(result.data.url, `https://billing.stripe.test/${who.customer}`);
+      const [{ params }] = fake.calls("POST", "/v1/billing_portal/sessions");
+      assert.deepEqual(params, { customer: who.customer, return_url: `${baseURL}${path}` });
+    }
+  });
+
+  it("never returns to someone else's site", async () => {
+    const who = await subscriber();
+    await open(who, { origin: "https://evil.example" });
+    const [{ params }] = fake.calls("POST", "/v1/billing_portal/sessions");
+    assert.equal(params.return_url, `${appURL}/account`);
+  });
+
+  it("is there while a payment is overdue, to fix the card", async () => {
+    assert.equal((await open(await subscriber({ status: "past_due" }))).status, 200);
+  });
+
+  it("is not for someone who never subscribed, a stranger or another site", async () => {
+    const never = await person();
+    assert.equal((await open(never)).status, 409);
+    // Having started Checkout is not having subscribed.
+    await call(never, "/checkout", {});
+    assert.equal((await open(never)).status, 409);
+    assert.equal((await open(null)).status, 401);
+    assert.equal((await open(await subscriber(), {}, { origin: "https://evil.example" })).status, 403);
+    assert.equal(fake.calls("POST", "/v1/billing_portal/sessions").length, 0);
+  });
+
+  it("shows what was changed there on return, with no webhook", async () => {
+    const who = await subscriber();
+    who.subscription.cancel_at_period_end = true;
+    assert.equal((await summary(who)).subscription.cancels, false);
+    assert.equal((await call(who, "/sync", {})).status, 200);
+    assert.equal((await summary(who)).subscription.cancels, true);
   });
 });
 

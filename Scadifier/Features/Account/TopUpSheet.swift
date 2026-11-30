@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// The web page for raising the usage limit, already logged in.
+/// A web page about paying, already logged in: the one for raising the usage
+/// limit unless another is given.
 struct TopUpSheet: View {
+    var page = AccountPage.topUpURL
     @Environment(\.dismiss) private var dismiss
     @State private var cookies: [HTTPCookie]?
     @State private var failure: String?
@@ -23,7 +25,7 @@ struct TopUpSheet: View {
                             attempt += 1
                         }
                     }
-                } else if let cookies, let url = AccountPage.topUpURL {
+                } else if let cookies, let url = page {
                     WebView(url: url, cookies: cookies, failure: $failure) { _ in }
                 } else {
                     ProgressView()

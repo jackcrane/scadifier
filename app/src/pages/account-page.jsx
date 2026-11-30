@@ -13,7 +13,14 @@ import {
   signOut,
   updateName,
 } from "../lib/auth";
-import { dollars, percent } from "../lib/billing";
+import {
+  canSubscribe,
+  dollars,
+  goToCheckout,
+  goToPortal,
+  percent,
+  syncAfterPortal,
+} from "../lib/billing";
 
 const describe = ({ name, code, message }) => {
   if (name === "InvalidStateError" || code === "PREVIOUSLY_REGISTERED") {
@@ -96,7 +103,11 @@ export const AccountPage = () => {
       .then((found) => {
         if (!found) return window.location.replace("/login");
         setUser(found);
-        refresh().catch(() => setBillingFailed(true));
+        syncAfterPortal()
+          // The stored copy is shown if Stripe can't be asked.
+          .catch(() => {})
+          .then(refresh)
+          .catch(() => setBillingFailed(true));
       })
       .catch((failure) => setError(describe(failure)));
   }, []);
@@ -185,13 +196,25 @@ export const AccountPage = () => {
       window.location.assign("/login");
     });
 
-  const usage = billing
-    ? billing.subscription?.active
-      ? `${percent(billing.period_percent)} used`
-      : "Not subscribed"
-    : billingFailed
-      ? "Unavailable"
-      : "…";
+  const subscribe = () => run(() => goToCheckout());
+
+  let usage = billingFailed ? "Unavailable" : "…";
+  if (billing?.subscription?.active) {
+    usage = `${percent(billing.period_percent)} used`;
+  } else if (billing && canSubscribe(billing.subscription)) {
+    usage = (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={subscribe}
+        className={styles.textLink}
+      >
+        Not subscribed
+      </button>
+    );
+  } else if (billing) {
+    usage = <a href="#top-up">Payment overdue</a>;
+  }
 
   const failure = error && (
     <ErrorNotice title={error.title}>{error.detail}</ErrorNotice>
@@ -258,6 +281,13 @@ export const AccountPage = () => {
                     label="Add a passkey"
                     disabled={busy}
                     onClick={createPasskey}
+                  />
+                )}
+                {billing && !canSubscribe(billing.subscription) && (
+                  <Row
+                    label="Manage billing"
+                    disabled={busy}
+                    onClick={() => run(() => goToPortal("settings"))}
                   />
                 )}
               </div>

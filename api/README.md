@@ -110,6 +110,8 @@ the server runs, and nobody can subscribe.
 | `GET /v1/billing`                | Subscription, usage, balance, saved card |
 | `POST /v1/billing/checkout`      | A Checkout page for the subscription     |
 | `POST /v1/billing/checkout/confirm` | Sync on return from Checkout          |
+| `POST /v1/billing/portal`        | Stripe's billing portal                  |
+| `POST /v1/billing/sync`          | Re-read the subscription from Stripe     |
 | `POST /v1/billing/topups`        | Charge the saved card for more usage     |
 | `POST /api/stripe/webhook`       | Signed events from Stripe                |
 

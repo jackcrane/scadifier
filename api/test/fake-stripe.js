@@ -171,6 +171,7 @@ export async function startFakeStripe() {
     ["GET", /^\/v1\/charges$/, (p) => list([...fake.charges.values()].filter((c) => c.payment_intent === p.payment_intent))],
     ["GET", /^\/v1\/disputes$/, (p) => list(fake.disputes.filter((d) => !p.charge || d.charge === p.charge))],
     ["GET", /^\/v1\/refunds$/, () => list(fake.refunds)],
+    ["POST", /^\/v1\/billing_portal\/sessions$/, (p) => ({ id: id("bps"), url: `https://billing.stripe.test/${p.customer}` })],
   ];
 
   const answered = new Map();

@@ -12,7 +12,7 @@ import { telemetry } from "./telemetry/relay.js";
 // the same place relative to this file.
 const web = fileURLToPath(new URL("../../app/dist", import.meta.url));
 // The paths app/src/App.jsx draws.
-const pages = ["/", "/login", "/register", "/account"];
+const pages = ["/", "/login", "/register", "/welcome", "/account"];
 
 export const app = new Hono();
 

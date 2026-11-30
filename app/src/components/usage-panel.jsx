@@ -6,12 +6,14 @@ import { ErrorNotice } from "./error-notice";
 import { Line, Row } from "./rows";
 import { SuccessNotice } from "./success-notice";
 import {
+  canSubscribe,
   date,
   dollars,
   getBilling,
+  goToCheckout,
+  goToPortal,
   newId,
   percent,
-  startCheckout,
   topUp,
 } from "../lib/billing";
 
@@ -58,7 +60,14 @@ export const describeFailure = (failure) => ({
 const brandName = (brand) => brand.charAt(0).toUpperCase() + brand.slice(1);
 
 // `message` is what to say: `{ success }`, `{ error }` or `{ status }`.
-export const UsagePanel = ({ billing, refresh, message, setMessage }) => {
+export const UsagePanel = ({
+  billing,
+  refresh,
+  message,
+  setMessage,
+  // Where the billing portal comes back to.
+  from = "usage",
+}) => {
   const [busy, setBusy] = useState(false);
   // A click whose answer never came is asked about again under the same id, so
   // that trying again can't charge twice.
@@ -75,13 +84,8 @@ export const UsagePanel = ({ billing, refresh, message, setMessage }) => {
     setBusy(false);
   };
 
-  const subscribe = () =>
-    run(async () => {
-      const { url } = await startCheckout();
-      window.location.assign(url);
-      // Stays busy while the browser leaves.
-      await new Promise(() => {});
-    });
+  // Stays busy while the browser leaves.
+  const subscribe = () => run(() => goToCheckout());
 
   const buy = (amount) =>
     run(async () => {
@@ -104,12 +108,7 @@ export const UsagePanel = ({ billing, refresh, message, setMessage }) => {
     });
 
   const subscription = billing?.subscription;
-  // Anything short of cancelled still has a subscription to sort out.
-  const canSubscribe =
-    !subscription ||
-    ["canceled", "incomplete_expired", "incomplete"].includes(
-      subscription.status,
-    );
+  const open = canSubscribe(subscription);
 
   const { success, error, status } = message;
   return (
@@ -118,10 +117,10 @@ export const UsagePanel = ({ billing, refresh, message, setMessage }) => {
         <SuccessNotice title={success.title}>{success.detail}</SuccessNotice>
       )}
       {error && <ErrorNotice title={error.title}>{error.detail}</ErrorNotice>}
-      {billing && subscription && !subscription.active && !canSubscribe && (
+      {billing && subscription && !subscription.active && !open && (
         <ErrorNotice title="Subscription payment overdue">
-          Your last subscription payment didn’t go through. Update your card to
-          carry on.
+          Your last subscription payment didn’t go through. Update your card
+          under Manage billing to carry on.
         </ErrorNotice>
       )}
       <p role="status" className={styles.status}>
@@ -146,11 +145,18 @@ export const UsagePanel = ({ billing, refresh, message, setMessage }) => {
             label="Top-up balance"
             value={dollars(billing.topup_balance_micro_usd)}
           />
-          {canSubscribe && (
+          {open && (
             <Row
               label="Subscribe for $5 a month"
               disabled={busy}
               onClick={subscribe}
+            />
+          )}
+          {!open && (
+            <Row
+              label="Manage billing"
+              disabled={busy}
+              onClick={() => run(() => goToPortal(from))}
             />
           )}
           {billing.card && (

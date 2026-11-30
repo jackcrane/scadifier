@@ -60,18 +60,18 @@ export async function ensureCustomer(user) {
 const starting = new Set();
 
 /** A Stripe Checkout page that starts the subscription. Returns its address. */
-export async function createCheckout(user, origin) {
+export async function createCheckout(user, origin, leftTo) {
   // Two at once could each leave a page open, and both could be paid.
   if (starting.has(user.id)) throw new BillingError(409, "checkout_in_progress", "Checkout is already opening.");
   starting.add(user.id);
   try {
-    return await openCheckout(user, origin);
+    return await openCheckout(user, origin, leftTo);
   } finally {
     starting.delete(user.id);
   }
 }
 
-async function openCheckout(user, origin) {
+async function openCheckout(user, origin, leftTo) {
   if (!env.stripe.priceId) throw new BillingError(503, "billing_unavailable", "No subscription price is set up.");
   const customer = await ensureCustomer(user);
   const account = await syncCustomer(customer);
@@ -102,7 +102,8 @@ async function openCheckout(user, origin) {
     customer_update: { address: "auto" },
     client_reference_id: user.id,
     success_url: `${origin}/account?checkout_session={CHECKOUT_SESSION_ID}#top-up`,
-    cancel_url: `${origin}/account#top-up`,
+    // Back to where it was asked for, if that is not the usual place.
+    cancel_url: `${origin}${leftTo === "welcome" ? "/welcome" : "/account#top-up"}`,
   });
   return session.url;
 }
@@ -141,6 +142,36 @@ export async function currentAccount(userId) {
   const account = await accountOf(userId);
   if (!account?.customerId || isSubscribed(account)) return account;
   return syncCustomer(account.customerId);
+}
+
+/**
+ * Where leaving the portal comes back to, by where it was opened from. `billing`
+ * has the page ask what changed, rather than wait for a webhook.
+ */
+const portalReturns = {
+  settings: "/account?billing=back#settings",
+  usage: "/account?billing=back#top-up",
+  // Usage as a page of its own, as the Mac app shows it.
+  "usage-page": "/account#top-up",
+};
+
+/** Stripe's page for changing the card, seeing invoices or cancelling. */
+export async function createPortal(userId, origin, from) {
+  const account = await accountOf(userId);
+  if (!account?.customerId || !account.subscriptionId) {
+    throw new BillingError(409, "not_subscribed", "You don't have a subscription yet.");
+  }
+  const session = await stripe().billingPortal.sessions.create({
+    customer: account.customerId,
+    return_url: `${origin}${portalReturns[from] ?? "/account"}`,
+  });
+  return session.url;
+}
+
+/** Reads the user's subscription from Stripe now, as on return from the portal. */
+export async function refreshAccount(userId) {
+  const account = await accountOf(userId);
+  if (account?.customerId) await syncCustomer(account.customerId);
 }
 
 /** The card top-ups are charged to, or `null`. */

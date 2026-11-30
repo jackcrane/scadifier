@@ -14,10 +14,44 @@ async function request(path, body) {
 }
 
 export const getBilling = () => request("");
-export const startCheckout = () =>
-  request("/checkout", { origin: window.location.origin });
+// `from` is where leaving Checkout unpaid goes back to, if not the usage page.
+export const startCheckout = (from) =>
+  request("/checkout", { origin: window.location.origin, from });
 export const confirmCheckout = (sessionId) =>
   request("/checkout/confirm", { session_id: sessionId });
+// Anything short of cancelled still has a subscription to sort out.
+export const canSubscribe = (subscription) =>
+  !subscription ||
+  ["canceled", "incomplete_expired", "incomplete"].includes(
+    subscription.status,
+  );
+
+// Leaves for Stripe Checkout. Never resolves once the browser is going.
+export async function goToCheckout(from) {
+  const { url } = await startCheckout(from);
+  window.location.assign(url);
+  await new Promise(() => {});
+}
+
+// Leaves for Stripe's billing portal. `from` says where to come back to.
+export async function goToPortal(from) {
+  const { url } = await request("/portal", {
+    origin: window.location.origin,
+    from,
+  });
+  window.location.assign(url);
+  await new Promise(() => {});
+}
+
+// Reads the subscription from Stripe if this is the way back from the portal.
+export async function syncAfterPortal() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("billing") !== "back") return;
+  url.searchParams.delete("billing");
+  window.history.replaceState(null, "", url);
+  await request("/sync", {});
+}
+
 // A random UUID. `crypto.randomUUID` is missing on pages served over plain http,
 // as through a tunnel.
 export const newId = () =>

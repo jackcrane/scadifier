@@ -9,6 +9,9 @@ enum AccountPage {
     /// The page the login sheet opens, which links to registration.
     static let loginURL = url?.appending(path: "login")
 
+    /// Goes straight on to Stripe Checkout for the subscription.
+    static let subscribeURL = url.flatMap { URL(string: "account#subscribe", relativeTo: $0)?.absoluteURL }
+
     /// Where a user raises their usage limit.
     static let topUpURL = url.flatMap { URL(string: "account#top-up", relativeTo: $0)?.absoluteURL }
 

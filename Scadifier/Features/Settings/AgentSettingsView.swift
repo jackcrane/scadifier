@@ -9,6 +9,7 @@ struct AgentSettingsView: View {
     private let account = AccountModel.shared
     @State private var usage: AgentClient.Usage?
     @State private var isLoadingUsage = false
+    @State private var isSubscribing = false
 
     var body: some View {
         Form {
@@ -18,8 +19,9 @@ struct AgentSettingsView: View {
                         Text("\(Self.percentUsed(usage.periodPercent)) used")
                             .textSelection(.enabled)
                     } else {
-                        Text("Not subscribed")
-                            .foregroundStyle(.secondary)
+                        Button("Not subscribed") { isSubscribing = true }
+                            .buttonStyle(.link)
+                            .help("Subscribe")
                     }
                 } else if isLoadingUsage {
                     ProgressView()
@@ -38,6 +40,9 @@ struct AgentSettingsView: View {
             Toggle("Show estimated cost", isOn: $showsCost)
             Toggle("Show tool details", isOn: $showsDetails)
             Toggle("Share diagnostics", isOn: $sharesDiagnostics)
+        }
+        .sheet(isPresented: $isSubscribing, onDismiss: { Task { await loadUsage() } }) {
+            TopUpSheet(page: AccountPage.subscribeURL)
         }
         // Again after logging in or out.
         .task(id: account.userID) { await loadUsage() }

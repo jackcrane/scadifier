@@ -4,6 +4,7 @@ import { LandingPage } from "./pages/landing-page";
 import { AuthPage } from "./pages/auth-page";
 import { AccountPage } from "./pages/account-page";
 import { TopUpPage } from "./pages/top-up-page";
+import { WelcomePage } from "./pages/welcome-page";
 import { inMacApp } from "./lib/auth";
 import headerStyles from "./components/app-header.module.css";
 
@@ -13,12 +14,14 @@ const pages = {
   "/": <LandingPage />,
   "/login": <AuthPage mode="login" />,
   "/register": <AuthPage mode="register" />,
+  "/welcome": <WelcomePage />,
   "/account": <AccountPage />,
 };
 
+// `#subscribe` is the same page on its way to Checkout, as the Mac app asks it.
 const openedAtTopUp =
   window.location.pathname.replace(/\/$/, "") === "/account" &&
-  window.location.hash === "#top-up";
+  ["#top-up", "#subscribe"].includes(window.location.hash);
 
 export default () => {
   const path = window.location.pathname.replace(/(.)\/$/, "$1");
@@ -33,7 +36,7 @@ export default () => {
     <>
       <AppHeader
         showAccount={path === "/"}
-        split={!isTopUp && ["/login", "/register", "/account"].includes(path)}
+        split={!isTopUp && ["/login", "/register", "/welcome", "/account"].includes(path)}
       />
       <div className={headerStyles.offset}>{page}</div>
     </>

@@ -7,7 +7,7 @@ import {
   useBilling,
 } from "../components/usage-panel";
 import { getUser, inMacApp } from "../lib/auth";
-import { confirmCheckout } from "../lib/billing";
+import { confirmCheckout, goToCheckout } from "../lib/billing";
 
 // /account#top-up opened by its address: the Mac app's sheet, and the way back
 // from Checkout.
@@ -29,6 +29,11 @@ export const TopUpPage = () => {
           success: { title: "Subscribed", detail: "Thanks for subscribing." },
         });
       }
+      // Asked to subscribe: straight on to Checkout. A refusal shows here.
+      if (url.hash === "#subscribe") {
+        window.history.replaceState(null, "", "#top-up");
+        await goToCheckout();
+      }
       await refresh();
     };
     load().catch((failure) => {
@@ -47,6 +52,7 @@ export const TopUpPage = () => {
           refresh={refresh}
           message={message}
           setMessage={setMessage}
+          from="usage-page"
         />
       </div>
     </main>
