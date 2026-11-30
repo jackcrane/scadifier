@@ -16,7 +16,7 @@ const TYPE_MS = 70;
 const BEFORE_TYPE_MS = 500;
 
 // How long a fully typed word sits in the spotlight before the stack shifts.
-const AFTER_TYPE_MS = 1000;
+const AFTER_TYPE_MS = 500;
 
 // How long to wait after the last word is typed before fading the older words,
 // shrinking the underline, and recoloring it.
@@ -29,6 +29,9 @@ const STACK_STEP = 0.55; // extra lift for each older word
 const STACK_SCALE = 0.65; // older words shrink to this size
 
 const ACCENT = "#ff8c00";
+
+// Color for each word, parallel to taglines. "gradient" uses the CSS class.
+const colors = ["#2563eb", "#dc2626", "#0047ab", "#000000", "gradient", ACCENT];
 
 // Where a word belongs for a given depth: 0 is the spotlight, 1+ are older
 // words stacked upward and fading out.
@@ -43,15 +46,22 @@ const poseFor = (depth, faded) => {
   };
 };
 
-const Word = ({ text, depth, faded }) => (
-  <span
-    className={styles.word}
-    style={poseFor(depth, faded)}
-    aria-hidden={depth !== 0 || undefined}
-  >
-    {text}
-  </span>
-);
+const Word = ({ text, depth, faded, color }) => {
+  const gradient = color === "gradient";
+
+  return (
+    <span
+      className={`${styles.word} ${gradient ? styles.gradient : ""}`}
+      style={{
+        ...poseFor(depth, faded),
+        color: gradient ? undefined : color,
+      }}
+      aria-hidden={depth !== 0 || undefined}
+    >
+      {text}
+    </span>
+  );
+};
 
 export const LandingPage = () => {
   // Which word is in the spotlight, and how many of its letters are typed.
@@ -143,6 +153,7 @@ export const LandingPage = () => {
                   text={isSpotlight ? text.slice(0, typed) : text}
                   depth={current - index}
                   faded={settled}
+                  color={colors[index]}
                 />
               );
             })}
