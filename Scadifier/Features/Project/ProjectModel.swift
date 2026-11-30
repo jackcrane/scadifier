@@ -10,6 +10,8 @@ final class ProjectModel {
     private(set) var isTruncated = false
     /// What the outline is filtered by and what is open in it.
     let outline = OutlineModel()
+    /// Its repository, if it has or is to have one.
+    @ObservationIgnored private(set) lazy var git = GitModel(root: root)
 
     @ObservationIgnored private var files: [String: ProjectScan.File] = [:]
     /// Held open for the sandbox, for the files and for the compiler reading them.

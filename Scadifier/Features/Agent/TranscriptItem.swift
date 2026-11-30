@@ -131,9 +131,45 @@ struct TranscriptItem: Identifiable, Equatable {
         case "lookup_reference":
             return String(localized: "Looked up “\(call.input["query"]?.stringValue ?? "")”")
         case "update_plan": return String(localized: "Updated the plan")
+        case let name where name.hasPrefix("git_"): return Self.gitSummary(call, failed: failed)
         case "revert_to_checkpoint": return String(localized: "Went back to a checkpoint")
         case "finish_task":
             return failed ? String(localized: "Not finished yet") : String(localized: "Finishing")
+        default: return call.name
+        }
+    }
+}
+
+extension TranscriptItem {
+    fileprivate static func gitSummary(_ call: ToolUse, failed: Bool) -> String {
+        func value(_ key: String) -> String { call.input[key]?.stringValue ?? "" }
+        let action = value("action")
+        guard !failed else { return String(localized: "Git: that didn't work") }
+        switch call.name {
+        case "git_status": return String(localized: "Checked git status")
+        case "git_log": return String(localized: "Read the history")
+        case "git_diff": return String(localized: "Compared changes")
+        case "git_init": return String(localized: "Initialized a repository")
+        case "git_commit": return String(localized: "Committed: \(value("message"))")
+        case "git_branch":
+            return switch action {
+            case "create": String(localized: "Created the branch \(value("name"))")
+            case "switch": String(localized: "Switched to \(value("name"))")
+            case "rename": String(localized: "Renamed \(value("name")) to \(value("new_name"))")
+            default: String(localized: "Deleted the branch \(value("name"))")
+            }
+        case "git_merge":
+            return call.input["abort"]?.boolValue == true
+                ? String(localized: "Aborted the merge") : String(localized: "Merged \(value("branch"))")
+        case "git_resolve": return String(localized: "Resolved \(value("path"))")
+        case "git_restore": return String(localized: "Restored \(value("path"))")
+        case "git_remote": return String(localized: "Updated the remote \(value("name"))")
+        case "git_sync":
+            return switch action {
+            case "push": String(localized: "Pushed")
+            case "pull": String(localized: "Pulled")
+            default: String(localized: "Fetched")
+            }
         default: return call.name
         }
     }

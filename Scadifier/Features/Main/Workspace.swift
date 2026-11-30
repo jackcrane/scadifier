@@ -353,6 +353,7 @@ final class Workspace {
         RecentFiles.shared.note(url)
         follow(activeTab, with: agent)
         Task { await project.rescan() }
+        Task { await project.git.refresh() }
     }
 
     func closeProject() {
@@ -401,6 +402,7 @@ final class Workspace {
 
     func rescanProject() {
         guard let project else { return }
+        Task { await project.git.refresh() }
         Task {
             // Written by something else while the window was away.
             if await project.rescan() { filesChanged() }

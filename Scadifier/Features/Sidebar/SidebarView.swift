@@ -74,7 +74,7 @@ struct SidebarView: View {
                 showEditor()
                 editor.jump(toLine: line)
             }
-        case .git: GitSidebarView()
+        case .git: GitSidebarView(workspace: workspace)
         case .ai: AISidebarView(model: agent)
         }
     }

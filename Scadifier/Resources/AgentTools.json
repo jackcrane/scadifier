@@ -647,5 +647,230 @@
         "summary"
       ]
     }
+  },
+  {
+    "name": "git_status",
+    "description": "The project's git repository: current branch, branches, remotes, uncommitted changes and conflicts, a merge in progress, ahead/behind and the last few commits. All git tools work only in a project folder.",
+    "input_schema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "git_log",
+    "description": "List commits, newest first.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "description": "Default 20, at most 100."
+        },
+        "revision": {
+          "type": "string",
+          "description": "A branch or commit to list from. Default the current one."
+        },
+        "path": {
+          "type": "string",
+          "description": "Only commits touching this file."
+        }
+      }
+    }
+  },
+  {
+    "name": "git_diff",
+    "description": "Show differences. With neither from nor to: uncommitted changes. With from: from that branch or commit to the files as they are. With both: between the two.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "git_init",
+    "description": "Start a git repository in the project, on the branch main. Nothing is committed.",
+    "input_schema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "git_commit",
+    "description": "Commit changes. Without paths, everything changed is committed. Also finishes a merge once its conflicts are resolved.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "description": "A short summary of what changed."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only these files. Not usable during a merge."
+        }
+      },
+      "required": [
+        "message"
+      ]
+    }
+  },
+  {
+    "name": "git_branch",
+    "description": "Create (and move to), switch to, rename or delete a branch. Switching changes the files on disk. Deleting keeps a branch with unmerged commits unless force is set, which asks the user.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "create",
+            "switch",
+            "rename",
+            "delete"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "description": "The branch. A remote branch such as origin/lid can be switched to."
+        },
+        "new_name": {
+          "type": "string",
+          "description": "For rename."
+        },
+        "from": {
+          "type": "string",
+          "description": "For create: where to start. Default the current commit."
+        },
+        "force": {
+          "type": "boolean",
+          "description": "For delete.",
+          "default": false
+        }
+      },
+      "required": [
+        "action",
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "git_merge",
+    "description": "Merge a branch or commit into the current branch. The result says whether there are conflicts. Pass abort: true to give up a merge in progress, which discards its resolutions.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "abort": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  },
+  {
+    "name": "git_resolve",
+    "description": "Settle one conflicted file. ours: keep the current branch's version. theirs: take the incoming version. resolved: you have edited the file and removed every conflict marker. delete: remove the file.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "resolution": {
+          "enum": [
+            "ours",
+            "theirs",
+            "resolved",
+            "delete"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "resolution"
+      ]
+    }
+  },
+  {
+    "name": "git_restore",
+    "description": "Overwrite one file with how it was last committed, discarding uncommitted changes to it, or with how it was in another branch or commit. Asks the user first. A file never committed is moved to the Trash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "description": "A branch or commit."
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "git_remote",
+    "description": "Add, change or remove a remote. Only https addresses (for example a GitHub repository). Adding or changing one asks the user.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "add",
+            "set_url",
+            "remove"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "description": "For example origin."
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "git_sync",
+    "description": "Fetch from, pull (fetch and merge) from, or push the current branch to a remote. Push asks the user first.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "fetch",
+            "pull",
+            "push"
+          ]
+        },
+        "remote": {
+          "type": "string",
+          "description": "Default the upstream, else origin."
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
   }
 ]

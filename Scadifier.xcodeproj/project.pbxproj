@@ -9,6 +9,9 @@
 /* Begin PBXBuildFile section */
 		AA0000000000000000000090 /* TreeSitterOpenSCAD in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000092 /* TreeSitterOpenSCAD */; };
 		AA0000000000000000000094 /* OpenSCAD.app in Copy Compiler */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000093 /* OpenSCAD.app */; };
+		AA0000000000000000000196 /* git in Copy Git */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000096 /* git */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		AA0000000000000000000197 /* git-remote-http in Copy Git */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000097 /* git-remote-http */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		AA0000000000000000000198 /* git-remote-https in Copy Git */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000098 /* git-remote-https */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -33,6 +36,19 @@
 			name = "Copy Compiler";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000099 /* Copy Git */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Git;
+			dstSubfolderSpec = 12;
+			files = (
+				AA0000000000000000000196 /* git in Copy Git */,
+				AA0000000000000000000197 /* git-remote-http in Copy Git */,
+				AA0000000000000000000198 /* git-remote-https in Copy Git */,
+			);
+			name = "Copy Git";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -47,6 +63,9 @@
 		AA0000000000000000000018 /* Scadifier.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Scadifier.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000019 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		AA0000000000000000000093 /* OpenSCAD.app */ = {isa = PBXFileReference; lastKnownFileType = folder; name = OpenSCAD.app; path = Vendor/OpenSCAD/OpenSCAD.app; sourceTree = "<group>"; };
+		AA0000000000000000000096 /* git */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; name = git; path = Vendor/Git/bin/git; sourceTree = "<group>"; };
+		AA0000000000000000000097 /* git-remote-http */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; name = "git-remote-http"; path = "Vendor/Git/bin/git-remote-http"; sourceTree = "<group>"; };
+		AA0000000000000000000098 /* git-remote-https */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; name = "git-remote-https"; path = "Vendor/Git/bin/git-remote-https"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -89,6 +108,9 @@
 				AA0000000000000000000021 /* ScadifierTests */,
 				AA0000000000000000000004 /* Config */,
 				AA0000000000000000000093 /* OpenSCAD.app */,
+				AA0000000000000000000096 /* git */,
+				AA0000000000000000000097 /* git-remote-http */,
+				AA0000000000000000000098 /* git-remote-https */,
 				AA0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -127,6 +149,7 @@
 				AA0000000000000000000041 /* Frameworks */,
 				AA0000000000000000000042 /* Resources */,
 				AA0000000000000000000095 /* Copy Compiler */,
+				AA0000000000000000000099 /* Copy Git */,
 			);
 			buildRules = (
 			);

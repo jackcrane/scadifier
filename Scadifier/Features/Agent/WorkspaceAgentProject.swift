@@ -47,7 +47,7 @@ final class WorkspaceAgentProject: AgentProject, AgentFolder {
         "scad", "stl", "off", "3mf", "amf", "svg", "dxf", "png", "dat", "csv", "json",
     ]
 
-    private func relative(_ path: String) -> String {
+    fileprivate func relative(_ path: String) -> String {
         path.hasPrefix(rootPath + "/") ? String(path.dropFirst(rootPath.count + 1)) : path
     }
 
@@ -170,5 +170,33 @@ final class WorkspaceAgentProject: AgentProject, AgentFolder {
     func show(_ path: String) {
         guard let url = try? checked(path), FileManager.default.fileExists(atPath: url.path) else { return }
         workspace?.open(url)
+    }
+}
+
+// MARK: The repository
+
+extension WorkspaceAgentProject: AgentGit {
+    var git: (any AgentGit)? {
+        folder != nil && workspace?.project != nil ? self : nil
+    }
+
+    var model: GitModel {
+        // `git` is offered only with a project open.
+        workspace?.git ?? GitModel(root: root)
+    }
+
+    var unsavedFiles: [String] {
+        (workspace?.unsavedProjectTabs ?? []).compactMap { tab in
+            tab.url.map { relative(FileIdentity.path(of: $0)) }
+        }
+    }
+
+    func filesWritten() {
+        // The file the assistant is on stays open, whatever became of it.
+        workspace?.syncAfterGit(keeping: tab)
+    }
+
+    func confirm(_ title: String, _ detail: String, button: String) -> Bool {
+        Workspace.confirm(title, detail, button: button)
     }
 }

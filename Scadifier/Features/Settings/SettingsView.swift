@@ -13,6 +13,9 @@ struct SettingsView: View {
             Tab("Assistant", systemImage: "sparkles") {
                 AgentSettingsView()
             }
+            Tab("Git", systemImage: "arrow.triangle.branch") {
+                GitSettingsView()
+            }
             Tab("Compiler", systemImage: "hammer") {
                 CompilerSettingsView()
             }

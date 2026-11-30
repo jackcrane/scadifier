@@ -17,8 +17,8 @@ struct CommandCatalog {
     var commands: [PaletteCommand] {
         // What acts on a file is offered only with one open.
         let onFile = workspace.hasOpenFile ? viewportCommands + evaluateCommands + editorCommands : []
-        return sidebarCommands + layoutCommands + fileCommands + onFile + assistantCommands + appCommands
-            + namedCommands
+        return sidebarCommands + layoutCommands + fileCommands + onFile + gitCommands + assistantCommands
+            + appCommands + namedCommands
     }
 
     // MARK: Sidebar
@@ -160,6 +160,89 @@ struct CommandCatalog {
             result.append(
                 command("file.clearRecent", "Clear Recent Files", "File") { RecentFiles.shared.clear() }
             )
+        }
+        return result
+    }
+
+    // MARK: Git
+
+    private var gitCommands: [PaletteCommand] {
+        guard let git = workspace.git else { return [] }
+        func entry(
+            _ id: String,
+            _ title: String,
+            _ keywords: String = "",
+            searchOnly: Bool = false,
+            run: @escaping () -> Void
+        ) -> PaletteCommand {
+            var result = command("git.\(id)", title, "Git", keywords: "source control \(keywords)") {
+                // The panel shows how it went.
+                sidebarTab.wrappedValue = .git
+                columnVisibility.wrappedValue = .all
+                run()
+            }
+            result.isSearchOnly = searchOnly
+            return result
+        }
+        if git.state == .noRepository {
+            return [
+                entry("init", String(localized: "Initialize Repository"), "init create version") {
+                    workspace.gitInitialize()
+                }
+            ]
+        }
+        guard let snapshot = git.snapshot, !git.isBusy else { return [] }
+        // What rewrites files waits for the assistant, and for a merge to be over.
+        let canChange = workspace.canChangeFilesWithGit && snapshot.operation == nil
+        var result: [PaletteCommand] = []
+        if !snapshot.changes.isEmpty || snapshot.operation != nil, snapshot.conflicts.isEmpty {
+            result.append(
+                entry("commit", String(localized: "Commit…"), "save version") { workspace.gitCommit() }
+            )
+        }
+        if canChange {
+            result.append(
+                entry("newBranch", String(localized: "New Branch…"), "create") { workspace.gitNewBranch() }
+            )
+            for branch in snapshot.branches where branch.name != snapshot.branch || branch.isRemote {
+                result.append(
+                    entry(
+                        "switch.\(branch.id)",
+                        String(localized: "Switch to \(branch.name)"),
+                        "checkout branch",
+                        searchOnly: true
+                    ) { workspace.gitSwitch(to: branch) }
+                )
+                if !snapshot.commits.isEmpty {
+                    result.append(
+                        entry(
+                            "merge.\(branch.id)",
+                            String(localized: "Merge \(branch.name)"),
+                            "branch",
+                            searchOnly: true
+                        ) { workspace.gitMerge(branch.name) }
+                    )
+                }
+            }
+        }
+        if case .merge = snapshot.operation, workspace.canChangeFilesWithGit {
+            result.append(
+                entry("abort", String(localized: "Abort Merge"), "cancel conflicts") {
+                    workspace.gitAbortMerge()
+                }
+            )
+        }
+        result.append(
+            entry("addRemote", String(localized: "Add Remote…"), "github origin") { workspace.gitAddRemote() }
+        )
+        if !snapshot.remotes.isEmpty {
+            result.append(entry("fetch", String(localized: "Fetch")) { workspace.gitFetch() })
+            if canChange {
+                result.append(entry("pull", String(localized: "Pull"), "download") { workspace.gitPull() })
+            }
+            if !snapshot.commits.isEmpty {
+                result.append(entry("push", String(localized: "Push"), "upload") { workspace.gitPush() })
+            }
         }
         return result
     }

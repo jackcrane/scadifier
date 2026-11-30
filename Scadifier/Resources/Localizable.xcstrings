@@ -16,7 +16,16 @@
     "“%@” already exists in this folder." : {
 
     },
+    "“%@” can't be used here." : {
+
+    },
     "“%@” couldn't be found." : {
+
+    },
+    "“%@” has commits that aren't merged" : {
+
+    },
+    "“%@” is not a valid branch name." : {
 
     },
     "“%@” is open in another tab." : {
@@ -27,6 +36,26 @@
     },
     "“%@” will move into this folder." : {
 
+    },
+    "%@ · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "%@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
     },
     "%@ %@ %@" : {
       "localizations" : {
@@ -41,10 +70,19 @@
     "%@ couldn't be read." : {
 
     },
+    "%@ has no conflict." : {
+
+    },
     "%@ is not a picture or a PDF." : {
 
     },
     "%@ is over 8 MB, which is too large to attach." : {
+
+    },
+    "%@ needs you to log in." : {
+
+    },
+    "%@ still has conflict markers." : {
 
     },
     "%@ tokens" : {
@@ -110,16 +148,55 @@
     "3D Print with Bambu Studio" : {
 
     },
+    "A %@ is in progress. Finish it with the tool that started it." : {
+
+    },
     "A name can't start with a dot or contain “/” or “:”." : {
+
+    },
+    "A new commit is made that undoes it." : {
 
     },
     "A run is in progress." : {
 
     },
+    "Abort Merge" : {
+
+    },
+    "Abort the merge?" : {
+
+    },
+    "Aborted the merge" : {
+
+    },
+    "Access token" : {
+
+    },
     "Account" : {
 
     },
+    "Add" : {
+
+    },
+    "Add Remote" : {
+
+    },
+    "Add Remote…" : {
+
+    },
+    "Address" : {
+
+    },
+    "Address of “%@”" : {
+
+    },
     "AI Assistant" : {
+
+    },
+    "Allow" : {
+
+    },
+    "Already up to date." : {
 
     },
     "Another conversation is running." : {
@@ -173,10 +250,22 @@
     "Bambu Studio is not installed" : {
 
     },
+    "Branch name" : {
+
+    },
+    "Branches" : {
+
+    },
     "Can't load the login page" : {
 
     },
     "Cancel" : {
+
+    },
+    "Change Address…" : {
+
+    },
+    "Changes" : {
 
     },
     "Check this file's include and use paths" : {
@@ -194,6 +283,9 @@
           }
         }
       }
+    },
+    "Checked git status" : {
+
     },
     "Checking" : {
 
@@ -252,6 +344,27 @@
     "COMMENTS" : {
 
     },
+    "Commit" : {
+
+    },
+    "Commit message" : {
+
+    },
+    "Commit to finish the merge." : {
+
+    },
+    "Commit…" : {
+
+    },
+    "Commits that are only on this branch may be lost." : {
+
+    },
+    "Committed: %@" : {
+
+    },
+    "Compared changes" : {
+
+    },
     "Compiled the model" : {
 
     },
@@ -265,6 +378,9 @@
 
     },
     "Compiler output" : {
+
+    },
+    "Conflicts" : {
 
     },
     "Continue" : {
@@ -291,10 +407,16 @@
     "Copy All" : {
 
     },
+    "Copy Commit ID" : {
+
+    },
     "Copy Path" : {
 
     },
     "Create" : {
+
+    },
+    "Created the branch %@" : {
 
     },
     "Cube size" : {
@@ -321,10 +443,25 @@
     "Delete" : {
 
     },
+    "Delete Anyway" : {
+
+    },
+    "Delete Branch" : {
+
+    },
     "Delete Conversation?" : {
 
     },
+    "Delete the branch “%@”?" : {
+
+    },
     "Delete…" : {
+
+    },
+    "Deleted the branch %@" : {
+
+    },
+    "Deleting it may lose them." : {
 
     },
     "Deleting this file may cause errors in the project." : {
@@ -350,6 +487,15 @@
       }
     },
     "Dimensions" : {
+
+    },
+    "Discard" : {
+
+    },
+    "Discard changes to “%@”?" : {
+
+    },
+    "Discard Changes…" : {
 
     },
     "Do you want to save the changes to “%@”?" : {
@@ -413,6 +559,9 @@
     "Elapsed" : {
 
     },
+    "Email" : {
+
+    },
     "Email:" : {
 
     },
@@ -429,6 +578,12 @@
 
     },
     "Expand %@" : {
+
+    },
+    "Fetch" : {
+
+    },
+    "Fetched" : {
 
     },
     "File" : {
@@ -476,6 +631,18 @@
     "Git" : {
 
     },
+    "Git couldn't do that." : {
+
+    },
+    "Git records a name and email with each commit. Settings ▸ Git changes them." : {
+
+    },
+    "Git works with what is on disk. These files have unsaved changes:" : {
+
+    },
+    "Git: that didn't work" : {
+
+    },
     "Go to File" : {
 
     },
@@ -506,13 +673,43 @@
     "History" : {
 
     },
+    "Include in commit" : {
+
+    },
     "Increase Text Size" : {
+
+    },
+    "Initialize Repository" : {
+
+    },
+    "Initialized a repository" : {
 
     },
     "Interrupted" : {
 
     },
+    "It goes back to how it was last committed. This can't be undone." : {
+
+    },
+    "It will be as it was at %@." : {
+
+    },
+    "Its uncommitted changes will be discarded." : {
+
+    },
     "Layout" : {
+
+    },
+    "Let the assistant delete “%@”?" : {
+
+    },
+    "Let the assistant overwrite “%@”?" : {
+
+    },
+    "Let the assistant point “%@” at this address?" : {
+
+    },
+    "Let the assistant push to “%@”?" : {
 
     },
     "Light" : {
@@ -537,7 +734,13 @@
     "Listed files" : {
 
     },
+    "Log In" : {
+
+    },
     "Log in again to use the assistant." : {
+
+    },
+    "Log in to %@" : {
 
     },
     "Log in to use the assistant." : {
@@ -555,6 +758,9 @@
     "Logged out on this Mac, but the server couldn't be told to end the session." : {
 
     },
+    "Logins:" : {
+
+    },
     "Looked up “%@”" : {
 
     },
@@ -562,6 +768,9 @@
 
     },
     "Make a folder for several files" : {
+
+    },
+    "Mark as Resolved" : {
 
     },
     "Mark Up the Model" : {
@@ -574,6 +783,18 @@
 
     },
     "Member since:" : {
+
+    },
+    "Merge %@" : {
+
+    },
+    "Merge into “%@”" : {
+
+    },
+    "Merged %@" : {
+
+    },
+    "Merging %@" : {
 
     },
     "Message" : {
@@ -622,10 +843,22 @@
     "NAME" : {
 
     },
+    "Name:" : {
+
+    },
     "New" : {
 
     },
     "New (⌘N)" : {
+
+    },
+    "New Branch" : {
+
+    },
+    "New Branch from Here…" : {
+
+    },
+    "New Branch…" : {
 
     },
     "New Chat" : {
@@ -664,6 +897,12 @@
     "Next" : {
 
     },
+    "No branch" : {
+
+    },
+    "No changes since the last commit." : {
+
+    },
     "No compiler — nothing to preview" : {
 
     },
@@ -680,6 +919,9 @@
 
     },
     "No matching commands" : {
+
+    },
+    "None saved" : {
 
     },
     "Not converted to a project" : {
@@ -707,6 +949,12 @@
 
     },
     "Nothing in the model could be measured." : {
+
+    },
+    "Nothing is chosen to commit." : {
+
+    },
+    "Nothing on the server changes." : {
 
     },
     "Nothing to show" : {
@@ -760,6 +1008,9 @@
     "OpenSCAD:" : {
 
     },
+    "Optional. Add one, such as a GitHub repository, to share or back up your work." : {
+
+    },
     "Orthographic" : {
 
     },
@@ -776,6 +1027,9 @@
 
     },
     "Overhangs" : {
+
+    },
+    "Overwrite" : {
 
     },
     "Paper or PDF" : {
@@ -829,13 +1083,37 @@
     "Project Name:" : {
 
     },
+    "Pull" : {
+
+    },
+    "Pull ↓%lld" : {
+
+    },
+    "Pulled" : {
+
+    },
+    "Push" : {
+
+    },
+    "Push ↑%lld" : {
+
+    },
+    "Pushed" : {
+
+    },
     "Put the code back as it was before the last run" : {
 
     },
     "Read %@" : {
 
     },
+    "Read the history" : {
+
+    },
     "Recent" : {
+
+    },
+    "Recorded with each commit, unless a repository sets its own." : {
 
     },
     "Redo" : {
@@ -847,6 +1125,12 @@
     "Remaining" : {
 
     },
+    "Remote Branches" : {
+
+    },
+    "Remotes" : {
+
+    },
     "Remove" : {
 
     },
@@ -856,7 +1140,19 @@
     "Remove Markup" : {
 
     },
+    "Remove the remote “%@”?" : {
+
+    },
+    "Remove…" : {
+
+    },
     "Rename" : {
+
+    },
+    "Rename “%@”…" : {
+
+    },
+    "Rename Branch" : {
 
     },
     "Rename Conversation" : {
@@ -864,6 +1160,16 @@
     },
     "Rename…" : {
 
+    },
+    "Renamed %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Renamed %1$@ to %2$@"
+          }
+        }
+      }
     },
     "Render" : {
 
@@ -883,7 +1189,28 @@
     "Rendering model…" : {
 
     },
+    "Resolve" : {
+
+    },
+    "Resolve the conflicts first." : {
+
+    },
+    "Resolved %@" : {
+
+    },
+    "Restored %@" : {
+
+    },
     "Retrying…" : {
+
+    },
+    "Revert" : {
+
+    },
+    "Revert “%@”?" : {
+
+    },
+    "Revert…" : {
 
     },
     "RIGHT" : {
@@ -905,6 +1232,9 @@
 
     },
     "Save As…" : {
+
+    },
+    "Save your changes first?" : {
 
     },
     "Saving replaces those changes with what is here." : {
@@ -934,7 +1264,19 @@
     "Send Markup" : {
 
     },
+    "Set the name and email your commits are made under." : {
+
+    },
     "Settings…" : {
+
+    },
+    "Settle each in the Git panel, or ask the assistant to, then commit." : {
+
+    },
+    "Settle the conflicts, then commit." : {
+
+    },
+    "Settled conflicts and unsaved changes in this project are lost." : {
 
     },
     "Shaded" : {
@@ -1000,6 +1342,9 @@
     "Start a single .scad file" : {
 
     },
+    "Starting at %@." : {
+
+    },
     "Status:" : {
 
     },
@@ -1024,7 +1369,19 @@
     "Submit" : {
 
     },
+    "Switch To" : {
+
+    },
+    "Switch to %@" : {
+
+    },
+    "Switch to a branch first." : {
+
+    },
     "Switch to File" : {
+
+    },
+    "Switched to %@" : {
 
     },
     "Syntax" : {
@@ -1048,10 +1405,22 @@
     "The assistant is busy. Try again in a moment." : {
 
     },
+    "The bundled git is missing from this build." : {
+
+    },
     "The bundled OpenSCAD is missing. Run Vendor/OpenSCAD/fetch.sh and rebuild." : {
 
     },
     "The conversation changed elsewhere." : {
+
+    },
+    "The file will move to the Trash." : {
+
+    },
+    "The https address of a repository, for example on GitHub." : {
+
+    },
+    "The merge has conflicts" : {
 
     },
     "The model declined to answer." : {
@@ -1072,7 +1441,16 @@
     "The views do not fit at this scale." : {
 
     },
+    "There is no remote named %@." : {
+
+    },
+    "There is no remote. Add one first." : {
+
+    },
     "There is no rendered model to draw." : {
+
+    },
+    "There is nothing to push yet." : {
 
     },
     "These files have include or use paths that the rename would break:" : {
@@ -1091,6 +1469,9 @@
 
     },
     "This permanently deletes the conversation and its images." : {
+
+    },
+    "This sends the branch “%@” to the server." : {
 
     },
     "Title" : {
@@ -1171,7 +1552,31 @@
     "Updated the plan" : {
 
     },
+    "Updated the remote %@" : {
+
+    },
+    "Use an access token as the password. On GitHub, make one in Settings ▸ Developer settings." : {
+
+    },
     "Use Bundled" : {
+
+    },
+    "Use Ours (Current Branch)" : {
+
+    },
+    "Use Ours (Delete File)" : {
+
+    },
+    "Use the remote's https address. SSH remotes aren't supported." : {
+
+    },
+    "Use Theirs (Delete File)" : {
+
+    },
+    "Use Theirs (Merged Branch)" : {
+
+    },
+    "Username" : {
 
     },
     "Validated the project" : {
@@ -1187,6 +1592,9 @@
 
     },
     "Viewport Only" : {
+
+    },
+    "Wait for the assistant to finish, or stop it first." : {
 
     },
     "Waiting for your answer" : {
@@ -1205,6 +1613,9 @@
 
     },
     "Went back to a checkpoint" : {
+
+    },
+    "Who is committing?" : {
 
     },
     "Wireframe" : {

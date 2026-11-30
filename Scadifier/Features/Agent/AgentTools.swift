@@ -111,6 +111,7 @@ final class AgentTools {
             case "update_plan": return updatePlan(call.input)
             case "revert_to_checkpoint": return try revert(call.input)
             case "finish_task": return finish(call.input)
+            case let name where name.hasPrefix("git_"): return try await runGit(call)
             default: return .error("There is no tool named \(call.name).")
             }
         } catch let failure as ProjectText.Failure {
@@ -120,6 +121,22 @@ final class AgentTools {
         } catch {
             return .error("Internal tool error: \(error.localizedDescription)")
         }
+    }
+
+    // MARK: Git
+
+    private func runGit(_ call: ToolUse) async throws -> ToolResult {
+        guard let git = project.git else {
+            return .error("Git works only in a project folder. convert_to_project can make one.")
+        }
+        let result = try await AgentGitTools(git: git).run(call)
+        if result.wroteFiles {
+            // What was compiled or rendered may no longer be what is there.
+            writes += 1
+            knownRevision = nil
+        }
+        if result.needsChecking { changedFiles = true }
+        return result.answer
     }
 
     private func string(_ input: JSONValue, _ key: String) throws -> String {

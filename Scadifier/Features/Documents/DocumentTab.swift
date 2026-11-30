@@ -211,6 +211,13 @@ final class DocumentTab: Identifiable {
         textChanged()
     }
 
+    /// Drops unsaved changes.
+    func revertEdits() {
+        guard isEdited else { return }
+        editor.reload(savedText)
+        textChanged()
+    }
+
     /// Gives back the sandbox's permission, once the tab is closed.
     func release() {
         accessed?.stopAccessingSecurityScopedResource()

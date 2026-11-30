@@ -14,6 +14,8 @@ protocol AgentProject: AnyObject {
     var projectRoot: URL? { get }
     /// `nil` for a file on its own.
     var folder: (any AgentFolder)? { get }
+    /// `nil` for a file on its own.
+    var git: (any AgentGit)? { get }
     /// Asks the user to make a project folder and move the file into it. `false` if
     /// they would not.
     func convertToProject(suggesting name: String?) -> Bool
@@ -23,6 +25,7 @@ extension AgentProject {
     var projectDirectory: URL? { nil }
     var projectRoot: URL? { nil }
     var folder: (any AgentFolder)? { nil }
+    var git: (any AgentGit)? { nil }
     func convertToProject(suggesting name: String?) -> Bool { false }
 }
 

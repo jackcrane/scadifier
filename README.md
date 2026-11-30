@@ -32,7 +32,7 @@ Scadifier/
   Core/         UI-independent code: models, preferences, services
   Resources/    Asset catalog and string catalog
 ScadifierTests/  Unit tests, mirroring the app's folders
-Vendor/          Pinned Tree-sitter runtime and OpenSCAD grammar
+Vendor/          Pinned Tree-sitter, OpenSCAD and git
 Config/         Build settings (.xcconfig), Info.plist, entitlements
 ```
 
@@ -81,6 +81,21 @@ Convert to Project, below its outline, makes a folder and moves the file into it
 file or folder in the Outline to make, rename, duplicate or trash it. Trashing
 something that other files include or use warns first, and renaming offers to
 rewrite their paths (`Core/Project/ProjectReferences.swift`).
+
+### Git
+
+The sidebar's Git panel keeps a project's history: initialize a repository
+(branch `main`), commit all or some of the changes, make, switch, merge, rename and
+delete branches, settle conflicts, and revert commits. Remotes such as GitHub are
+optional, over https with an access token; SSH is not supported. Settings ▸ Git holds
+the name and email for commits and the saved logins, which, like the account's
+tokens, are kept unencrypted in the app's preferences. The same commands are in ⇧⌘P,
+and the assistant has tools for them. Files on their own have no git yet.
+
+The app bundles its own git, so none has to be installed; see
+`Vendor/Git/README.md`. Repository hooks are not run, and only a repository whose
+`.git` is in the project folder itself is seen. `Core/Git` runs git;
+`Features/Git` holds the panel and the assistant's tools.
 
 ## Code editor
 
@@ -165,6 +180,7 @@ AI provider's key; set `ANTHROPIC_API_KEY` in `api/.env`. Log in first. See
 Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;
 before building from Xcode on a fresh clone, run `make compiler` once. See
 `Vendor/OpenSCAD/README.md` for the pinned version and how to replace it.
+Git is bundled the same way (`make git`).
 
 ### Test time limit
 

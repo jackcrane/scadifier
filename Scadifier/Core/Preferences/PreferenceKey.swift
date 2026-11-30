@@ -1,5 +1,5 @@
 /// Keys for values persisted in `UserDefaults`.
-enum PreferenceKey {
+nonisolated enum PreferenceKey {
     static let appearance = "appearance"
     /// Columns per level of indentation in the editor.
     static let tabSize = "tabSize"
@@ -27,4 +27,9 @@ enum PreferenceKey {
     static let recentFiles = "recentFiles"
     /// Which identity each file path has.
     static let fileIdentities = "fileIdentities"
+    /// Who commits are made by.
+    static let gitName = "gitName"
+    static let gitEmail = "gitEmail"
+    /// Logins for git remotes, by server.
+    static let gitCredentials = "gitCredentials"
 }

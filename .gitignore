@@ -18,3 +18,7 @@ Config/Local.xcconfig
 # Fetched by Vendor/OpenSCAD/fetch.sh
 Vendor/OpenSCAD/OpenSCAD.app/
 Vendor/OpenSCAD/.version
+
+# Fetched by Vendor/Git/fetch.sh
+Vendor/Git/bin/
+Vendor/Git/.version
