@@ -17,6 +17,8 @@ export const getBilling = () => request("");
 // `from` is where leaving Checkout unpaid goes back to, if not the usage page.
 export const startCheckout = (from) =>
   request("/checkout", { origin: window.location.origin, from });
+// Ends the subscription and closes the account.
+export const deleteAccount = () => request("/delete-account", {});
 export const confirmCheckout = (sessionId) =>
   request("/checkout/confirm", { session_id: sessionId });
 // Anything short of cancelled still has a subscription to sort out.

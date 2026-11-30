@@ -16,6 +16,7 @@ import {
 import {
   canSubscribe,
   dollars,
+  deleteAccount,
   goToCheckout,
   goToPortal,
   percent,
@@ -63,6 +64,7 @@ const depths = {
   name: 2,
   email: 2,
   password: 2,
+  delete: 2,
 };
 
 const currentView = () => {
@@ -198,6 +200,13 @@ export const AccountPage = () => {
 
   const subscribe = () => run(() => goToCheckout());
 
+  // The account is gone, so the page can't be shown again: leave for the front.
+  const closeAccount = () =>
+    run(async () => {
+      await deleteAccount();
+      window.location.assign("/");
+    });
+
   let usage = billingFailed ? "Unavailable" : "…";
   if (billing?.subscription?.active) {
     usage = `${percent(billing.period_percent)} used`;
@@ -290,11 +299,35 @@ export const AccountPage = () => {
                     onClick={() => run(() => goToPortal("settings"))}
                   />
                 )}
+                <Link label="Delete account" href="#delete" />
               </div>
               {view === "settings" && failure}
               <p role="status" className={styles.status}>
                 {notice}
               </p>
+            </Pane>
+
+            <Pane name="delete" view={view}>
+              <Back href="#settings" />
+              <div className={styles.form}>
+                <p className={styles.explain}>
+                  Your account will be closed immediately and your subscription
+                  ended. Unused credits will not be refunded.
+                </p>
+                <p className={styles.explain}>
+                  You will not be able to create a new account with the same
+                  email address for 90 days.
+                </p>
+                {view === "delete" && failure}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={closeAccount}
+                  className={styles.destructive}
+                >
+                  Confirm
+                </button>
+              </div>
             </Pane>
 
             <Pane name="top-up" view={view}>

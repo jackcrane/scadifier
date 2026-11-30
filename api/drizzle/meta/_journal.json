@@ -36,6 +36,13 @@
       "when": 1796035792510,
       "tag": "0004_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796056401303,
+      "tag": "0005_account_closing",
+      "breakpoints": true
     }
   ]
 }

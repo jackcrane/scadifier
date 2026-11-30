@@ -1,5 +1,7 @@
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, jwt, oneTimeToken } from "better-auth/plugins";
 import { db } from "./db/index.js";
@@ -11,6 +13,17 @@ export const auth = betterAuth({
   baseURL: env.authUrl,
   database: drizzleAdapter(db, { provider: "pg", schema }),
   emailAndPassword: { enabled: true },
+  // A closed account keeps its row but can't log in again.
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          const [row] = await db.select({ deletedAt: schema.user.deletedAt }).from(schema.user).where(eq(schema.user.id, session.userId));
+          if (row?.deletedAt) throw new APIError("FORBIDDEN", { message: "This account was closed." });
+        },
+      },
+    },
+  },
   // No address is verified, as there is nothing to send mail with, so a change
   // takes effect at once.
   user: { changeEmail: { enabled: true, updateEmailWithoutVerification: true } },

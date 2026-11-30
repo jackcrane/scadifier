@@ -4,6 +4,7 @@ import { auth } from "../auth.js";
 import { env } from "../env.js";
 import { log } from "../telemetry/otel.js";
 import { allowanceOf } from "./allowance.js";
+import { closeAccount } from "./close.js";
 import { toUserMicroUSD } from "./money.js";
 import { BillingError } from "./stripe.js";
 import {
@@ -109,4 +110,10 @@ billing.post("/topups", async (c) => {
   const user = c.get("user");
   // The address they log in with now, not the one their customer was made with.
   return c.json(await createTopUp(user.id, id, amount, user.email));
+});
+
+// Ends the subscription and closes the account. The session is gone with it.
+billing.post("/delete-account", async (c) => {
+  await closeAccount(c.get("user").id);
+  return c.json({ ok: true });
 });
