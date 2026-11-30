@@ -447,6 +447,44 @@ describe("topping up", () => {
     }
   });
 
+  const receiptsTo = (row) => [...fake.charges.values()].find((c) => c.payment_intent === row.paymentIntentId).receipt_email;
+
+  it("has Stripe email the receipt to the address they log in with", async () => {
+    const who = await subscriber();
+    const { user } = server.schema;
+    const email = `moved${who.id}@example.com`.toLowerCase();
+    await server.db.update(user).set({ email }).where(eq(user.id, who.id));
+    await buy(who, 10);
+    assert.equal(receiptsTo((await topUps(who))[0]), email);
+    // Asked for before the card is charged.
+    const order = fake.requests.map((r) => r.path);
+    assert.ok(order.findIndex((p) => p.startsWith("/v1/payment_intents/")) < order.findIndex((p) => p.endsWith("/pay")));
+  });
+
+  it("sends the receipt of a payment the bank confirms later", async () => {
+    const who = await subscriber();
+    fake.pay = "action";
+    await buy(who, 10);
+    const [row] = await topUps(who);
+    const invoice = fake.invoices.get(row.invoiceId);
+    fake.settle(invoice);
+    await webhook("invoice.paid", invoice);
+    assert.equal(receiptsTo((await topUps(who))[0]), who.email);
+  });
+
+  it("asks for no receipt for a declined card, and charges even if asking fails", async () => {
+    const who = await subscriber();
+    fake.pay = "decline";
+    await buy(who, 10);
+    assert.equal([...fake.charges.values()].some((c) => c.receipt_email === who.email), false);
+
+    fake.pay = "succeed";
+    fake.broken = /^\/v1\/payment_intents\//;
+    const result = await buy(who, 20);
+    assert.equal(result.data.status, "paid");
+    assert.equal((await summary(who)).topup_balance_micro_usd, 20 * dollar);
+  });
+
   it("makes a taxed invoice for the amount and pays it with that card", async () => {
     const who = await subscriber();
     const id = randomUUID();

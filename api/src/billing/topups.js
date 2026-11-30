@@ -117,11 +117,26 @@ function claim(userId, id, amountMicroUSD) {
 }
 
 /**
+ * Has Stripe email a receipt when the invoice is paid, whatever the Dashboard's
+ * email settings. A top-up goes ahead if this can't be arranged.
+ */
+async function askForReceipt(id, invoice, email) {
+  const intent = idOf(invoice.payments?.data[0]?.payment.payment_intent);
+  try {
+    if (!intent) throw new Error("The invoice has no payment to put it on.");
+    await stripe().paymentIntents.update(intent, { receipt_email: email });
+  } catch (error) {
+    log("topup_receipt_not_requested", { topup: id, error: error.code ?? error.message }, "ERROR");
+  }
+}
+
+/**
  * Charges the saved card for `dollars` of usage. `id` names this click: asking
  * again with it reports on the first charge instead of making another.
- * Resolves to `{ status }`: `paid`, `pending`, `declined` or `requires_action`.
+ * Stripe emails the receipt to `email`. Resolves to `{ status }`: `paid`,
+ * `pending`, `declined` or `requires_action`.
  */
-export async function createTopUp(userId, id, dollars) {
+export async function createTopUp(userId, id, dollars, email) {
   if (!amounts.includes(dollars)) throw new BillingError(400, "invalid_amount", "Choose one of the amounts offered.");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id ?? "")) {
     throw new BillingError(400, "invalid_request", "`id` must be a UUID.");
@@ -141,6 +156,7 @@ export async function createTopUp(userId, id, dollars) {
 
   const key = (step) => ({ idempotencyKey: `topup-${id}-${step}` });
   let invoiceId;
+  let finalized;
   try {
     const invoice = await stripe().invoices.create(
       {
@@ -168,13 +184,21 @@ export async function createTopUp(userId, id, dollars) {
       },
       key("item"),
     );
-    await stripe().invoices.finalizeInvoice(invoiceId, { auto_advance: false }, key("finalize"));
+    finalized = await stripe().invoices.finalizeInvoice(
+      invoiceId,
+      { auto_advance: false, expand: ["payments"] },
+      key("finalize"),
+    );
   } catch (error) {
     // No charge has been tried, so it is safe to give up.
     log("topup_setup_failed", { topup: id, error: error.code ?? error.type }, "ERROR");
     await abandon(id, invoiceId);
     throw new BillingError(502, "payment_unavailable", "The payment couldn't be started. You were not charged.");
   }
+
+  // Asked for before the charge, so that one the bank confirms later has its
+  // receipt too.
+  await askForReceipt(id, finalized, email);
 
   try {
     await stripe().invoices.pay(invoiceId, { payment_method: card.id }, key("pay"));

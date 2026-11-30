@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import styles from "../pages/auth-page.module.css";
 import { ErrorNotice } from "./error-notice";
-import { Line, Row } from "./rows";
+import { ConfirmRow, Line, Row } from "./rows";
 import { SuccessNotice } from "./success-notice";
 import {
   canSubscribe,
@@ -69,6 +69,14 @@ export const UsagePanel = ({
   from = "usage",
 }) => {
   const [busy, setBusy] = useState(false);
+  // The amount chosen and waiting to be confirmed.
+  const [chosen, setChosen] = useState(null);
+  // Leaving the page lets go of it.
+  useEffect(() => {
+    const clear = () => setChosen(null);
+    window.addEventListener("hashchange", clear);
+    return () => window.removeEventListener("hashchange", clear);
+  }, []);
   // A click whose answer never came is asked about again under the same id, so
   // that trying again can't charge twice.
   const unanswered = useRef({});
@@ -102,6 +110,7 @@ export const UsagePanel = ({
         throw failure;
       }
       delete unanswered.current[amount];
+      setChosen(null);
       // The new balance is in view by the time it is announced.
       await refresh().catch(() => {});
       setMessage(results[result.status](amount, result));
@@ -166,11 +175,17 @@ export const UsagePanel = ({
                 value={`${brandName(billing.card.brand)} ending ${billing.card.last4}`}
               />
               {billing.topup_amounts.map((amount) => (
-                <Row
+                <ConfirmRow
                   key={amount}
                   label={`Add $${amount}`}
-                  disabled={busy}
-                  onClick={() => buy(amount)}
+                  armed={chosen === amount}
+                  busy={busy}
+                  // Choosing it again takes the choice back.
+                  onChoose={() => {
+                    setMessage({});
+                    setChosen(chosen === amount ? null : amount);
+                  }}
+                  onConfirm={() => buy(amount)}
                 />
               ))}
             </>

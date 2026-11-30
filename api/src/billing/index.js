@@ -106,5 +106,7 @@ billing.post("/checkout/confirm", async (c) => {
 
 billing.post("/topups", async (c) => {
   const { id, amount } = await body(c);
-  return c.json(await createTopUp(c.get("user").id, id, amount));
+  const user = c.get("user");
+  // The address they log in with now, not the one their customer was made with.
+  return c.json(await createTopUp(user.id, id, amount, user.email));
 });

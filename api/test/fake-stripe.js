@@ -37,6 +37,7 @@ export async function startFakeStripe() {
     subscriptions: new Map(),
     sessions: new Map(),
     invoices: new Map(),
+    intents: new Map(),
     charges: new Map(),
     disputes: [],
     refunds: [],
@@ -93,7 +94,7 @@ export async function startFakeStripe() {
 
     /** Pays an invoice as Stripe does when the charge goes through. */
     settle(invoice) {
-      const intent = id("pi");
+      const intent = invoice.payments.data[0]?.payment.payment_intent ?? id("pi");
       const charge = {
         id: id("ch"),
         object: "charge",
@@ -102,6 +103,8 @@ export async function startFakeStripe() {
         amount: invoice.total,
         amount_refunded: 0,
         disputed: false,
+        // Where Stripe sends the receipt, when the charge succeeds.
+        receipt_email: this.intents.get(intent)?.receipt_email ?? null,
       };
       this.charges.set(charge.id, charge);
       Object.assign(invoice, { status: "paid", amount_paid: invoice.total });
@@ -150,7 +153,13 @@ export async function startFakeStripe() {
       return { id: id("ii"), object: "invoiceitem" };
     }],
     ["GET", /^\/v1\/invoices\/([^/]+)$/, (p, key) => found(fake.invoices, key)],
-    ["POST", /^\/v1\/invoices\/([^/]+)\/finalize$/, (p, key) => Object.assign(found(fake.invoices, key), { status: "open" })],
+    ["POST", /^\/v1\/invoices\/([^/]+)\/finalize$/, (p, key) => {
+      const intent = { id: id("pi"), object: "payment_intent", receipt_email: null };
+      fake.intents.set(intent.id, intent);
+      const payments = list([{ status: "open", payment: { type: "payment_intent", payment_intent: intent.id } }]);
+      return Object.assign(found(fake.invoices, key), { status: "open", payments });
+    }],
+    ["POST", /^\/v1\/payment_intents\/([^/]+)$/, (p, key) => Object.assign(found(fake.intents, key), p)],
     ["POST", /^\/v1\/invoices\/([^/]+)\/void$/, (p, key) => {
       const invoice = found(fake.invoices, key);
       if (invoice.status === "paid") throw new StripeError(400, { type: "invalid_request_error", message: "Invoice is paid" });

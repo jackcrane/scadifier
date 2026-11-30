@@ -155,6 +155,27 @@
   cursor: pointer;
 }
 
+/* The confirm button sits where the chevron was, without making the row taller. */
+.confirmable {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.confirm {
+  flex: none;
+  margin-block: -5px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .back {
   display: flex;
   align-items: center;

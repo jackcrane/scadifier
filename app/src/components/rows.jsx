@@ -26,6 +26,34 @@ export const Row = ({ label, ...button }) => (
   </div>
 );
 
+// A row that does something only once confirmed: choosing it puts a button where
+// the chevron was.
+export const ConfirmRow = ({ label, armed, busy, onChoose, onConfirm }) => (
+  <div className={`${styles.row} ${styles.confirmable}`}>
+    <button
+      type="button"
+      aria-expanded={armed}
+      disabled={busy}
+      onClick={onChoose}
+      className={styles.disclosure}
+    >
+      {label}
+      {!armed && <Chevron />}
+    </button>
+    {armed && (
+      <button
+        type="button"
+        disabled={busy}
+        // The second click of a double click, landing here, confirms nothing.
+        onClick={(event) => event.detail < 2 && onConfirm()}
+        className={styles.confirm}
+      >
+        Confirm
+      </button>
+    )}
+  </div>
+);
+
 // A row that leads to another page.
 export const Link = ({ label, href }) => (
   <div className={styles.row}>

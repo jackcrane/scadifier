@@ -67,7 +67,7 @@ address) and `client_reference_id`.
   margin: $3 for $5. The price is read from Stripe, so other tiers need no code.
   Without an active or trialing subscription there is no allowance.
 - **Reset.** Usage counts from the start of Stripe's current billing cycle.
-- **Top-ups.** $10, $20 or $50, charged at once to the saved card as a one-off
+- **Top-ups.** $10, $20 or $50, charged on confirming to the saved card as a one-off
   invoice, with tax if any is due. The amount before tax is what is added. They
   are spent after the subscription's allowance, never expire, and work even
   after a subscription ends.
@@ -101,12 +101,22 @@ address) and `client_reference_id`.
   spent, the next top-up covers the shortfall. Refunding a subscription does not
   end its allowance; cancel the subscription for that.
 
+## Receipts and emails
+
+Each top-up asks Stripe to email its receipt to the address the user logs in
+with. This happens in live mode whatever the Dashboard's settings say. A sandbox
+sends nothing, except to verified members of the Stripe team; use **Send
+receipt** on a payment in the Dashboard to see one.
+
+Receipts for the monthly subscription and emails about failed payments are not
+asked for by the code: turn them on under
+[email settings](https://dashboard.stripe.com/settings/emails).
+
+The [billing portal](https://docs.stripe.com/customer-management) (Manage
+billing) is configured in the sandbox, and needs the same for live mode.
+
 ## Not built
 
-- Changing the card, cancelling, or fixing an overdue payment. Stripe's
-  [customer portal](https://docs.stripe.com/customer-management) is the usual
-  answer; until then use the Dashboard.
-- Emails for receipts and failed payments (turn them on in the Dashboard).
 - Locks that hold across several API processes: the checkout one is per process.
 
 ## Testing
