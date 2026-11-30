@@ -78,6 +78,7 @@ Under `/v1/agent`, authorized by the access token. Set `ANTHROPIC_API_KEY`;
 | ---------------------------------------- | ------------------------------------ |
 | `GET /models`                            | Models a user may choose             |
 | `POST /messages`                         | Streaming passthrough to Anthropic   |
+| `GET /usage`                             | Your estimated cost this month (UTC) |
 | `POST`, `GET /threads`                   | Create, list and search              |
 | `GET`, `PATCH`, `DELETE /threads/:id`    | Read, rename, archive, pin, delete   |
 | `POST /threads/:id/messages`             | Append                               |

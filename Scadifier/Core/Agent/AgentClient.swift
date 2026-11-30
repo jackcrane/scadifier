@@ -124,6 +124,12 @@ nonisolated struct AgentClient: Sendable {
         try JSONValue.parse(try await send(method, path, query: query, body: body))
     }
 
+    /// What the logged in user's calls have cost so far this month, estimated.
+    func monthCostUSD() async throws -> Double? {
+        let body = try await json("GET", "usage")
+        return body["month_cost_micro_usd"]?.intValue.map { Double($0) / 1_000_000 }
+    }
+
     /// One turn of the model. `update` hears the message as it grows. Busy answers
     /// are retried; a stream that breaks is returned as far as it got.
     @concurrent

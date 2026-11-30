@@ -509,7 +509,7 @@ struct CommandCatalog {
                 "app.settings",
                 "Settings…",
                 "Scadifier",
-                keywords: "preferences compiler account tab width",
+                keywords: "preferences compiler account tab width assistant usage cost spend",
                 shortcut: "⌘,"
             ) {
                 openSettings()

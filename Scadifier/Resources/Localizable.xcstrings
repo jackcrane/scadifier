@@ -707,6 +707,9 @@
     "est. %@" : {
 
     },
+    "Estimated, month to date. Months start at midnight UTC." : {
+
+    },
     "Evaluate" : {
 
     },
@@ -755,6 +758,9 @@
     "Four attachments is the most one message takes." : {
 
     },
+    "From your git configuration. Change them with git config." : {
+
+    },
     "FRONT" : {
 
     },
@@ -771,6 +777,9 @@
 
     },
     "Git couldn't do that." : {
+
+    },
+    "Git doesn't know who you are." : {
 
     },
     "Git records a name and email with each commit. Settings ▸ Git changes them." : {
@@ -1136,6 +1145,9 @@
     "Not met" : {
 
     },
+    "Not set" : {
+
+    },
     "Nothing" : {
 
     },
@@ -1476,6 +1488,9 @@
     "Set the name and email your commits are made under." : {
 
     },
+    "Set your name and email in Terminal, then try again:" : {
+
+    },
     "Settings…" : {
 
     },
@@ -1764,6 +1779,9 @@
     "Unarchive" : {
 
     },
+    "Unavailable" : {
+
+    },
     "Unchanged" : {
 
     },
@@ -1819,6 +1837,9 @@
 
     },
     "URL" : {
+
+    },
+    "Usage this month" : {
 
     },
     "Use an access token as the password. On GitHub, make one in Settings ▸ Developer settings." : {
