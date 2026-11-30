@@ -32,33 +32,33 @@
     "layout": "v"
   },
   {
-    "image": "/app-icon.png",
-    "title": "Feature 5",
-    "description": "Description of the feature.",
+    "image": "/inline-echoes.mp4",
+    "title": "Demystify logic",
+    "description": "Put anything in an 'echo(..)' function to see the value right in the editor.",
     "width": 1,
     "height": 1,
     "layout": "v"
   },
   {
     "image": "/engineering-tools.png",
-    "title": "Tools for everyone",
-    "description": "Engineering-grade tools like thickness analysis directly in the app.",
+    "title": "Tools for every expert",
+    "description": "Engineering-grade tools like thickness analysis directly in the app. ‡",
     "width": 2,
     "height": 1,
     "layout": "v"
   },
   {
-    "image": "/app-icon.png",
-    "title": "Feature 7",
-    "description": "Description of the feature.",
+    "image": "/dimensions.png",
+    "title": "Instant dimensions",
+    "description": "Get a dimensioned view of your part with a single click.",
     "width": 1,
     "height": 1,
     "layout": "v"
   },
   {
-    "image": "/app-icon.png",
-    "title": "Feature 8",
-    "description": "Description of the feature.",
+    "image": "/agentic.mp4",
+    "title": "Agentic modeling",
+    "description": "Hand a design spec, technical drawing, photograph, or stream-of-consciousness rambling and let AI create your model for you, while it self-evaluates its creation's accuracy. ‡",
     "width": 2,
     "height": 2,
     "layout": "v"
