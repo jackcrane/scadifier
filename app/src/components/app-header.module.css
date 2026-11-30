@@ -20,24 +20,16 @@
   justify-content: space-between;
 }
 
-/* On the account, login and registration pages the header spans the page, and the logo lines up
-   with the form's inputs: a column of at most 340px, centered in the left half
-   (pages/auth-page.module.css). */
-.split .inner {
-  width: 100%;
-  box-sizing: border-box;
-  padding-inline: max(var(--gutter), 25% - 170px) var(--gutter);
-}
-
-/* The form has the whole width. */
-@media (max-width: 800px) {
-  .split .inner {
-    padding-left: max(var(--gutter), 50% - 170px);
-  }
+/* At least a window tall, so the footer of a short page sits at the bottom. */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 
 /* Keeps page content clear of the fixed header. */
 .offset {
+  flex: 1;
   padding-top: 56px;
 }
 
@@ -59,6 +51,34 @@
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.link {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--text);
+}
+
+/* Room for every link on a phone: the icon stands in for the name. */
+@media (max-width: 440px) {
+  .nav {
+    gap: 14px;
+  }
+
+  .name {
+    display: none;
+  }
 }
 
 /* A plain gray button, like a basic SwiftUI button. */

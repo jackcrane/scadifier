@@ -55,7 +55,7 @@ const Preview = ({ addOn }) => (
 );
 
 export const Pricing = () => (
-  <section className={styles.pricing}>
+  <section id="pricing" className={styles.pricing}>
     <h1>Pricing</h1>
     <p className={styles.intro}>
       Scadifier is free software with an optional subscription add on that adds
@@ -86,7 +86,7 @@ export const Pricing = () => (
         </article>
       ))}
     </div>
-    <div className={styles.note}>
+    <div id="ai" className={styles.note}>
       <h1>AI (but only when you reach for it)</h1>
       <p className={styles.intro}>
         AI in Scadifier is a tool, there when you want it and never forced on

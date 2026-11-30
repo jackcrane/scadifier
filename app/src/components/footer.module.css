@@ -1,0 +1,101 @@
+.footer {
+  position: relative;
+  padding: 80px var(--gutter);
+  border-top: 1px solid var(--border);
+}
+
+.squares {
+  position: absolute;
+  inset: 0;
+}
+
+/* The account page is dark: turn the grid's white to near black, keeping the
+   accents' hues. */
+:global(:root[data-theme="dark"]) .squares {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
+.content {
+  position: relative;
+  /* Above the veil. */
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 24px 40px;
+  box-sizing: border-box;
+  width: min(100%, 800px);
+  margin-inline: auto;
+  font-size: 14px;
+}
+
+/* The page color, see-through, over the whole grid to make it fainter. */
+.footer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+@media (max-width: 600px) {
+  .content {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .content .brand,
+  .content .fine {
+    grid-column: 1 / -1;
+  }
+}
+
+.content p {
+  margin: 0;
+}
+
+.brand > p {
+  color: var(--muted);
+}
+
+.brand .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.name img {
+  width: 24px;
+  height: 24px;
+}
+
+.content h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.content a {
+  display: block;
+  padding-block: 3px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.content a:hover {
+  color: #007aff;
+}
+
+.content .fine {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}

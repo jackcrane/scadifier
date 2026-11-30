@@ -16,6 +16,8 @@
 
 .note {
   margin-top: var(--section-gap);
+  /* Clear of the fixed header when linked to. */
+  scroll-margin-top: 80px;
 }
 
 .plans {

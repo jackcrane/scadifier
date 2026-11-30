@@ -67,6 +67,12 @@
           --gutter: 16px;
         }
       }
+      /* Anchor links glide to their section, unless less motion is asked for. */
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
       body {
         margin: 0;
         padding: 0;

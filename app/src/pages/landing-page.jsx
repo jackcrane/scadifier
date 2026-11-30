@@ -24,7 +24,7 @@ export const LandingPage = () => (
         <img src={heroImage} className={styles.screenshot} />
       </div>
     </div>
-    <div className={styles.features}>
+    <div id="features" className={styles.features}>
       <Bento>
         <h1>Industry-leading features</h1>
         <p className={styles.intro}>

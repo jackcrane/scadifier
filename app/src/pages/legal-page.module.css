@@ -1,0 +1,43 @@
+/* The front page's hero: its grid, with its white wash behind the words. */
+.backdrop {
+  composes: heroBackdrop from "./landing-page.module.css";
+  border-bottom: 1px solid #dddddd;
+}
+
+.squares {
+  composes: squares from "./landing-page.module.css";
+}
+
+.hero {
+  composes: heroContent from "./landing-page.module.css";
+  padding: 96px var(--gutter);
+  text-align: center;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: 48px;
+  line-height: 1.1;
+}
+
+.hero p {
+  margin: 12px 0 0;
+  color: #666666;
+}
+
+.page {
+  width: min(100% - 2 * var(--gutter), 800px);
+  margin-inline: auto;
+  padding-block: 16px 64px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.page h2 {
+  margin: 32px 0 8px;
+  font-size: 18px;
+}
+
+.page a {
+  color: #007aff;
+}
