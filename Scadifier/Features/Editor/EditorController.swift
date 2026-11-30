@@ -69,6 +69,8 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     var onTextChange: (() -> Void)?
     /// Called when a highlight mark is set or cleared in the gutter.
     var onHighlightChange: (() -> Void)?
+    /// Called with the path of an `include` or `use` that was ⌘- or ⌥-clicked.
+    var onOpenReference: ((String) -> Void)?
     /// Where the statements marked for highlighting begin.
     private(set) var highlightMarks: Set<Int> = []
     private var compileTask: Task<Void, Never>?
@@ -711,6 +713,25 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     func revealLog(at point: NSPoint) -> Bool {
         guard let offset = characterOffset(at: point), let number = echoCall(at: offset) else { return false }
         status.logReveal = LogReveal(number: number)
+        return true
+    }
+
+    /// The path of the `include` or `use` statement the character at `offset` is in.
+    func reference(at offset: Int) -> String? {
+        SourceReferences.references(in: text).first { NSLocationInRange(offset, $0.statement) }?.path
+    }
+
+    func isReference(at point: NSPoint) -> Bool {
+        onOpenReference != nil && characterOffset(at: point).flatMap(reference) != nil
+    }
+
+    /// Opens the file named by the statement drawn under `point`. `false` if there
+    /// is no such statement there.
+    func openReference(at point: NSPoint) -> Bool {
+        guard let onOpenReference, let offset = characterOffset(at: point), let path = reference(at: offset)
+        else { return false }
+        dismissPopups()
+        onOpenReference(path)
         return true
     }
 

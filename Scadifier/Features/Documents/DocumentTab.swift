@@ -192,6 +192,25 @@ final class DocumentTab: Identifiable {
         try FileManager.default.removeItem(at: old)
     }
 
+    /// The file, or a folder above it, was renamed by this app.
+    func relocate(to destination: URL) {
+        release()
+        url = destination
+        savedDate = Self.modificationDate(of: destination)
+        updateDirectory()
+    }
+
+    /// Takes new text that something other than typing made: `written` is what is
+    /// now on disk, `buffer` what the editor is to hold. Either may be unchanged.
+    func take(written: String?, buffer: String?) {
+        if let written, let url {
+            savedText = written
+            savedDate = Self.modificationDate(of: url)
+        }
+        if let buffer { editor.reload(buffer) }
+        textChanged()
+    }
+
     /// Gives back the sandbox's permission, once the tab is closed.
     func release() {
         accessed?.stopAccessingSecurityScopedResource()

@@ -45,6 +45,10 @@ struct ProjectOutlineView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
         .help(project.root.path)
+        .contentShape(Rectangle())
+        .contextMenu {
+            ProjectItemMenu(workspace: workspace, url: project.root, isFolder: true, isRoot: true)
+        }
     }
 
     @ViewBuilder private func list(_ tree: [OutlineItem]) -> some View {
@@ -108,7 +112,21 @@ struct ProjectOutlineView: View {
                     outline.toggle(row.item)
                 }
             }
+            .contextMenu { menu(for: row.item) }
             .id(row.id)
+        }
+    }
+
+    /// For the folder's own files and folders, not for what is inside a file.
+    @ViewBuilder private func menu(for item: OutlineItem) -> some View {
+        if item.kind == .folder || item.kind == .document, let path = item.file,
+            ProjectReferences.covers(FileIdentity.path(of: project.root), path)
+        {
+            ProjectItemMenu(
+                workspace: workspace,
+                url: URL(filePath: path, directoryHint: item.kind == .folder ? .isDirectory : .notDirectory),
+                isFolder: item.kind == .folder
+            )
         }
     }
 

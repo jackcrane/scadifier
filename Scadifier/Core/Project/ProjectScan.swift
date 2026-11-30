@@ -81,8 +81,6 @@ nonisolated enum ProjectScan {
             if values?.isDirectory == true {
                 guard values?.isPackage != true else { continue }
                 let children = items(in: url, depth: depth + 1, known: known, into: &result)
-                // A folder with nothing to open in it is only in the way.
-                guard !children.isEmpty else { continue }
                 let clean = path.hasSuffix("/") ? String(path.dropLast()) : path
                 folders.append(
                     OutlineItem(
@@ -91,7 +89,8 @@ nonisolated enum ProjectScan {
                         name: url.lastPathComponent,
                         nameRange: NSRange(location: 0, length: 0),
                         range: NSRange(location: 0, length: 0),
-                        children: children
+                        children: children,
+                        file: clean
                     )
                 )
             } else if url.pathExtension.lowercased() == "scad" {

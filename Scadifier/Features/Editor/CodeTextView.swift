@@ -326,6 +326,13 @@ final class CodeTextView: NSTextView {
         let point = convert(event.locationInWindow, from: nil)
         editor?.dismissPopups()
         if editor?.expandFold(at: point) == true { return }
+        // ⌘- or ⌥-click on an `include` or `use` opens the file.
+        let held = event.modifierFlags.intersection([.shift, .command, .option, .control])
+        if event.clickCount == 1, held == .command || held == .option,
+            editor?.openReference(at: point) == true
+        {
+            return
+        }
         // ⌘-click on an `echo` goes to what it printed.
         if event.clickCount == 1,
             event.modifierFlags.intersection([.shift, .command, .option, .control]) == .command,
@@ -348,7 +355,13 @@ final class CodeTextView: NSTextView {
 
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        editor?.hover(at: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        let held = event.modifierFlags.intersection([.shift, .command, .option, .control])
+        // A hand where a click would go somewhere.
+        if held == .command || held == .option, editor?.isReference(at: point) == true {
+            NSCursor.pointingHand.set()
+        }
+        editor?.hover(at: point)
     }
 
     override func mouseExited(with event: NSEvent) {

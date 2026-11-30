@@ -72,6 +72,11 @@ what is on disk, so save a file for others to see its changes. Library folders
 outside the project are not read, and the assistant edits only the file in front.
 A file opened without its folder builds, but cannot reach its neighbors.
 
+⌘-click or ⌥-click an `include` or `use` to open the file it names. Right-click a
+file or folder in the Outline to make, rename, duplicate or trash it. Trashing
+something that other files include or use warns first, and renaming offers to
+rewrite their paths (`Core/Project/ProjectReferences.swift`).
+
 ## Code editor
 
 A native TextKit 1 editor (`NSTextView`). TextKit 1 was chosen over TextKit 2

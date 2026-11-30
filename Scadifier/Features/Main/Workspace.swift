@@ -115,8 +115,13 @@ final class Workspace {
     /// Closes a tab, asking first about unsaved changes. Closing the last leaves the
     /// window empty.
     func close(_ tab: DocumentTab) {
-        guard hasOpenFile, confirmClosing(tab), let index = tabs.firstIndex(where: { $0.id == tab.id })
-        else { return }
+        guard hasOpenFile, confirmClosing(tab) else { return }
+        discard(tab)
+    }
+
+    /// Closes a tab without asking about anything.
+    func discard(_ tab: DocumentTab) {
+        guard hasOpenFile, let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         // The assistant is not to go on working on a file out of sight for good.
         if agent.runningFileID == tab.fileID { agent.stop() }
         tab.editor.dismissPopups()
@@ -153,6 +158,24 @@ final class Workspace {
         tab.editor.tabSize = tabSize
         tab.editor.compiler = compiler
         tab.viewer.backend = compiler
+        tab.editor.onOpenReference = { [weak self, weak tab] path in
+            if let tab { self?.openReference(path, from: tab) }
+        }
+    }
+
+    /// Opens, in a tab, the file an `include` or `use` in `tab` names.
+    private func openReference(_ path: String, from tab: DocumentTab) {
+        let url = tab.directory.map { URL(filePath: path, relativeTo: $0).standardizedFileURL }
+        guard let url, FileManager.default.fileExists(atPath: url.path) else {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "“\(path)” couldn't be found.")
+            alert.informativeText = String(
+                localized: "Open the folder holding your files to follow paths between them."
+            )
+            alert.runModal()
+            return
+        }
+        open(url)
     }
 
     private func nextUntitledNumber() -> Int {
@@ -276,13 +299,13 @@ final class Workspace {
     }
 
     /// A file was written: what reads it is out of date.
-    private func filesChanged(except written: DocumentTab? = nil) {
+    func filesChanged(except written: DocumentTab? = nil) {
         for tab in tabs where tab !== written && tab.readsOtherFiles {
             if tab.id == activeID { tab.rebuild() } else { tab.isStale = true }
         }
     }
 
-    private func rescanProject() {
+    func rescanProject() {
         guard let project else { return }
         Task {
             // Written by something else while the window was away.
@@ -397,6 +420,8 @@ final class Workspace {
         guard confirmReplacingChanges(to: tab),
             let url = chooseDestination(for: tab, to: panel)
         else { return }
+        let move = ProjectReferences.Move(from: FileIdentity.path(of: old), to: FileIdentity.path(of: url))
+        guard let updates = project == nil ? false : askToUpdateReferences(for: move) else { return }
         do {
             try tab.rename(to: url)
         } catch {
@@ -406,6 +431,7 @@ final class Workspace {
         guard let now = tab.url, now.path != old.path else { return }
         RecentFiles.shared.forget(path: old.path)
         RecentFiles.shared.note(now)
+        if updates { updateReferences(for: move) }
         follow(tab, with: agent)
         filesChanged(except: tab)
         rescanProject()
@@ -442,7 +468,7 @@ final class Workspace {
         return true
     }
 
-    private static func report(_ error: any Error) {
+    static func report(_ error: any Error) {
         NSAlert(error: error).runModal()
     }
 

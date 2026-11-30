@@ -31,6 +31,16 @@ struct FileIdentity {
         defaults.set(all, forKey: PreferenceKey.fileIdentities)
     }
 
+    /// Names follow a file, or everything in a folder, to where it has gone.
+    func move(from old: String, to new: String) {
+        let move = ProjectReferences.Move(from: old, to: new)
+        var all: [String: String] = [:]
+        for (path, id) in known {
+            all[move.apply(to: path)] = id
+        }
+        defaults.set(all, forKey: PreferenceKey.fileIdentities)
+    }
+
     func assign(_ id: String, to url: URL) {
         var all = known
         all[Self.path(of: url)] = id
