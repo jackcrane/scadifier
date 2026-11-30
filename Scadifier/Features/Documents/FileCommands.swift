@@ -30,6 +30,7 @@ struct FileCommands: Commands {
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
             Button("Close Folder") { workspace?.closeProject() }
+            Button("Convert to Project…") { workspace?.convertToProject() }
             OpenRecentMenu { entry in inWindow { $0.open(recent: entry) } }
         }
         CommandGroup(replacing: .saveItem) {

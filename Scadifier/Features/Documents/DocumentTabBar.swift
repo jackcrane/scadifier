@@ -31,8 +31,24 @@ struct DocumentTabBar: View {
         }
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        // In the room above the tabs, where a row of them cannot clip it.
+        .overlay(alignment: .top) { renameProblem }
         // The rule between title bar and panes, which the selected tab covers.
         .background(alignment: .bottom) { Hairline() }
+    }
+
+    /// Why the name being typed on a tab cannot be had.
+    @ViewBuilder private var renameProblem: some View {
+        if let renaming = workspace.renaming, case .tab = renaming.place,
+            let problem = renaming.problem(with: renaming.text)
+        {
+            Text(problem)
+                .font(.system(size: 11))
+                .foregroundStyle(.red)
+                .lineLimit(1)
+                .padding(.top, 6)
+                .allowsHitTesting(false)
+        }
     }
 
     private var scrollingTabs: some View {
@@ -53,6 +69,7 @@ struct DocumentTabBar: View {
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(workspace.openTabs) { tab in
                 DocumentTabItem(
+                    workspace: workspace,
                     tab: tab,
                     isSelected: tab.id == workspace.activeTab.id,
                     select: { workspace.select(tab) },

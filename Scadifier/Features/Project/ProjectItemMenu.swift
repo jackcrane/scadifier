@@ -17,7 +17,7 @@ struct ProjectItemMenu: View {
         }
         if !isRoot {
             Divider()
-            Button("Rename…") { workspace.rename(url) }
+            Button("Rename") { workspace.renaming = Renaming(url: url, place: .outline) }
             Button("Duplicate") { workspace.duplicate(url) }
             Button("Move to Trash", role: .destructive) { workspace.trash(url) }
         }

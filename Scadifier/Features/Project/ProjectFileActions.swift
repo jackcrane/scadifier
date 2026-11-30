@@ -78,7 +78,12 @@ extension Workspace {
                 alert.messageText = String(localized: "Other files depend on “\(url.lastPathComponent)”")
                 warnings.append(String(localized: "These include or use it:"))
                 warnings.append(list(dependents))
-                warnings.append(String(localized: "Continuing may cause errors in the project."))
+                warnings.append("")
+                warnings.append(
+                    url.hasDirectoryPath
+                        ? String(localized: "Deleting this folder may cause errors in the project.")
+                        : String(localized: "Deleting this file may cause errors in the project.")
+                )
             }
             if !edited.isEmpty {
                 warnings.append(String(localized: "Unsaved changes in its open tabs will be lost."))
@@ -106,26 +111,27 @@ extension Workspace {
 
     // MARK: Renaming
 
-    func rename(_ url: URL) {
+    /// Takes, or drops, the name typed in place.
+    func finishRename(taking: Bool) {
+        guard let renaming else { return }
+        self.renaming = nil
+        guard taking else { return }
+        let name = renaming.name(for: renaming.text)
+        // Not while the field is still giving up the keyboard: this may ask a question.
+        Task { rename(renaming.url, to: name) }
+    }
+
+    private func rename(_ url: URL, to name: String) {
         let old = url.lastPathComponent
-        guard
-            var name = Self.askName(
-                String(localized: "Rename “\(old)”"),
-                button: String(localized: "Rename"),
-                old
-            )
-        else { return }
-        let isFolder =
-            url.hasDirectoryPath || (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-        if !isFolder, (name as NSString).pathExtension.lowercased() != "scad" { name += ".scad" }
         guard name != old else { return }
-        let destination = url.deletingLastPathComponent().appending(path: name)
-        // A change of capitals alone finds the file itself there.
-        let isOnlyCase = name.lowercased() == old.lowercased()
-        guard isOnlyCase || !FileManager.default.fileExists(atPath: destination.path) else {
-            Self.report(CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path]))
+        // It may have appeared since the name was typed.
+        if let reason = Renaming(url: url, place: .outline).problem(with: name) {
+            let alert = NSAlert()
+            alert.messageText = reason
+            alert.runModal()
             return
         }
+        let destination = url.deletingLastPathComponent().appending(path: name)
         let from = FileIdentity.path(of: url)
         let move = ProjectReferences.Move(
             from: from,

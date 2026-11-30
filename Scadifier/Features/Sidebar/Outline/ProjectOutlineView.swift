@@ -36,11 +36,6 @@ struct ProjectOutlineView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
             Spacer(minLength: 0)
-            Button("Close Folder", systemImage: "xmark") { workspace.closeProject() }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .controlSize(.small)
-                .help("Close Folder")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
@@ -99,7 +94,7 @@ struct ProjectOutlineView: View {
             OutlineSectionRow(name: row.item.name, depth: row.depth) { workspace.show(row.item) }
                 .id(row.id)
         } else {
-            OutlineRow(row: row, isCurrent: isCurrent) {
+            OutlineRow(row: row, isCurrent: isCurrent, nameField: renameField(for: row.item)) {
                 if row.item.kind == .folder {
                     outline.toggle(row.item)
                 } else {
@@ -114,7 +109,33 @@ struct ProjectOutlineView: View {
             }
             .contextMenu { menu(for: row.item) }
             .id(row.id)
+            if renameField(for: row.item) != nil, let renaming = workspace.renaming,
+                let problem = renaming.problem(with: renaming.text)
+            {
+                Text(problem)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, CGFloat(row.depth) * 12 + 34)
+                    .padding(.vertical, 2)
+            }
         }
+    }
+
+    /// The field for the entry being renamed here, if this is it.
+    private func renameField(for item: OutlineItem) -> RenameField? {
+        guard item.kind == .folder || item.kind == .document, let path = item.file,
+            let renaming = workspace.renaming, renaming.place == .outline,
+            FileIdentity.path(of: renaming.url) == path
+        else { return nil }
+        return RenameField(
+            text: Binding(
+                get: { workspace.renaming?.text ?? renaming.text },
+                set: { workspace.renaming?.text = $0 }
+            ),
+            problem: renaming.problem(with:),
+            finish: workspace.finishRename(taking:)
+        )
     }
 
     /// For the folder's own files and folders, not for what is inside a file.

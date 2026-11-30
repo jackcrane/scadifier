@@ -46,7 +46,8 @@ commands belong in `Features/CommandPalette/CommandCatalog.swift` too.
 ## Files
 
 The app opens on a welcome window: New File, New Project and Open on one side,
-recent files and projects on the other. New Project makes a folder holding a
+recent files and projects on the other. A file inside a recent project is listed as
+that project. New Project makes a folder holding a
 `main.scad`.
 
 Each window holds several `.scad` files, as tabs in the title bar. The File menu
@@ -55,7 +56,8 @@ and Save As (⇧⌘S); ⌃Tab moves between tabs. Closing the last tab leaves th
 open and empty. Coming back to a window reloads any
 tab whose file another application has written, unless the tab has unsaved changes;
 saving one of those asks first. Double-clicking a tab saves a new file,
-or renames a saved one, which keeps its conversations.
+or renames a saved one, which keeps its conversations. Names are typed on the tab
+or in the Outline; Return takes one and Escape leaves the old.
 
 An assistant conversation belongs to the file it was first used on. While another
 file is in front it can be read but not written to. A first save keeps a file's
@@ -71,6 +73,7 @@ in OpenSCAD, and from the project folder for a file not saved yet. They read
 what is on disk, so save a file for others to see its changes. Library folders
 outside the project are not read, and the assistant edits only the file in front.
 A file opened without its folder builds, but cannot reach its neighbors.
+Convert to Project, below its outline, makes a folder and moves the file into it.
 
 ⌘-click or ⌥-click an `include` or `use` to open the file it names. Right-click a
 file or folder in the Outline to make, rename, duplicate or trash it. Trashing

@@ -4,19 +4,24 @@ import SwiftUI
 /// editor's caret there, and the entry holding the caret stays highlighted.
 struct OutlineSidebarView: View {
     @Bindable var outline: OutlineModel
+    /// Shown below the entries, above the filter.
+    var footer: ConvertToProjectBar?
 
     var body: some View {
-        if let items = outline.items {
-            if items.isEmpty {
-                empty
-            } else {
-                VStack(spacing: 0) {
+        VStack(spacing: 0) {
+            if let items = outline.items {
+                if items.isEmpty {
+                    empty
+                    footer.padding(.bottom, 8)
+                } else {
                     list
+                    footer
                     OutlineFilterField(text: $outline.filter)
                 }
+            } else {
+                Color.clear
+                footer.padding(.bottom, 8)
             }
-        } else {
-            Color.clear
         }
     }
 

@@ -97,6 +97,13 @@ struct CommandCatalog {
                 if let url = Workspace.chooseFolder() { workspace.open(url) }
             },
         ]
+        if workspace.hasOpenFile, workspace.project == nil {
+            result.append(
+                command("file.convert", "Convert to Project…", "File", keywords: "folder create") {
+                    workspace.convertToProject()
+                }
+            )
+        }
         if workspace.project != nil {
             result.append(
                 command("file.closeFolder", "Close Folder", "File", keywords: "project") {

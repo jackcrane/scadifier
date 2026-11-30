@@ -9,8 +9,6 @@ struct RecentRow: View {
 
     @State private var isHovered = false
 
-    private var isFolder: Bool { entry.url.pathExtension.lowercased() != "scad" }
-
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
@@ -50,7 +48,7 @@ struct RecentRow: View {
     }
 
     @ViewBuilder private var icon: some View {
-        if isFolder {
+        if entry.isFolder {
             // Outlined over a faint fill, to match the file's mark.
             ZStack {
                 Image(systemName: "folder.fill")

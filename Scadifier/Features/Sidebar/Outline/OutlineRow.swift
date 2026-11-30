@@ -4,6 +4,8 @@ import SwiftUI
 struct OutlineRow: View {
     let row: OutlineModel.Row
     let isCurrent: Bool
+    /// Takes the name's place while it is being changed.
+    var nameField: RenameField?
     let jump: () -> Void
     let toggle: () -> Void
 
@@ -15,35 +17,16 @@ struct OutlineRow: View {
     var body: some View {
         HStack(spacing: 2) {
             disclosure
-            Button(action: jump) {
+            if let nameField {
+                // Not inside the button, which would take the field's clicks.
                 HStack(spacing: 5) {
                     icon
                         .frame(width: 15)
-                    Text(item.name)
-                        .font(.system(size: 12))
-                        .strikethrough(item.modifiers.contains("*"))
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    if !item.modifiers.isEmpty {
-                        Text(item.modifiers)
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(theme.color(for: .modifier).color)
-                            .help(Self.meaning(of: item.modifiers))
-                    }
-                    Text(item.detail)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
+                    nameField
                 }
-                .opacity(item.modifiers.contains("*") ? 0.5 : 1)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
+            } else {
+                label
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(item.kind.rawValue) \(item.name) \(item.detail)")
-            .accessibilityAddTraits(isCurrent ? .isSelected : [])
         }
         .padding(.leading, CGFloat(row.depth) * 12 + 2)
         .padding(.trailing, 4)
@@ -51,6 +34,38 @@ struct OutlineRow: View {
         .background(background, in: RoundedRectangle(cornerRadius: 5))
         .onHover { isHovered = $0 }
         .help(item.detail.isEmpty ? item.name : "\(item.name)  \(item.detail)")
+    }
+
+    private var label: some View {
+        Button(action: jump) {
+            HStack(spacing: 5) {
+                icon
+                    .frame(width: 15)
+                Text(item.name)
+                    .font(.system(size: 12))
+                    .strikethrough(item.modifiers.contains("*"))
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                if !item.modifiers.isEmpty {
+                    Text(item.modifiers)
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(theme.color(for: .modifier).color)
+                        .help(Self.meaning(of: item.modifiers))
+                }
+                Text(item.detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+            .opacity(item.modifiers.contains("*") ? 0.5 : 1)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(item.kind.rawValue) \(item.name) \(item.detail)")
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
     private var background: AnyShapeStyle {

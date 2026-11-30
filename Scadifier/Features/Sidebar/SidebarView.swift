@@ -52,7 +52,10 @@ struct SidebarView: View {
                     message: "Open a file to see its outline."
                 )
             } else {
-                OutlineSidebarView(outline: outline)
+                OutlineSidebarView(
+                    outline: outline,
+                    footer: workspace.map { ConvertToProjectBar(workspace: $0) }
+                )
             }
         case .errors:
             ErrorsSidebarView(status: editor.status, isFixDisabled: agent.isRunning) { problem in

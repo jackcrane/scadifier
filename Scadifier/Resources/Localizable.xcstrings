@@ -13,6 +13,12 @@
     "· Unverified" : {
 
     },
+    "“%@” already exists in this folder." : {
+
+    },
+    "“%@” couldn't be found." : {
+
+    },
     "“%@” is open in another tab." : {
 
     },
@@ -86,10 +92,16 @@
     "•" : {
 
     },
+    "• and %lld more" : {
+
+    },
     "1 image" : {
 
     },
     "2D shapes have no wall thickness." : {
+
+    },
+    "A name can't start with a dot or contain “/” or “:”." : {
 
     },
     "A run is in progress." : {
@@ -234,10 +246,16 @@
     "Compiler output" : {
 
     },
+    "Continue" : {
+
+    },
     "Copy" : {
 
     },
     "Copy All" : {
+
+    },
+    "Copy Path" : {
 
     },
     "Create" : {
@@ -262,6 +280,12 @@
 
     },
     "Delete…" : {
+
+    },
+    "Deleting this file may cause errors in the project." : {
+
+    },
+    "Deleting this folder may cause errors in the project." : {
 
     },
     "Describe a part or a change" : {
@@ -289,6 +313,9 @@
     "Don't Save" : {
 
     },
+    "Don't Update" : {
+
+    },
     "Done" : {
 
     },
@@ -299,6 +326,9 @@
 
     },
     "Drop to attach" : {
+
+    },
+    "Duplicate" : {
 
     },
     "Earlier" : {
@@ -330,6 +360,9 @@
 
     },
     "Email:" : {
+
+    },
+    "Enter a name." : {
 
     },
     "Error" : {
@@ -489,10 +522,16 @@
     "Model" : {
 
     },
+    "Move “%@” to the Trash?" : {
+
+    },
     "Move Line Down" : {
 
     },
     "Move Line Up" : {
+
+    },
+    "Move to Trash" : {
 
     },
     "New" : {
@@ -508,6 +547,18 @@
 
     },
     "New File" : {
+
+    },
+    "New File…" : {
+
+    },
+    "New Folder" : {
+
+    },
+    "New Folder…" : {
+
+    },
+    "New name" : {
 
     },
     "New Project" : {
@@ -570,6 +621,9 @@
     "Only the first %lld files are listed." : {
 
     },
+    "Open" : {
+
+    },
     "Open (⌘O)" : {
 
     },
@@ -594,6 +648,9 @@
     "Open Settings…" : {
 
     },
+    "Open the folder holding your files to follow paths between them." : {
+
+    },
     "Open…" : {
 
     },
@@ -604,6 +661,9 @@
 
     },
     "Orthographic" : {
+
+    },
+    "Other files depend on “%@”" : {
 
     },
     "Other…" : {
@@ -873,6 +933,12 @@
     "The server answered with error %lld." : {
 
     },
+    "These files have include or use paths that the rename would break:" : {
+
+    },
+    "These include or use it:" : {
+
+    },
     "This chat is from a different file" : {
 
     },
@@ -927,6 +993,9 @@
     "Unpin" : {
 
     },
+    "Unsaved changes in its open tabs will be lost." : {
+
+    },
     "Untitled" : {
 
     },
@@ -937,6 +1006,12 @@
 
     },
     "Unverified" : {
+
+    },
+    "Update References" : {
+
+    },
+    "Update references to “%@”?" : {
 
     },
     "Updated the plan" : {

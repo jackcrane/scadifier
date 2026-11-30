@@ -15,6 +15,8 @@ final class Workspace {
     /// `false` in a new window, and once the last tab is closed.
     private(set) var hasOpenFile = false
     private var activeID: UUID
+    /// The name being typed in the outline or on a tab, if one is.
+    var renaming: Renaming?
     /// Which panes the window shows. A new window starts as the last one was set.
     var layout =
         UserDefaults.standard.string(forKey: PreferenceKey.paneLayout)
@@ -238,6 +240,55 @@ final class Workspace {
         open(folder.appending(path: "main.scad"))
     }
 
+    /// Makes a folder for the file in front, moves the file into it, and opens the
+    /// folder as the project. A file not saved yet becomes its `main.scad`.
+    func convertToProject() {
+        guard hasOpenFile, project == nil else { return }
+        let tab = activeTab
+        let old = tab.url
+        guard confirmReplacingChanges(to: tab) else { return }
+        let panel = NSSavePanel()
+        panel.title = String(localized: "Convert to Project")
+        panel.nameFieldLabel = String(localized: "Project Name:")
+        panel.nameFieldStringValue =
+            old?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled Project")
+        panel.directoryURL = old?.deletingLastPathComponent()
+        panel.prompt = String(localized: "Convert")
+        if let old {
+            panel.message = String(localized: "“\(old.lastPathComponent)” will move into this folder.")
+        }
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        do {
+            // Never into, or over, something already there.
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        } catch {
+            Self.report(error)
+            return
+        }
+        openFolder(folder)
+        let destination = folder.appending(path: old?.lastPathComponent ?? "main.scad")
+        do {
+            // The same file in a new place, so it keeps its conversations.
+            try tab.rename(to: destination)
+        } catch {
+            Self.report(error)
+        }
+        guard let now = tab.url, now != old else { return }
+        if let old { RecentFiles.shared.forget(path: old.path) }
+        RecentFiles.shared.note(now)
+        follow(tab, with: agent)
+        rescanProject()
+        // Paths to neighbors it left behind no longer lead anywhere.
+        if old != nil, !SourceReferences.references(in: tab.editor.text).isEmpty {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Check this file's include and use paths")
+            alert.informativeText = String(
+                localized: "Move the files it reads into the project folder, so that it can reach them."
+            )
+            alert.runModal()
+        }
+    }
+
     static func chooseFolder() -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
@@ -412,6 +463,12 @@ final class Workspace {
         select(tab)
         guard let old = tab.url else {
             saveAs(tab)
+            return
+        }
+        // With the folder to hand the name is typed on the tab. The sandbox grants a
+        // file opened on its own and nothing beside it, so that one needs the panel.
+        if OpenSCADProcess.canRead(old.deletingLastPathComponent()) {
+            renaming = Renaming(url: old, place: .tab(tab.id))
             return
         }
         let panel = NSSavePanel()
