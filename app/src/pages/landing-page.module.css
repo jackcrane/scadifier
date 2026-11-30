@@ -1,17 +1,15 @@
+/* Height is set from the heading's measured size in the component, so it fits
+   however the text wraps at each width. */
 .hero {
-  height: 70vh;
-  width: min(100% - 128px, 800px);
+  width: min(100% - 2 * var(--gutter), 800px);
   margin-inline: auto;
+  /* Vertical room scales with the viewport width. */
+  padding-block: clamp(48px, 10vw, 120px);
   display: flex;
   justify-content: center;
   align-items: center;
 
   transition: height 450ms ease;
-}
-
-/* Once the last word has settled, the hero shrinks. */
-.heroSettled {
-  height: 30vh;
 }
 
 .hero h1 {
@@ -20,10 +18,6 @@
 }
 
 @media (max-width: 600px) {
-  .hero {
-    padding: 16px;
-  }
-
   .hero h1 {
     font-size: 40px;
   }
@@ -100,25 +94,36 @@
     opacity var(--move-duration) ease;
 }
 
+/* The image column. It's a size container so the corner radius can scale with
+   the image's width, and it sits above .dark so the full border shows. */
 .section {
-  width: min(100% - 128px, 800px);
+  width: min(100% - 2 * var(--gutter), 800px);
   margin-inline: auto;
+  container-type: inline-size;
+  position: relative;
+  z-index: 1;
 }
 
 .section .screenshot {
+  display: block; /* no inline gap below, so the midpoint math holds */
   width: 100%;
+  box-sizing: border-box;
   border: 1px solid black;
-  border-radius: 18px;
+  /* 18px at 800px wide, so the corners keep the same proportion at any size. */
+  border-radius: 2.25cqi;
   background-color: white;
 }
 
+/* The image is 2000x1300 (0.65 tall per wide), and its width is the same
+   min(100% - 2 * var(--gutter), 800px) column as .section. Pulling up by half of its height
+   (0.325 of the width) puts this block's top edge at 50% down the image. */
 .dark {
-  margin-top: -200px;
+  margin-top: calc(-0.325 * min(100% - 2 * var(--gutter), 800px));
   padding-top: 240px;
   background-color: hsl(0, 0%, 98%);
   color: rgb(0, 0, 0);
-  padding-left: 64px;
-  padding-right: 64px;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
   padding-bottom: 40px;
   border-top: 1px solid black;
 }

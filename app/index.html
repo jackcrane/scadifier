@@ -10,6 +10,15 @@
       rel="stylesheet"
     />
     <style>
+      :root {
+        /* Side gutter for the page columns: shrinks on small screens. */
+        --gutter: clamp(16px, 8vw, 64px);
+      }
+      @media (max-width: 600px) {
+        :root {
+          --gutter: 16px;
+        }
+      }
       body {
         margin: 0;
         padding: 0;

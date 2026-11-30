@@ -26,6 +26,12 @@ const STACK_SCALE = 0.65; // older words shrink to this size
 
 const ACCENT = "#ff8c00";
 
+// Room the stack needs above the line, in em: the top word's lift plus its height.
+const STACK_ROOM_EM = STACK_BASE + STACK_STEP * LAST + 1;
+
+// Below this width, words are typed and erased in place instead of stacking.
+const COMPACT_QUERY = "(max-width: 829px)";
+
 // Color for each word, parallel to taglines. "gradient" uses the CSS class.
 const colors = ["#2563eb", "#dc2626", "#0047ab", "#000000", "gradient", ACCENT];
 
@@ -66,10 +72,45 @@ export const LandingPage = () => {
   const [settled, setSettled] = useState(false);
   const [atTop, setAtTop] = useState(true);
   const [shrunk, setShrunk] = useState(false);
+  const [erasing, setErasing] = useState(false);
+  const [compact, setCompact] = useState(
+    () => window.matchMedia(COMPACT_QUERY).matches,
+  );
   const [fitWidth, setFitWidth] = useState(null);
   const [tailShift, setTailShift] = useState(null);
+  const [heights, setHeights] = useState(null);
   const swapperRef = useRef(null);
   const tailRef = useRef(null);
+  const h1Ref = useRef(null);
+
+  // Hero heights come from the heading's measured height, so they fit however
+  // the text wraps. The unsettled height adds room for the stack above the line.
+  useEffect(() => {
+    const h1 = h1Ref.current;
+
+    const measure = () => {
+      const fontSize = parseFloat(getComputedStyle(h1).fontSize);
+      const content = h1.offsetHeight;
+
+      // Compact screens never show the stack, so they reserve no room for it.
+      const room = window.matchMedia(COMPACT_QUERY).matches
+        ? 0
+        : fontSize * STACK_ROOM_EM;
+
+      setHeights({ unsettled: content + room, settled: content });
+    };
+
+    measure();
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(h1);
+    window.addEventListener("resize", measure);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   const word = taglines[current];
   const done = current === LAST && typed === word.length;
@@ -79,19 +120,34 @@ export const LandingPage = () => {
   useEffect(() => {
     let timer;
 
-    if (typed === 0) {
+    if (erasing) {
+      // Compact screens: backspace the word, then type the next one after the pause.
+      if (typed > 0) {
+        timer = setTimeout(() => setTyped((value) => value - 1), TYPE_MS);
+      } else {
+        timer = setTimeout(() => {
+          setErasing(false);
+          setCurrent((value) => value + 1);
+          setTyped(1);
+        }, BEFORE_TYPE_MS);
+      }
+    } else if (typed === 0) {
       timer = setTimeout(() => setTyped(1), BEFORE_TYPE_MS);
     } else if (typed < word.length) {
       timer = setTimeout(() => setTyped((value) => value + 1), TYPE_MS);
     } else if (current < LAST) {
       timer = setTimeout(() => {
-        setCurrent((value) => value + 1);
-        setTyped(0);
+        if (compact) {
+          setErasing(true);
+        } else {
+          setCurrent((value) => value + 1);
+          setTyped(0);
+        }
       }, AFTER_TYPE_MS);
     }
 
     return () => clearTimeout(timer);
-  }, [current, typed, word]);
+  }, [current, typed, word, erasing, compact]);
 
   useEffect(() => {
     if (!done) return;
@@ -100,6 +156,16 @@ export const LandingPage = () => {
 
     return () => clearTimeout(timer);
   }, [done]);
+
+  // Keep the compact layout in sync with the viewport width.
+  useEffect(() => {
+    const query = window.matchMedia(COMPACT_QUERY);
+    const onChange = () => setCompact(query.matches);
+
+    query.addEventListener("change", onChange);
+
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   // Track whether the page is at the top. The hero only shrinks there, so the
   // animation keeps running while someone reads further down the page.
@@ -145,8 +211,15 @@ export const LandingPage = () => {
 
   return (
     <div>
-      <div className={`${styles.hero} ${shrunk ? styles.heroSettled : ""}`}>
-        <h1>
+      <div
+        className={styles.hero}
+        style={
+          heights
+            ? { height: `${shrunk ? heights.settled : heights.unsettled}px` }
+            : undefined
+        }
+      >
+        <h1 ref={h1Ref}>
           Scadifier is the{" "}
           {/* The swapper keeps a fixed footprint so the line wrapping never
               changes; only the underline inside it shrinks. */}
@@ -160,6 +233,9 @@ export const LandingPage = () => {
             />
             {taglines.slice(0, current + 1).map((text, index) => {
               const isSpotlight = index === current;
+
+              // Compact screens show only the word being typed; no stack.
+              if (compact && !isSpotlight) return null;
 
               return (
                 <Word
@@ -188,7 +264,7 @@ export const LandingPage = () => {
         <img src={heroImage} className={styles.screenshot} />
       </div>
       <div className={styles.dark}>
-        <div className={styles.section}>hi</div>
+        <div>hi</div>
       </div>
     </div>
   );

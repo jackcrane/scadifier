@@ -12,7 +12,7 @@
 
 /* Same column as the hero: 800px max, with the same side gutters. */
 .inner {
-  width: min(100% - 128px, 800px);
+  width: min(100% - 2 * var(--gutter), 800px);
   height: 100%;
   margin-inline: auto;
   display: flex;
