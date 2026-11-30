@@ -36,6 +36,8 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     private(set) var syntaxDiagnostics: [Diagnostic] = []
     private(set) var compilerDiagnostics: [Diagnostic] = []
     private(set) var bracketOffsets: [Int] = []
+    /// What each `echo` printed, shown after its line.
+    private(set) var echoBoxes: [EchoBox] = []
     var autoClosers: Set<Int> = []
 
     private let completionEngine: CompletionEngine
@@ -261,6 +263,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     func setText(_ string: String) {
         folding.collapsed.forEach(folding.expand)
         highlightMarks = []
+        echoBoxes = []
         textStorage.beginEditing()
         textStorage.replaceCharacters(
             in: NSRange(location: 0, length: textStorage.length),
@@ -363,6 +366,13 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         publishProblems()  // their lines may have moved
         bracketOffsets = []
         shiftHighlightMarks(by: edit)
+        // A call edited inside no longer says what its box does.
+        echoBoxes = echoBoxes.compactMap { box in
+            guard let range = edit.shift(box.range) else { return nil }
+            var moved = box
+            moved.range = range
+            return moved
+        }
         autoClosers = Set(
             autoClosers.compactMap { offset in
                 if offset >= NSMaxRange(edit.range) { return offset + edit.delta }
@@ -600,6 +610,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         status.compiler = compiler == nil ? .unavailable : .waiting
         if compiler == nil {
             status.logs = []
+            echoBoxes = []
             setCompilerDiagnostics([])
         }
         scheduleCheck(after: .milliseconds(50))
@@ -627,6 +638,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
                 guard requested == self.version, !Task.isCancelled else { return }
                 self.status.compiler = .finished
                 if self.status.logs != report.echoes { self.status.logs = report.echoes }
+                self.echoBoxes = EchoBox.boxes(for: report.echoes, in: source)
                 let reports = report.diagnostics
                 self.status.unplaced = reports.filter { $0.line == nil || $0.otherFile != nil }
                 self.setCompilerDiagnostics(
@@ -638,6 +650,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
                 self.status.compiler = .failed(error.localizedDescription)
                 self.status.unplaced = []
                 self.status.logs = []
+                self.echoBoxes = []
                 self.setCompilerDiagnostics([])
             }
         }
@@ -713,6 +726,84 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     func revealLog(at point: NSPoint) -> Bool {
         guard let offset = characterOffset(at: point), let number = echoCall(at: offset) else { return false }
         status.logReveal = LogReveal(number: number)
+        return true
+    }
+
+    /// Where each box is drawn: after the text of the line its call ends on.
+    private func echoBoxRects() -> [(box: EchoBox, rect: NSRect)] {
+        guard !echoBoxes.isEmpty, let container = textView.textContainer else { return [] }
+        let visible = visibleCharacterRange()
+        let origin = textView.textContainerOrigin
+        let string = textStorage.mutableString
+        // The minimap floats over the end of long lines.
+        let limit =
+            minimap.isHidden || textView.window == nil
+            ? textView.bounds.maxX : textView.convert(minimap.bounds, from: minimap).minX
+        var result: [(box: EchoBox, rect: NSRect)] = []
+        /// Where the next box on each row may start.
+        var taken: [CGFloat: CGFloat] = [:]
+        for box in echoBoxes where box.range.length > 0 && NSMaxRange(box.range) <= string.length {
+            let last = NSMaxRange(box.range) - 1
+            var end = 0
+            string.getLineStart(nil, end: nil, contentsEnd: &end, for: NSRange(location: last, length: 0))
+            let tail = max(last, end - 1)
+            guard NSLocationInRange(tail, visible), folding.hiddenRange(containing: last) == nil,
+                folding.hiddenRange(containing: tail) == nil
+            else { continue }
+            let glyph = layoutManager.glyphIndexForCharacter(at: tail)
+            let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let used = layoutManager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+            let x = taken[line.minY] ?? used.maxX - container.lineFragmentPadding + origin.x + 10
+            let wanted = ceil((box.text as NSString).size(withAttributes: echoBoxAttributes).width) + 12
+            let width = min(wanted, 320, limit - x - 4)
+            // Rather no box than one over the code.
+            guard width >= min(wanted, 28) else { continue }
+            let rect = NSRect(x: x, y: line.minY + origin.y + 1, width: width, height: line.height - 2)
+            taken[line.minY] = rect.maxX + 6
+            result.append((box, rect))
+        }
+        return result
+    }
+
+    private var echoBoxAttributes: [NSAttributedString.Key: Any] {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        paragraph.alignment = .center
+        return [
+            .font: NSFont.monospacedSystemFont(ofSize: theme.fontSize - 1, weight: .regular),
+            .foregroundColor: theme.foldPlaceholderText.nsColor,
+            .paragraphStyle: paragraph,
+        ]
+    }
+
+    func drawEchoBoxes(in dirtyRect: NSRect) {
+        let attributes = echoBoxAttributes
+        for (box, rect) in echoBoxRects() where rect.intersects(dirtyRect) {
+            theme.foldPlaceholderBackground.nsColor.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
+            let label = box.text as NSString
+            let height = label.size(withAttributes: attributes).height
+            label.draw(
+                in: NSRect(
+                    x: rect.minX + 6,
+                    y: rect.midY - height / 2,
+                    width: rect.width - 12,
+                    height: height
+                ),
+                withAttributes: attributes
+            )
+        }
+    }
+
+    func isEchoBox(at point: NSPoint) -> Bool {
+        echoBoxRects().contains { $0.rect.contains(point) }
+    }
+
+    /// As ⌘-clicking the `echo` does, for a click on its box. False if there is no
+    /// box under `point`.
+    func revealLog(forBoxAt point: NSPoint) -> Bool {
+        guard let hit = echoBoxRects().first(where: { $0.rect.contains(point) }) else { return false }
+        status.logReveal = LogReveal(number: hit.box.number)
         return true
     }
 

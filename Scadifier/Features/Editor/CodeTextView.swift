@@ -31,6 +31,7 @@ final class CodeTextView: NSTextView {
         super.draw(dirtyRect)
         editor?.drawFoldPlaceholders(in: dirtyRect)
         editor?.drawSquiggles(in: dirtyRect)
+        editor?.drawEchoBoxes(in: dirtyRect)
     }
 
     override func setSelectedRanges(
@@ -326,6 +327,7 @@ final class CodeTextView: NSTextView {
         let point = convert(event.locationInWindow, from: nil)
         editor?.dismissPopups()
         if editor?.expandFold(at: point) == true { return }
+        if editor?.revealLog(forBoxAt: point) == true { return }
         // ⌘- or ⌥-click on an `include` or `use` opens the file.
         let held = event.modifierFlags.intersection([.shift, .command, .option, .control])
         if event.clickCount == 1, held == .command || held == .option,
@@ -361,6 +363,7 @@ final class CodeTextView: NSTextView {
         if held == .command || held == .option, editor?.isReference(at: point) == true {
             NSCursor.pointingHand.set()
         }
+        if editor?.isEchoBox(at: point) == true { NSCursor.pointingHand.set() }
         editor?.hover(at: point)
     }
 
