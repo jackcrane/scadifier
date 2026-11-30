@@ -28,17 +28,6 @@ export const changeEmail = (newEmail) => request("change-email", { newEmail });
 export const updateName = (name) => request("update-user", { name });
 export const changePassword = (fields) => request("change-password", fields);
 
-// This month's estimated AI cost in dollars. The agent's endpoints take an access
-// token, which the session cookie gets.
-export async function getMonthCost() {
-  const { token } = await request("token");
-  const response = await fetch("/v1/agent/usage", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
-  return (await response.json()).month_cost_micro_usd / 1_000_000;
-}
-
 // Set when the page is open in the Mac app's login sheet.
 const macApp = window.webkit?.messageHandlers?.scadifier;
 export const inMacApp = Boolean(macApp);

@@ -5,6 +5,7 @@ import { after, before, describe, it } from "node:test";
 import { baseURL, startTestServer } from "./server.js";
 
 let server;
+let billingAccount;
 let upstream;
 /** What the stand-in for Anthropic was last asked, and what it answers. */
 const provider = { requests: [], status: 200 };
@@ -53,6 +54,7 @@ before(async () => {
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${upstream.address().port}`;
   process.env.ANTHROPIC_API_KEY = "test-key";
   server = await startTestServer();
+  ({ billingAccount } = await import("../src/db/billing-schema.js"));
 });
 after(async () => {
   await server?.stop();
@@ -68,7 +70,15 @@ async function user() {
     headers,
     body: JSON.stringify({ name: "A", email: `agent${++accounts}@example.com`, password: "correct horse" }),
   });
-  const { token } = await signUp.json();
+  const { token, user: account } = await signUp.json();
+  // Subscribed, so the agent takes their calls.
+  await server.db.insert(billingAccount).values({
+    userId: account.id,
+    status: "active",
+    priceMicroUSD: 5_000_000,
+    periodStart: new Date(Date.now() - 60_000),
+    periodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+  });
   const access = await server.app.request(`${baseURL}/api/auth/token`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -204,14 +214,15 @@ describe("messages proxy", () => {
     const text = await response.text();
     assert.ok(text.startsWith(events));
     const figures = JSON.parse(text.split("event: scadifier_usage\ndata: ")[1]);
-    // 1000 in at $2, 10,000 read at $0.10 and 500 out at $10, per million.
-    assert.equal(figures.cost_micro_usd, 8000);
+    // 1000 in at $2, 10,000 read at $0.10 and 500 out at $10, per million, is 8000.
+    // The user is shown it with the 40% margin: 8000 / 0.6.
+    assert.equal(figures.cost_micro_usd, 13333);
     const sent = provider.requests.at(-1);
     assert.equal(sent.headers["x-api-key"], "test-key");
     assert.equal(sent.body.max_tokens, 32000);
     assert.match(sent.body.metadata.user_id, /^[0-9a-f]{64}$/);
     const { thread } = await (await call(token, "GET", `/threads/${id}`)).json();
-    assert.equal(thread.usage_totals.cost_micro_usd, 8000);
+    assert.equal(thread.usage_totals.cost_micro_usd, 13333);
   });
 
   it("asks for thinking that no longer fits to be dropped", async () => {
@@ -273,12 +284,11 @@ describe("messages proxy", () => {
     assert.equal((await call(token, "POST", "/messages", request)).status, 529);
     provider.status = 200;
 
-    process.env.AGENT_MONTHLY_QUOTA_MICRO_USD = "1";
-    await (await call(token, "POST", "/messages", request)).text();
+    await server.db.update(billingAccount).set({ status: "canceled" });
     const over = await call(token, "POST", "/messages", request);
     assert.equal(over.status, 429);
     assert.equal((await over.json()).error.type, "quota_exceeded");
-    delete process.env.AGENT_MONTHLY_QUOTA_MICRO_USD;
+    await server.db.update(billingAccount).set({ status: "active" });
 
     process.env.AGENT_DISABLED = "true";
     assert.equal((await call(token, "POST", "/messages", request)).status, 503);

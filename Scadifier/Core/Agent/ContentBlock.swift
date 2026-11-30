@@ -3,6 +3,8 @@ import Foundation
 /// The content blocks the app makes and looks for.
 nonisolated enum ContentBlock {
     static let contextTag = "<scadifier_context>"
+    /// The `reason` on the note that ends a run the usage limit stopped.
+    static let usageLimit = "usage_limit"
 
     static func text(_ text: String) -> JSONValue {
         ["type": "text", "text": .string(text)]

@@ -13,6 +13,8 @@ struct TranscriptItem: Identifiable, Equatable {
         case markupRequest(ToolUse, images: [String], isAnswered: Bool)
         case finish(ToolUse, unverified: Bool, added: Int, removed: Int)
         case note(String)
+        /// A run the usage limit stopped.
+        case usageLimit(String)
     }
 
     var id: String
@@ -30,7 +32,12 @@ struct TranscriptItem: Identifiable, Equatable {
         for message in messages {
             if message.kind == .systemNote {
                 let text = message.content.compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
-                items.append(TranscriptItem(id: message.id, content: .note(text)))
+                let isLimit = message.content.contains {
+                    $0["reason"]?.stringValue == ContentBlock.usageLimit
+                }
+                items.append(
+                    TranscriptItem(id: message.id, content: isLimit ? .usageLimit(text) : .note(text))
+                )
                 continue
             }
             switch message.role {

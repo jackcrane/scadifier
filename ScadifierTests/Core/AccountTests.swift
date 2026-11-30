@@ -91,6 +91,32 @@ struct AccountClientTests {
         }
     }
 
+    @Test func tradesTheSessionForAWebViewsCookie() async throws {
+        server.reply("one-time-token/generate", .init(body: #"{"token":"once"}"#))
+        server.reply(
+            "one-time-token/verify",
+            .init(headers: ["Set-Cookie": "better-auth.session_token=signed; Path=/; HttpOnly"])
+        )
+        let cookies = try await server.client.webCookies(refreshToken: "refresh")
+
+        #expect(cookies.map(\.name) == ["better-auth.session_token"])
+        #expect(cookies.first?.value == "signed")
+        #expect(cookies.first?.domain == server.url.host())
+        // The one-time token is what is traded: the refresh token is never in a body.
+        #expect(server.requests.map(\.httpMethod) == ["GET", "POST"])
+        #expect(server.requests.last?.url?.path() == "/api/auth/one-time-token/verify")
+    }
+
+    @Test func reportsAnEndedSessionWhenAPageCannotBeLoggedIn() async {
+        server.reply("one-time-token/generate", .init(status: 401))
+        await #expect {
+            try await server.client.webCookies(refreshToken: "refresh")
+        } throws: { error in
+            if case AccountClient.Failure.sessionEnded = error { true } else { false }
+        }
+        #expect(server.requests.count == 1)
+    }
+
     @Test func sendsNoCookies() {
         let configuration = AccountClient.cookieless.configuration
         #expect(!configuration.httpShouldSetCookies)

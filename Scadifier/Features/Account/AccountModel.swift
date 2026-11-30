@@ -109,6 +109,14 @@ final class AccountModel {
         return current.accessToken
     }
 
+    /// What a web view needs to show a page as the logged in user.
+    func webCookies() async throws -> [HTTPCookie] {
+        guard let client, let refreshToken = credentials?.refreshToken else {
+            throw AccountClient.Failure.sessionEnded
+        }
+        return try await client.webCookies(refreshToken: refreshToken)
+    }
+
     func logOut() async {
         guard let client, let refreshToken = credentials?.refreshToken else { return }
         isBusy = true

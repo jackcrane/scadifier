@@ -58,6 +58,8 @@ then serves on `PORT` (default 3000). Set:
 | `POST /api/auth/change-email`  | `newEmail`                |
 | `POST /api/auth/change-password` | `currentPassword`, `newPassword` |
 | `GET /api/auth/token`          |                           |
+| `GET /api/auth/one-time-token/generate` |                  |
+| `POST /api/auth/one-time-token/verify` | `token`           |
 | `GET /api/auth/passkey/generate-register-options` |        |
 | `POST /api/auth/passkey/verify-registration` | `response` |
 | `GET /api/auth/passkey/generate-authenticate-options` |    |
@@ -85,7 +87,7 @@ Under `/v1/agent`, authorized by the access token. Set `ANTHROPIC_API_KEY`;
 | ---------------------------------------- | ------------------------------------ |
 | `GET /models`                            | Models a user may choose             |
 | `POST /messages`                         | Streaming passthrough to Anthropic   |
-| `GET /usage`                             | Your estimated cost this month (UTC) |
+| `GET /usage`                             | This billing cycle, and top-ups      |
 | `POST`, `GET /threads`                   | Create, list and search              |
 | `GET`, `PATCH`, `DELETE /threads/:id`    | Read, rename, archive, pin, delete   |
 | `POST /threads/:id/messages`             | Append                               |
@@ -96,6 +98,23 @@ Under `/v1/agent`, authorized by the access token. Set `ANTHROPIC_API_KEY`;
 Every call to the model is written to the `ai_usage` table with an estimated cost
 from `src/agent/pricing.js`. Logs never hold message content. The rate limit is
 kept in memory, so it counts per process.
+
+## Payments
+
+Stripe sells the subscription and top-ups; see
+[STRIPE_INTEGRATION_TODO.md](../STRIPE_INTEGRATION_TODO.md). Without `STRIPE_SK`
+the server runs, and nobody can subscribe.
+
+| Request                          | Purpose                                  |
+| -------------------------------- | ---------------------------------------- |
+| `GET /v1/billing`                | Subscription, usage, balance, saved card |
+| `POST /v1/billing/checkout`      | A Checkout page for the subscription     |
+| `POST /v1/billing/checkout/confirm` | Sync on return from Checkout          |
+| `POST /v1/billing/topups`        | Charge the saved card for more usage     |
+| `POST /api/stripe/webhook`       | Signed events from Stripe                |
+
+Costs sent to the app have the margin in them; the database holds what the
+provider charges.
 
 ## Telemetry
 

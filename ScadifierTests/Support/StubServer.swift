@@ -11,6 +11,7 @@ nonisolated final class StubServer: Sendable {
         var body = "{}"
         var delay: TimeInterval = 0
         var isOffline = false
+        var headers: [String: String] = [:]
 
         static let offline = Reply(isOffline: true)
     }
@@ -62,7 +63,7 @@ nonisolated final class StubServer: Sendable {
                     url: request.url!,
                     statusCode: reply.status,
                     httpVersion: nil,
-                    headerFields: nil
+                    headerFields: reply.headers
                 )!
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: Data(reply.body.utf8))

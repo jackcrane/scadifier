@@ -483,6 +483,22 @@ struct CommandCatalog {
                 }
             )
         }
+        if let note = agent.usageLimitNoteID, agent.canActOnUsageLimit(note) {
+            result.append(
+                command("agent.topUp", "Increase Usage Limit", "Assistant", keywords: "quota top up") {
+                    sidebarTab.wrappedValue = .ai
+                    columnVisibility.wrappedValue = .all
+                    agent.isIncreasingLimit = true
+                }
+            )
+            result.append(
+                command("agent.sendAgain", "Send Again", "Assistant", keywords: "retry usage limit") {
+                    sidebarTab.wrappedValue = .ai
+                    columnVisibility.wrappedValue = .all
+                    agent.sendAgain()
+                }
+            )
+        }
         if agent.canUndoRun {
             result.append(command("agent.undo", "Undo Last Run", "Assistant") { agent.undoRun() })
         }

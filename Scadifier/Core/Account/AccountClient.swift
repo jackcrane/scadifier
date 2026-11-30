@@ -33,13 +33,13 @@ struct AccountClient {
 
     func accessToken(refreshToken: String) async throws -> String {
         struct Response: Decodable { let token: String }
-        let data = try await send("token", refreshToken: refreshToken)
+        let data = try await send("token", refreshToken: refreshToken).data
         return try JSONDecoder().decode(Response.self, from: data).token
     }
 
     /// Also extends the session, when it is due.
     func profile(refreshToken: String) async throws -> AccountProfile {
-        let data = try await send("get-session", refreshToken: refreshToken)
+        let data = try await send("get-session", refreshToken: refreshToken).data
         guard let profile = try AccountProfile.decode(data) else { throw Failure.sessionEnded }
         return profile
     }
@@ -48,7 +48,28 @@ struct AccountClient {
         _ = try await send("sign-out", method: "POST", refreshToken: refreshToken)
     }
 
-    private func send(_ path: String, method: String = "GET", refreshToken: String) async throws -> Data {
+    /// Cookies that log a web view in to this same session. The server hands them
+    /// out for a token that works once, so the refresh token never reaches a page.
+    func webCookies(refreshToken: String) async throws -> [HTTPCookie] {
+        struct OneTime: Codable { let token: String }
+        let generated = try await send("one-time-token/generate", refreshToken: refreshToken).data
+        let token = try JSONDecoder().decode(OneTime.self, from: generated)
+        let response = try await send(
+            "one-time-token/verify",
+            method: "POST",
+            body: try JSONEncoder().encode(token),
+            refreshToken: refreshToken
+        ).response
+        let headers = response.allHeaderFields as? [String: String] ?? [:]
+        return HTTPCookie.cookies(withResponseHeaderFields: headers, for: server)
+    }
+
+    private func send(
+        _ path: String,
+        method: String = "GET",
+        body: Data = Data("{}".utf8),
+        refreshToken: String
+    ) async throws -> (data: Data, response: HTTPURLResponse) {
         var request = URLRequest(url: server.appending(path: "api/auth/\(path)"))
         request.httpMethod = method
         request.setValue("Bearer \(refreshToken)", forHTTPHeaderField: "Authorization")
@@ -60,13 +81,15 @@ struct AccountClient {
         request.setValue(origin.string, forHTTPHeaderField: "Origin")
         if method == "POST" {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = Data("{}".utf8)
+            request.httpBody = body
         }
 
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 { throw Failure.sessionEnded }
-        guard (200..<300).contains(status) else { throw Failure.server(status: status) }
-        return data
+        guard let response = response as? HTTPURLResponse, (200..<300).contains(status) else {
+            throw Failure.server(status: status)
+        }
+        return (data, response)
     }
 }

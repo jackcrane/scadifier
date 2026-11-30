@@ -69,7 +69,8 @@ export async function postMessages(c) {
     return fail(c, 429, "rate_limited", "Too many requests.", {}, { "retry-after": String(wait) });
   }
   if (await overQuota(userId)) {
-    return fail(c, 429, "quota_exceeded", "You've reached your usage limit.", {}, { "retry-after": "3600" });
+    const message = "You're out of usage. Subscribe or top up on your account page.";
+    return fail(c, 429, "quota_exceeded", message, {}, { "retry-after": "3600" });
   }
 
   const threadId = c.req.header("X-Agent-Thread-Id") || null;

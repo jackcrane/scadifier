@@ -23,10 +23,6 @@ export const config = {
   get requestsPerMinute() {
     return number("AGENT_REQUESTS_PER_MINUTE", 60);
   },
-  /** Estimated spend one user may reach in a calendar month. 20 USD unless set. */
-  get monthlyQuotaMicroUSD() {
-    return number("AGENT_MONTHLY_QUOTA_MICRO_USD", 20_000_000);
-  },
   get imageQuotaBytes() {
     return number("AGENT_IMAGE_QUOTA_BYTES", 500 * 1024 * 1024);
   },

@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "auth:generate": "auth generate --config src/auth.js --output src/db/schema.js --yes",
     "lint": "eslint .",
+    "stripe:setup": "node --env-file=.env scripts/stripe-setup.js",
     "test": "node --test --test-timeout=30000 \"test/**/*.test.js\""
   },
   "dependencies": {
@@ -21,7 +22,8 @@
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "stripe": "^23.2.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -136,6 +136,8 @@ export const usage = pgTable(
     cacheCreationTokens: integer("cache_creation_tokens").notNull().default(0),
     cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
     costMicroUSD: bigint("cost_micro_usd", { mode: "number" }),
+    /** How much of the cost came out of top-ups rather than the subscription. */
+    topUpMicroUSD: bigint("topup_micro_usd", { mode: "number" }).notNull().default(0),
     priceTableVersion: text("price_table_version").notNull(),
     status: integer("status").notNull(),
     usagePartial: boolean("usage_partial").notNull().default(false),

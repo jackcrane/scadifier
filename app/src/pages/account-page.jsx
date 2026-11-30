@@ -1,22 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import styles from "./auth-page.module.css";
 import { ErrorNotice } from "../components/error-notice";
+import { Back, Line, Link, Row } from "../components/rows";
 import { SplitPage } from "../components/split-page";
+import { UsagePanel, useBilling } from "../components/usage-panel";
 import {
   addPasskey,
   changeEmail,
   changePassword,
-  getMonthCost,
   getUser,
   passkeysSupported,
   signOut,
   updateName,
 } from "../lib/auth";
-
-const money = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "USD",
-});
+import { dollars, percent } from "../lib/billing";
 
 const describe = ({ name, code, message }) => {
   if (name === "InvalidStateError" || code === "PREVIOUSLY_REGISTERED") {
@@ -44,18 +41,6 @@ const describe = ({ name, code, message }) => {
   return { title: "Something went wrong", detail: message };
 };
 
-// A row that does something.
-const Row = ({ label, ...button }) => (
-  <div className={styles.row}>
-    <button type="button" {...button} className={styles.disclosure}>
-      {label}
-      <span aria-hidden="true" className={styles.chevron}>
-        ›
-      </span>
-    </button>
-  </div>
-);
-
 const Field = ({ label, ...input }) => (
   <label className={styles.field}>
     {label}
@@ -64,7 +49,14 @@ const Field = ({ label, ...input }) => (
 );
 
 // The pages that slide past each other, by their address, and how deep each is.
-const depths = { "": 0, settings: 1, name: 2, email: 2, password: 2 };
+const depths = {
+  "": 0,
+  settings: 1,
+  "top-up": 1,
+  name: 2,
+  email: 2,
+  password: 2,
+};
 
 const currentView = () => {
   const view = window.location.hash.slice(1);
@@ -85,32 +77,12 @@ const Pane = ({ name, view, children }) => {
   );
 };
 
-const Back = ({ to }) => (
-  <div className={styles.row}>
-    <a href={`#${to}`} className={styles.back}>
-      <span aria-hidden="true" className={styles.chevron}>
-        ‹
-      </span>
-      Back
-    </a>
-  </div>
-);
-
-// A row that leads to another page.
-const Link = ({ label, to }) => (
-  <div className={styles.row}>
-    <a href={`#${to}`} className={styles.disclosure}>
-      {label}
-      <span aria-hidden="true" className={styles.chevron}>
-        ›
-      </span>
-    </a>
-  </div>
-);
-
 export const AccountPage = () => {
   const [user, setUser] = useState(null);
-  const [cost, setCost] = useState("…");
+  const { billing, refresh } = useBilling();
+  const [billingFailed, setBillingFailed] = useState(false);
+  // What the usage page has to say.
+  const [usageMessage, setUsageMessage] = useState({});
   // Each page has its own address, so the browser's Back works too.
   const [view, setView] = useState(currentView);
   // What to say on arriving at the next page.
@@ -124,9 +96,7 @@ export const AccountPage = () => {
       .then((found) => {
         if (!found) return window.location.replace("/login");
         setUser(found);
-        getMonthCost()
-          .then((dollars) => setCost(money.format(dollars)))
-          .catch(() => setCost("Unavailable"));
+        refresh().catch(() => setBillingFailed(true));
       })
       .catch((failure) => setError(describe(failure)));
   }, []);
@@ -139,12 +109,15 @@ export const AccountPage = () => {
       document.forms[next]?.reset();
       setView(next);
       setError(null);
+      setUsageMessage({});
+      // Spending since the page loaded shows when usage is looked at.
+      if (next === "top-up") refresh().catch(() => {});
       setNotice(arrival.current);
       arrival.current = null;
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+  }, [refresh]);
 
   // Goes back to the settings, having done something.
   const done = (message) => {
@@ -212,6 +185,14 @@ export const AccountPage = () => {
       window.location.assign("/login");
     });
 
+  const usage = billing
+    ? billing.subscription?.active
+      ? `${percent(billing.period_percent)} used`
+      : "Not subscribed"
+    : billingFailed
+      ? "Unavailable"
+      : "…";
+
   const failure = error && (
     <ErrorNotice title={error.title}>{error.detail}</ErrorNotice>
   );
@@ -219,7 +200,7 @@ export const AccountPage = () => {
   // A page with one form on it.
   const formPage = (name, onSubmit, fields) => (
     <Pane name={name} view={view}>
-      <Back to="settings" />
+      <Back href="#settings" />
       <form name={name} className={styles.form} onSubmit={onSubmit}>
         {view === name && failure}
         {fields}
@@ -244,13 +225,15 @@ export const AccountPage = () => {
           {/* Pages side by side, of which one is in view. */}
           <div className={styles.slider}>
             <Pane name="" view={view}>
-              <div className={styles.row}>
-                <div className={styles.line}>
-                  AI usage this month
-                  <span>{cost}</span>
-                </div>
-              </div>
-              <Link label="Profile & Settings" to="settings" />
+              <Line label="AI usage this period" value={usage} />
+              {billing?.topup_balance_micro_usd > 0 && (
+                <Line
+                  label="Top-up balance"
+                  value={dollars(billing.topup_balance_micro_usd)}
+                />
+              )}
+              <Link label="Usage & top-ups" href="#top-up" />
+              <Link label="Profile & Settings" href="#settings" />
               <div className={styles.row}>
                 {view === "" && failure}
                 <button
@@ -265,11 +248,11 @@ export const AccountPage = () => {
             </Pane>
 
             <Pane name="settings" view={view}>
-              <Back to="" />
+              <Back href="#" />
               <div className={styles.rows}>
-                <Link label="Edit name" to="name" />
-                <Link label="Change email" to="email" />
-                <Link label="Change password" to="password" />
+                <Link label="Edit name" href="#name" />
+                <Link label="Change email" href="#email" />
+                <Link label="Change password" href="#password" />
                 {passkeysSupported && (
                   <Row
                     label="Add a passkey"
@@ -282,6 +265,16 @@ export const AccountPage = () => {
               <p role="status" className={styles.status}>
                 {notice}
               </p>
+            </Pane>
+
+            <Pane name="top-up" view={view}>
+              <Back href="#" />
+              <UsagePanel
+                billing={billing}
+                refresh={refresh}
+                message={usageMessage}
+                setMessage={setUsageMessage}
+              />
             </Pane>
 
             {formPage(

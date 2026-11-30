@@ -62,6 +62,8 @@ struct TranscriptRowView: View {
             markupRequest(call, images: images, isAnswered: isAnswered)
         case .finish(let call, let unverified, let added, let removed):
             finish(call, unverified: unverified, added: added, removed: removed)
+        case .usageLimit(let text):
+            usageLimit(text)
         case .note(let text):
             Text(text)
                 .font(ChatStyle.detail)
@@ -69,6 +71,33 @@ struct TranscriptRowView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
         }
+    }
+
+    /// The alert, with what can be done about it while it ends the conversation.
+    private func usageLimit(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                Text(text).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+            }
+            if model.canActOnUsageLimit(item.id) {
+                Group {
+                    if model.toppedUpNoteID == item.id {
+                        Button("Send again") { model.sendAgain() }
+                            .disabled(!model.canSend)
+                    } else {
+                        Button("Increase limit") { model.isIncreasingLimit = true }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .controlSize(.small)
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.red.opacity(0.12), in: RoundedRectangle(cornerRadius: ChatStyle.radius))
+        .overlay(RoundedRectangle(cornerRadius: ChatStyle.radius).strokeBorder(.red.opacity(0.45)))
     }
 
     static func markdown(_ text: String) -> AttributedString {

@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { db } from "../db/index.js";
 import { count as metric, log, record as histogram } from "../telemetry/otel.js";
 import { image, message, run, thread } from "../db/agent-schema.js";
+import { toProviderMicroUSD, toUserMicroUSD } from "../billing/money.js";
 import { fail } from "./auth.js";
 import { config, findModel } from "./config.js";
 import { eachBlock, isReference } from "./images.js";
@@ -73,7 +74,7 @@ function view(row) {
       output: row.outputTokens,
       cache_read: row.cacheReadTokens,
       cache_write: row.cacheWriteTokens,
-      cost_micro_usd: row.costMicroUSD,
+      cost_micro_usd: toUserMicroUSD(row.costMicroUSD),
     },
   };
 }
@@ -455,7 +456,8 @@ runs.post("/:id/end", async (c) => {
   metric("scadifier.agent.runs", 1, { outcome: body.outcome, ...model });
   histogram("scadifier.agent.run.duration", (Date.now() - row.startedAt) / 1000, { outcome: body.outcome, ...model }, "s");
   if (Number.isSafeInteger(body.stats?.cost_micro_usd)) {
-    histogram("scadifier.agent.run.cost", body.stats.cost_micro_usd / 1_000_000, model, "USD");
+    // Telemetry counts what runs cost us, not what the app showed for them.
+    histogram("scadifier.agent.run.cost", toProviderMicroUSD(body.stats.cost_micro_usd) / 1_000_000, model, "USD");
   }
   await db
     .update(thread)

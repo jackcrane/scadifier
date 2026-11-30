@@ -2,22 +2,26 @@ import SwiftUI
 
 /// Settings ▸ Assistant.
 struct AgentSettingsView: View {
-    @AppStorage(PreferenceKey.agentBudget) private var budget = 2.0
     @AppStorage(PreferenceKey.agentShowsCost) private var showsCost = true
     @AppStorage(PreferenceKey.agentShowsDetails) private var showsDetails = false
     @AppStorage(PreferenceKey.agentSharesDiagnostics) private var sharesDiagnostics = true
 
     private let account = AccountModel.shared
-    @State private var monthCost: Double?
-    @State private var isLoadingCost = false
+    @State private var usage: AgentClient.Usage?
+    @State private var isLoadingUsage = false
 
     var body: some View {
         Form {
-            LabeledContent("Usage this month") {
-                if let monthCost {
-                    Text(monthCost, format: .currency(code: "USD"))
-                        .textSelection(.enabled)
-                } else if isLoadingCost {
+            LabeledContent("Usage this billing period") {
+                if let usage {
+                    if usage.isSubscribed {
+                        Text("\(Self.percentUsed(usage.periodPercent)) used")
+                            .textSelection(.enabled)
+                    } else {
+                        Text("Not subscribed")
+                            .foregroundStyle(.secondary)
+                    }
+                } else if isLoadingUsage {
                     ProgressView()
                         .controlSize(.small)
                 } else {
@@ -25,10 +29,10 @@ struct AgentSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .help("Estimated, month to date. Months start at midnight UTC.")
-            Picker("Stop a run at", selection: $budget) {
-                ForEach([0.5, 1, 2, 5, 10], id: \.self) { amount in
-                    Text(amount, format: .currency(code: "USD")).tag(amount)
+            if let usage, usage.topUpBalanceUSD > 0 {
+                LabeledContent("Top-up balance") {
+                    Text(usage.topUpBalanceUSD, format: .currency(code: "USD"))
+                        .textSelection(.enabled)
                 }
             }
             Toggle("Show estimated cost", isOn: $showsCost)
@@ -36,17 +40,24 @@ struct AgentSettingsView: View {
             Toggle("Share diagnostics", isOn: $sharesDiagnostics)
         }
         // Again after logging in or out.
-        .task(id: account.userID) { await loadMonthCost() }
+        .task(id: account.userID) { await loadUsage() }
     }
 
-    private func loadMonthCost() async {
-        monthCost = nil
+    /// Rounded down, so it reads 100% only once the limit is reached.
+    private static func percentUsed(_ percent: Double) -> String {
+        let whole = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
+        if percent > 0 && percent < 1 { return "<" + 0.01.formatted(whole) }
+        return (percent.rounded(.down) / 100).formatted(whole)
+    }
+
+    private func loadUsage() async {
+        usage = nil
         guard account.isLoggedIn, let server = AccountPage.url else { return }
-        isLoadingCost = true
-        defer { isLoadingCost = false }
+        isLoadingUsage = true
+        defer { isLoadingUsage = false }
         let account = account
         let client = AgentClient(server: server) { fresh in await account.accessToken(forceRefresh: fresh) }
-        monthCost = try? await client.monthCostUSD()
+        usage = try? await client.usage()
     }
 }
 

@@ -15,8 +15,6 @@ nonisolated enum PreferenceKey {
     static let compilerBookmark = "compilerBookmark"
     /// The assistant's model, as the user last picked it.
     static let agentModel = "agentModel"
-    /// Estimated USD at which one run of the assistant stops.
-    static let agentBudget = "agentBudget"
     static let agentShowsCost = "agentShowsCost"
     static let agentShowsDetails = "agentShowsDetails"
     static let agentSharesDiagnostics = "agentSharesDiagnostics"

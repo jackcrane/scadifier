@@ -41,6 +41,11 @@ final class AgentModel {
     var search = ""
     var showsArchived = false
 
+    /// Whether the page for raising the usage limit is up.
+    var isIncreasingLimit = false
+    /// The usage alert that page was closed from, which now offers to send again.
+    private(set) var toppedUpNoteID: String?
+
     /// What the picker shows: an open conversation's model, or the user's choice.
     private(set) var modelID = ""
     @ObservationIgnored private var defaultModelID = ""
@@ -62,6 +67,15 @@ final class AgentModel {
         self.project = project
         self.account = account
     }
+
+    #if DEBUG
+        /// Puts up a conversation with no server, for tests that draw one.
+        func show(_ thread: LocalThread, using model: AgentModelInfo) {
+            self.thread = thread
+            models = [model]
+            modelID = model.id
+        }
+    #endif
 
     /// Turns to another file, or to the same one under a new identity.
     func attach(
@@ -427,6 +441,27 @@ final class AgentModel {
         return true
     }
 
+    /// The usage alert the conversation shown ends with, if it does.
+    var usageLimitNoteID: String? {
+        guard let last = thread?.messages.last, last.kind == .systemNote,
+            last.content.contains(where: { $0["reason"]?.stringValue == ContentBlock.usageLimit })
+        else { return nil }
+        return last.id
+    }
+
+    func canActOnUsageLimit(_ noteID: String) -> Bool {
+        !isRunning && !isLocked && usageLimitNoteID == noteID
+    }
+
+    func closedTopUp() {
+        toppedUpNoteID = usageLimitNoteID
+    }
+
+    func sendAgain() {
+        guard canSend, usageLimitNoteID != nil else { return }
+        start(.retry)
+    }
+
     func answer(_ answers: JSONValue) {
         guard canSend else { return }
         start(.answers(["answers": answers]))
@@ -496,15 +531,11 @@ final class AgentModel {
             plan: Self.plan(in: local.messages)
         )
         executor.onRewrite = onRewrite
-        var setup = AgentSession.Setup(
+        let setup = AgentSession.Setup(
             model: model,
             system: prompt,
             tools: tools
         )
-        let defaults = UserDefaults.standard
-        if defaults.double(forKey: PreferenceKey.agentBudget) > 0 {
-            setup.limits.costMicroUSD = Int(defaults.double(forKey: PreferenceKey.agentBudget) * 1_000_000)
-        }
         let session = AgentSession(
             thread: local,
             backend: ServerBackend(client: client, sync: ThreadSync(client: client, cache: cache)),

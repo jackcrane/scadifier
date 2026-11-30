@@ -10,6 +10,18 @@
   line-height: 1.45;
 }
 
+.success {
+  --error-bg: var(--success-bg);
+  --error-border: var(--success-border);
+  --error-title: var(--success-title);
+  --error-text: var(--success-text);
+}
+
+/* Room before the rows that follow one. */
+.notice {
+  margin-bottom: 12px;
+}
+
 .icon {
   flex: none;
   width: 20px;

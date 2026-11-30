@@ -124,10 +124,21 @@ nonisolated struct AgentClient: Sendable {
         try JSONValue.parse(try await send(method, path, query: query, body: body))
     }
 
-    /// What the logged in user's calls have cost so far this month, estimated.
-    func monthCostUSD() async throws -> Double? {
+    /// What the logged in user has used of this billing cycle, and has bought on top.
+    struct Usage: Equatable {
+        var isSubscribed: Bool
+        /// Of the subscription's allowance, from 0 to 100.
+        var periodPercent: Double
+        var topUpBalanceUSD: Double
+    }
+
+    func usage() async throws -> Usage {
         let body = try await json("GET", "usage")
-        return body["month_cost_micro_usd"]?.intValue.map { Double($0) / 1_000_000 }
+        return Usage(
+            isSubscribed: body["subscribed"]?.boolValue == true,
+            periodPercent: body["period_percent"]?.doubleValue ?? 0,
+            topUpBalanceUSD: Double(body["topup_balance_micro_usd"]?.intValue ?? 0) / 1_000_000
+        )
     }
 
     /// One turn of the model. `update` hears the message as it grows. Busy answers

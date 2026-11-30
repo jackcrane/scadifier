@@ -5,8 +5,6 @@ import Foundation
 final class AgentSession {
     struct Limits {
         var turns = 40
-        /// Estimated spend, in micro-USD, at which a run stops.
-        var costMicroUSD = 2_000_000
         /// The share of the model's context past which a thread is full.
         var contextShare = 0.7
     }
@@ -29,6 +27,8 @@ final class AgentSession {
         case answers(JSONValue)
         /// The answer to a request to mark up the model; `nil` if the user would not.
         case markup(MarkupCapture?)
+        /// Asks the model again, for a call the usage limit refused.
+        case retry
     }
 
     struct Progress {
@@ -89,10 +89,13 @@ final class AgentSession {
     func run(_ input: Input) async throws -> String {
         let question = Self.pendingQuestion(in: thread.messages)
         repair(except: question?.id)
-        let message = userMessage(input, question: question)
-        thread.messages.append(message)
-        // Answering a question carries the same task on: what it started from stays.
-        if question != nil,
+        // A retry adds nothing: the conversation already ends with what to answer.
+        var message: AgentMessage?
+        if case .retry = input {} else { message = userMessage(input, question: question) }
+        if let message { thread.messages.append(message) }
+        // Answering a question carries the same task on, as a retry does: what it
+        // started from stays.
+        if question != nil || message == nil,
             let start = thread.checkpoints.first(where: { $0.id == thread.runStartCheckpoint })
         {
             tools.baseline = start.text
@@ -118,7 +121,7 @@ final class AgentSession {
             thread.isOnServer = claimed.isOnServer
         } catch {
             // Nothing was sent, so the message is not part of the conversation.
-            thread.messages.removeAll { $0.id == message.id }
+            thread.messages.removeAll { $0.id == message?.id }
             saveThread()
             throw error
         }
@@ -142,6 +145,14 @@ final class AgentSession {
         } catch is CancellationError {
             await finish("cancelled", pending: nil)
             return "cancelled"
+        } catch AgentClient.Failure.quota {
+            // The server refuses the first call past the user's limit.
+            note(
+                String(localized: "Stopped: you've reached your usage limit."),
+                reason: ContentBlock.usageLimit
+            )
+            await finish("limit", pending: nil)
+            return "limit"
         } catch {
             await finish("error", pending: nil)
             throw error
@@ -219,8 +230,10 @@ final class AgentSession {
         saveThread()
     }
 
-    private func note(_ text: String) {
-        append(AgentMessage(role: .user, content: [ContentBlock.text(text)], kind: .systemNote))
+    private func note(_ text: String, reason: String? = nil) {
+        var block = ContentBlock.text(text)
+        block["reason"] = reason.map(JSONValue.string)
+        append(AgentMessage(role: .user, content: [block], kind: .systemNote))
     }
 
     /// Answers any call left without one, as after a crash.
@@ -242,6 +255,8 @@ final class AgentSession {
             if let question { content.append(ContentBlock.toolResult(question.id, blocks)) }
         }
         switch input {
+        case .retry:
+            break
         case .answers(let answers):
             answer([ContentBlock.text(answers.text)])
             content.append(ContentBlock.text(context()))
@@ -462,10 +477,6 @@ final class AgentSession {
             await export()
             if let question { return ("awaiting_user", question.id) }
             if finished { return (tools.isUnverified ? "unverified" : "finished", nil) }
-            if progress.costMicroUSD >= setup.limits.costMicroUSD {
-                note(String(localized: "Stopped: budget reached. Send a message to continue."))
-                return ("limit", nil)
-            }
             if Double(progress.contextTokens) > setup.limits.contextShare * Double(setup.model.contextWindow)
             {
                 note(String(localized: "This conversation is full. Start a new one."))

@@ -4,6 +4,8 @@ import WebKit
 /// A web page. SwiftUI's own `WebView` needs a newer macOS than the app does.
 struct WebView: NSViewRepresentable {
     let url: URL
+    /// Set before the page loads.
+    var cookies: [HTTPCookie] = []
     /// Why the page could not be loaded.
     @Binding var failure: String?
     /// Receives the token the page posts after a login.
@@ -20,7 +22,11 @@ struct WebView: NSViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "scadifier")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
-        view.load(URLRequest(url: url))
+        let store = configuration.websiteDataStore.httpCookieStore
+        Task {
+            for cookie in cookies { await store.setCookie(cookie) }
+            view.load(URLRequest(url: url))
+        }
         return view
     }
 

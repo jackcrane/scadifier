@@ -1,6 +1,33 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ used" : {
+
+    },
+    "Can't load the page" : {
+
+    },
+    "Increase limit" : {
+
+    },
+    "Increase Usage Limit" : {
+
+    },
+    "Not subscribed" : {
+
+    },
+    "Send Again" : {
+
+    },
+    "Send again" : {
+
+    },
+    "Top-up balance" : {
+
+    },
+    "Usage this billing period" : {
+
+    },
     "· Interrupted" : {
 
     },
@@ -705,9 +732,6 @@
 
     },
     "est. %@" : {
-
-    },
-    "Estimated, month to date. Months start at midnight UTC." : {
 
     },
     "Evaluate" : {
@@ -1596,9 +1620,6 @@
     "Stop" : {
 
     },
-    "Stop a run at" : {
-
-    },
     "Stop and Start New Chat" : {
 
     },
@@ -1608,7 +1629,7 @@
     "Stopped after the most turns one run may take. Send a message to continue." : {
 
     },
-    "Stopped: budget reached. Send a message to continue." : {
+    "Stopped: you've reached your usage limit." : {
 
     },
     "Submit" : {
@@ -1837,9 +1858,6 @@
 
     },
     "URL" : {
-
-    },
-    "Usage this month" : {
 
     },
     "Use an access token as the password. On GitHub, make one in Settings ▸ Developer settings." : {

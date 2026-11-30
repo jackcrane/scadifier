@@ -27,6 +27,11 @@ struct AISidebarView: View {
             .task(id: model.account.userID) {
                 await model.adoptAccount()
             }
+            .sheet(
+                isPresented: $model.isIncreasingLimit,
+                onDismiss: model.closedTopUp,
+                content: TopUpSheet.init
+            )
     }
 
     private var bottomBar: some View {

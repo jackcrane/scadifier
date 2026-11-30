@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Scadifier
@@ -14,12 +15,20 @@ private final class StubProject: AgentProject {
     }
 }
 
+private struct LoggedInStore: CredentialStoring {
+    func load() -> AccountCredentials? { AccountCredentials(refreshToken: "r", accessToken: "a") }
+    func save(_ credentials: AccountCredentials) throws {}
+    func delete() {}
+}
+
 /// Plays back scripted turns of the model, with no server.
 private final class ScriptedBackend: AgentBackend {
     var turns: [[JSONValue]]
     private(set) var requests: [JSONValue] = []
     private(set) var ended: [String] = []
     private(set) var exported: [JSONValue] = []
+    /// How many turns the user's limit allows; the server refuses any after.
+    var turnsWithinLimit = Int.max
 
     init(_ turns: [[JSONValue]]) {
         self.turns = turns
@@ -44,6 +53,9 @@ private final class ScriptedBackend: AgentBackend {
         update: @escaping @Sendable (StreamAccumulator) async -> Void
     ) async throws -> StreamAccumulator {
         requests.append(body)
+        if requests.count > turnsWithinLimit {
+            throw AgentClient.Failure.quota("You've reached your usage limit.")
+        }
         let blocks = turns.isEmpty ? [ContentBlock.text("Done.")] : turns.removeFirst()
         var message = StreamAccumulator()
         for block in blocks {
@@ -128,6 +140,77 @@ struct AgentSessionTests {
         )
         #expect(project.projectText == "cube(20);\n")
         #expect(backend.ended == ["unverified"])
+    }
+
+    @Test func stopsTheRunWhenTheUsageLimitIsReached() async throws {
+        let backend = ScriptedBackend([
+            [
+                ContentBlock.text("I'll read the model first."),
+                call("a", "read_file", ["path": "main.scad"]),
+            ]
+        ])
+        backend.turnsWithinLimit = 1
+        let session = session(backend)
+
+        // Not an error: the run ends as one that met a limit does.
+        #expect(try await session.run(.message("Make it hollow", images: [])) == "limit")
+        #expect(backend.ended == ["limit"])
+        #expect(backend.requests.count == 2)
+        // What was done before the limit is kept, and the conversation says why it stopped.
+        #expect(results(session.thread.messages[2]) == ["a"])
+        let last = try #require(session.thread.messages.last)
+        #expect(last.kind == .systemNote)
+        #expect(last.content.first?["text"] == "Stopped: you've reached your usage limit.")
+
+        snapshot(session.thread, as: "usage-limit")
+        snapshot(session.thread, as: "usage-limit-topped-up", toppedUp: true)
+    }
+
+    @Test func sendsAgainWithoutRepeatingTheMessage() async throws {
+        let backend = ScriptedBackend([])
+        backend.turnsWithinLimit = 0
+        let first = session(backend)
+        #expect(try await first.run(.message("Make it hollow", images: [])) == "limit")
+
+        backend.turnsWithinLimit = .max
+        let second = session(backend, thread: first.thread)
+        #expect(try await second.run(.retry) == "finished")
+        #expect(second.thread.messages.map(\.kind).count { $0 == .systemNote } == 1)
+        // The model is asked the same thing: the note is not part of it, nor is anything new.
+        #expect(backend.requests[1]["messages"] == backend.requests[0]["messages"])
+    }
+
+    /// Draws the conversation to a picture, if `SCADIFIER_SNAPSHOTS` asks for them.
+    private func snapshot(_ thread: LocalThread, as name: String, toppedUp: Bool = false) {
+        guard let prefix = ProcessInfo.processInfo.environment["SCADIFIER_SNAPSHOTS"] else { return }
+        let account = AccountModel(client: nil, store: LoggedInStore())
+        let model = AgentModel(project: project, account: account)
+        model.show(thread, using: AgentModelInfo(wire: ["id": "m", "display_name": "M"])!)
+        if toppedUp { model.closedTopUp() }
+        let view = NSHostingView(
+            rootView: VStack(alignment: .leading, spacing: ChatStyle.gap) {
+                ForEach(TranscriptItem.items(from: thread.messages)) {
+                    TranscriptRowView(item: $0, model: model)
+                }
+            }
+            .padding(12)
+            .frame(width: 300)
+            .background(Color(nsColor: .windowBackgroundColor))
+        )
+        view.frame.size = view.fittingSize
+        let window = NSWindow(
+            contentRect: view.frame,
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let file = URL.temporaryDirectory.appendingPathComponent("\(prefix)-\(name).png")
+        try? bitmap.representation(using: .png, properties: [:])?.write(to: file)
+        print("Snapshot: \(file.path)")
     }
 
     @Test func keepsThinkingBlocksAsTheyCame() async throws {

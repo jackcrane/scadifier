@@ -210,6 +210,17 @@
   display: none;
 }
 
+.rows button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.fine {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* The form on the left, the app on the right, filling what the header leaves. */
 .split {
   display: grid;
