@@ -18,4 +18,6 @@ final class EditorStatus {
     var compiler = CompilerState.unavailable
     /// Compiler messages that name no line of this file.
     var unplaced: [CompilerDiagnostic] = []
+    /// Everything wrong with the file, in the order the Errors panel lists it.
+    var problems: [Problem] = []
 }

@@ -99,6 +99,13 @@ The sidebar's Outline lists includes, top-level variables, functions, modules
 and the shapes they draw. `/* [Name] */` and `// MARK: Name` comments become
 headings. `Core/Syntax/SyntaxOutline.swift` builds it in the background.
 
+### Errors
+
+The sidebar's Errors panel lists syntax and compiler errors and warnings.
+Clicking one goes to its line. Fix with AI sends the list to the assistant; the
+sparkles beside an entry send just that one. Its context menu can copy it. These
+always use Haiku, whichever model is picked for new conversations.
+
 ### Account
 
 Settings ▸ Account ▸ Log In… shows the web app in [`api/`](api/README.md) in a

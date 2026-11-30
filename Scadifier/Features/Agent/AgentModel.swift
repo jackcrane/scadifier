@@ -360,6 +360,28 @@ final class AgentModel {
         start(input)
     }
 
+    /// Asks for problems to be fixed, always with Haiku, leaving the draft and the
+    /// user's choice of model alone. It starts a new conversation if the one shown
+    /// cannot be written to.
+    func askToFix(_ problems: [Problem]) async {
+        guard account.isLoggedIn, !isRunning else { return }
+        let file = fileID
+        // The panel may never have been shown, with no models loaded yet.
+        await adoptAccount()
+        // What is asked is about the file that was in front.
+        guard fileID == file, !isRunning else { return }
+        if isFromOtherFile || runningElsewhere != nil { newChat() }
+        guard let haiku = models.first(where: { $0.id.contains("haiku") }) else {
+            // A list that would not load has already said why.
+            if !models.isEmpty { failure = String(localized: "Haiku is not available.") }
+            return
+        }
+        // The picker is to show what the conversation is now using.
+        modelID = haiku.id
+        guard canSend else { return }
+        start(.message(Problem.fixRequest(for: problems), images: []))
+    }
+
     func answer(_ answers: JSONValue) {
         guard canSend else { return }
         start(.answers(["answers": answers]))

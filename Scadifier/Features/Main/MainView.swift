@@ -16,9 +16,15 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            SidebarView(selection: $sidebarTab, outline: tab.editor.outline, agent: workspace.agent)
-                // Wide enough to hold a conversation.
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
+            SidebarView(
+                selection: $sidebarTab,
+                outline: tab.editor.outline,
+                editor: tab.editor,
+                agent: workspace.agent,
+                showEditor: workspace.showEditor
+            )
+            // Wide enough to hold a conversation.
+            .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
         } detail: {
             // The rule between the title bar and the panes comes with the tabs.
             SplitPanes(

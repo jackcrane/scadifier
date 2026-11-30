@@ -52,6 +52,14 @@ final class Workspace {
         return agent
     }()
 
+    /// Brings the editor back, for something that is about to act on it.
+    func showEditor() {
+        guard !layout.showsEditor else { return }
+        layout = .both
+        // The editor is to be in the window before it is acted on.
+        window?.contentView?.layoutSubtreeIfNeeded()
+    }
+
     // MARK: Settings
 
     /// Picks up the compiler chosen in Settings.

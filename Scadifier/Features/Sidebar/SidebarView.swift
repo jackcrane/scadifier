@@ -4,7 +4,10 @@ import SwiftUI
 struct SidebarView: View {
     @Binding var selection: SidebarTab
     let outline: OutlineModel
+    let editor: EditorController
     let agent: AgentModel
+    /// Brings the editor into the window, for a click that goes to a line.
+    var showEditor: () -> Void = {}
 
     var body: some View {
         panel
@@ -36,7 +39,15 @@ struct SidebarView: View {
     @ViewBuilder private var panel: some View {
         switch selection {
         case .outline: OutlineSidebarView(outline: outline)
-        case .errors: ErrorsSidebarView()
+        case .errors:
+            ErrorsSidebarView(status: editor.status, isFixDisabled: agent.isRunning) { problem in
+                guard problem.range != nil else { return }
+                showEditor()
+                editor.select(problem)
+            } fix: { problems in
+                selection = .ai
+                Task { await agent.askToFix(problems) }
+            }
         case .logs: LogsSidebarView()
         case .git: GitSidebarView()
         case .ai: AISidebarView(model: agent)
@@ -45,10 +56,12 @@ struct SidebarView: View {
 }
 
 #Preview {
-    SidebarView(
+    let editor = EditorController(text: SampleDocument.text)
+    return SidebarView(
         selection: .constant(.outline),
-        outline: OutlineModel(),
-        agent: AgentModel(project: EditorController(text: SampleDocument.text))
+        outline: editor.outline,
+        editor: editor,
+        agent: AgentModel(project: editor)
     )
     .frame(width: 220, height: 400)
 }

@@ -352,6 +352,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         shiftFoldControls(from: lines.line(at: edit.range.location), by: lineDelta)
         syntaxDiagnostics = shift(syntaxDiagnostics, by: edit)
         compilerDiagnostics = shift(compilerDiagnostics, by: edit)
+        publishProblems()  // their lines may have moved
         bracketOffsets = []
         shiftHighlightMarks(by: edit)
         autoClosers = Set(
@@ -616,6 +617,7 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
             } catch {
                 guard let self, requested == self.version else { return }
                 self.status.compiler = .failed(error.localizedDescription)
+                self.status.unplaced = []
                 self.setCompilerDiagnostics([])
             }
         }
@@ -632,10 +634,19 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     }
 
     private func diagnosticsChanged() {
-        let all = allDiagnostics
-        status.errorCount = all.count { $0.severity == .error }
-        status.warningCount = all.count { $0.severity == .warning }
+        publishProblems()
         redraw()
+    }
+
+    /// Brings the status bar and the Errors panel up to date.
+    private func publishProblems() {
+        let all = allDiagnostics
+        let errors = all.count { $0.severity == .error }
+        let warnings = all.count { $0.severity == .warning }
+        let problems = Problem.list(all, unplaced: status.unplaced, lines: lines)
+        if status.errorCount != errors { status.errorCount = errors }
+        if status.warningCount != warnings { status.warningCount = warnings }
+        if status.problems != problems { status.problems = problems }
     }
 
     /// The line a diagnostic is shown on: its own, or the fold header hiding it.
@@ -668,6 +679,23 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         guard let target = matching.first(where: { $0.range.location > caret }) ?? matching.first else {
             return
         }
+        select(target)
+    }
+
+    /// Puts the caret on a listed problem, if it is on a line of this file.
+    func select(_ problem: Problem) {
+        guard let range = problem.range, NSMaxRange(range) <= textStorage.length else { return }
+        select(
+            Diagnostic(
+                range: range,
+                severity: problem.severity,
+                message: problem.message,
+                origin: problem.origin
+            )
+        )
+    }
+
+    private func select(_ target: Diagnostic) {
         reveal(target.range.location)
         textView.setSelectedRange(NSRange(location: target.range.location, length: 0))
         textView.scrollRangeToVisible(target.range)

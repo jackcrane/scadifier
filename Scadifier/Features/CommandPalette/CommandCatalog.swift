@@ -240,6 +240,16 @@ struct CommandCatalog {
                 }
             )
         }
+        let problems = editor.status.problems
+        if !agent.isRunning, !problems.isEmpty {
+            result.append(
+                command("agent.fix", "Fix Problems with AI", "Assistant", keywords: "errors warnings agent") {
+                    sidebarTab.wrappedValue = .ai
+                    columnVisibility.wrappedValue = .all
+                    Task { await agent.askToFix(problems) }
+                }
+            )
+        }
         if agent.canUndoRun {
             result.append(command("agent.undo", "Undo Last Run", "Assistant") { agent.undoRun() })
         }
@@ -314,7 +324,7 @@ struct CommandCatalog {
                     keywords: item.kind.rawValue,
                     isSearchOnly: true
                 ) {
-                    showEditor()
+                    workspace.showEditor()
                     editor.jump(to: item)
                 }
                 return [found] + inner
@@ -325,13 +335,6 @@ struct CommandCatalog {
     }
 
     // MARK: Making commands
-
-    private func showEditor() {
-        guard !workspace.layout.showsEditor else { return }
-        workspace.layout = .both
-        // The editor is to be in the window before the command acts on it.
-        workspace.window?.contentView?.layoutSubtreeIfNeeded()
-    }
 
     private func command(
         _ id: String,
@@ -398,7 +401,7 @@ struct CommandCatalog {
     ) -> PaletteCommand {
         let view = editor.textView
         return command(id, title, "Editor", keywords: keywords, shortcut: shortcut) {
-            showEditor()
+            workspace.showEditor()
             view.window?.makeFirstResponder(view)
             action(view)
         }

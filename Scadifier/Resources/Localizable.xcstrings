@@ -119,6 +119,9 @@
     "Archive" : {
 
     },
+    "Ask the assistant to fix these problems" : {
+
+    },
     "Asked you to mark the model" : {
 
     },
@@ -225,6 +228,9 @@
     "Compiler output" : {
 
     },
+    "Copy" : {
+
+    },
     "Cube size" : {
 
     },
@@ -314,7 +320,7 @@
     "Email:" : {
 
     },
-    "Errors" : {
+    "Error" : {
 
     },
     "est. %@" : {
@@ -342,6 +348,15 @@
 
     },
     "Finishing" : {
+
+    },
+    "Fix Problems with AI" : {
+
+    },
+    "Fix this with AI" : {
+
+    },
+    "Fix with AI" : {
 
     },
     "Flip" : {
@@ -387,6 +402,9 @@
 
     },
     "Limitations" : {
+
+    },
+    "Line %lld" : {
 
     },
     "Line %lld, Column %lld" : {
@@ -747,6 +765,9 @@
     "The answer was cut off." : {
 
     },
+    "The assistant is busy" : {
+
+    },
     "The assistant is busy. Try again in a moment." : {
 
     },
@@ -856,6 +877,9 @@
 
     },
     "Wall Thickness" : {
+
+    },
+    "Warning" : {
 
     },
     "Went back to a checkpoint" : {
