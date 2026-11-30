@@ -4,6 +4,13 @@
   display: flex;
   justify-content: center;
   align-items: center;
+
+  transition: height 450ms ease;
+}
+
+/* Once the last word has settled, the hero shrinks. */
+.heroSettled {
+  height: 30vh;
 }
 
 .hero h1 {

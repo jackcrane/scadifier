@@ -131,7 +131,7 @@ export const LandingPage = () => {
 
   return (
     <div>
-      <div className={styles.hero}>
+      <div className={`${styles.hero} ${settled ? styles.heroSettled : ""}`}>
         <h1>
           Scadifier is the{" "}
           {/* The swapper keeps a fixed footprint so the line wrapping never
