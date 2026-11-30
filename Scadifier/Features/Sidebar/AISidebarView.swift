@@ -22,16 +22,44 @@ struct AISidebarView: View {
 
     /// The conversation fills the panel and scrolls under the bars at both ends.
     private var panel: some View {
-        transcript
-            .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-            .task(id: model.account.userID) {
-                await model.adoptAccount()
+        Group {
+            if model.hasAccess == false {
+                subscribe
+            } else {
+                transcript.safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             }
-            .sheet(
-                isPresented: $model.isIncreasingLimit,
-                onDismiss: model.closedTopUp,
-                content: TopUpSheet.init
-            )
+        }
+        .task(id: model.account.userID) {
+            await model.adoptAccount()
+        }
+        .sheet(
+            isPresented: $model.isSubscribing,
+            onDismiss: { Task { await model.loadSubscription() } }
+        ) {
+            TopUpSheet(page: AccountPage.subscribeURL)
+        }
+        .sheet(
+            isPresented: $model.isIncreasingLimit,
+            onDismiss: model.closedTopUp,
+            content: TopUpSheet.init
+        )
+    }
+
+    /// What someone sees instead of the conversation until they subscribe.
+    private var subscribe: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+            Text("Subscribe to get access to the assistant.")
+                .font(ChatStyle.body)
+                .multilineTextAlignment(.center)
+            Button("Subscribe for $5 a month") { model.isSubscribing = true }
+                .controlSize(.regular)
+                .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(16)
     }
 
     private var bottomBar: some View {

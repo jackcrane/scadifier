@@ -43,6 +43,11 @@ final class AgentModel {
 
     /// Whether the page for raising the usage limit is up.
     var isIncreasingLimit = false
+    /// Whether the page for subscribing is up.
+    var isSubscribing = false
+    /// Whether the account may use the assistant, by subscription or top-up; `nil`
+    /// until it is known.
+    private(set) var hasAccess: Bool?
     /// The usage alert that page was closed from, which now offers to send again.
     private(set) var toppedUpNoteID: String?
 
@@ -227,6 +232,17 @@ final class AgentModel {
             search = ""
         }
         await loadModels()
+        await loadSubscription()
+    }
+
+    /// Asks the server what the account may use. Top-ups count as much as a
+    /// subscription does, as the server allows calls for both.
+    func loadSubscription() async {
+        guard account.isLoggedIn, let client else {
+            hasAccess = nil
+            return
+        }
+        hasAccess = (try? await client.usage()).map { $0.isSubscribed || $0.topUpBalanceUSD > 0 }
     }
 
     func loadModels() async {

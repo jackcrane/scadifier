@@ -31,6 +31,9 @@ struct AgentSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if usage?.isSubscribed == false {
+                Button("Subscribe for $5 a month") { isSubscribing = true }
+            }
             if let usage, usage.topUpBalanceUSD > 0 {
                 LabeledContent("Top-up balance") {
                     Text(usage.topUpBalanceUSD, format: .currency(code: "USD"))
