@@ -12,6 +12,11 @@ export default defineConfig({
         changeOrigin: true,
         headers: { origin: api },
       },
+      "/v1": {
+        target: api,
+        changeOrigin: true,
+        headers: { origin: api },
+      },
     },
     allowedHosts: ["bore.pub"],
   },

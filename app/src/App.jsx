@@ -25,7 +25,7 @@ export default () => {
     <>
       <AppHeader
         showAccount={path === "/"}
-        split={path === "/login" || path === "/register"}
+        split={["/login", "/register", "/account"].includes(path)}
       />
       <div className={headerStyles.offset}>{page}</div>
     </>

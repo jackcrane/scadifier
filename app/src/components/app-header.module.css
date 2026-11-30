@@ -6,8 +6,8 @@
   right: 0;
   z-index: 100;
   height: 56px;
-  border-bottom: 1px solid #eeeeee;
-  background: #ffffff;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
 }
 
 /* Same column as the hero: 800px max, with the same side gutters. */
@@ -20,7 +20,7 @@
   justify-content: space-between;
 }
 
-/* On login and registration the header spans the page, and the logo lines up
+/* On the account, login and registration pages the header spans the page, and the logo lines up
    with the form's inputs: a column of at most 340px, centered in the left half
    (pages/auth-page.module.css). */
 .split .inner {
@@ -69,16 +69,16 @@
   padding: 7px 20px;
   border: none;
   border-radius: 8px;
-  background: #f1f1f1;
-  color: #000000;
+  background: var(--control);
+  color: var(--text);
   text-decoration: none;
   cursor: pointer;
 }
 
 .account:hover {
-  background: #d6d6d6;
+  background: var(--control-hover);
 }
 
 .account:active {
-  background: #c4c4c4;
+  background: var(--control-hover);
 }

@@ -1,6 +1,6 @@
 # Scadifier API
 
-Email and password accounts, using [Better Auth](https://better-auth.com), Drizzle
+Email, password and passkey accounts, using [Better Auth](https://better-auth.com), Drizzle
 and Postgres. Requires Node 24.
 
 ## Run locally
@@ -21,7 +21,7 @@ npm --prefix ../app run build
 ```
 
 While working on the pages, `npm start` in `app/` reloads them as you edit and
-passes `/api` on to this server.
+passes `/api` and `/v1` on to this server.
 
 ## Test
 
@@ -54,7 +54,14 @@ then serves on `PORT` (default 3000). Set:
 | `POST /api/auth/sign-in/email` | `email`, `password`       |
 | `GET /api/auth/get-session`    |                           |
 | `POST /api/auth/sign-out`      |                           |
+| `POST /api/auth/update-user`   | `name`                    |
+| `POST /api/auth/change-email`  | `newEmail`                |
+| `POST /api/auth/change-password` | `currentPassword`, `newPassword` |
 | `GET /api/auth/token`          |                           |
+| `GET /api/auth/passkey/generate-register-options` |        |
+| `POST /api/auth/passkey/verify-registration` | `response` |
+| `GET /api/auth/passkey/generate-authenticate-options` |    |
+| `POST /api/auth/passkey/verify-authentication` | `response` |
 | `GET /health`                  |                           |
 
 Bodies are JSON. Signing up or in sets a session cookie and returns the session

@@ -11,7 +11,7 @@
   text-align: center;
 }
 
-/* Login and registration read from the left; the account page stays centered. */
+/* The split pages read from the left. */
 .flow {
   text-align: left;
 }
@@ -52,15 +52,15 @@
   font-size: 16px;
   font-weight: 400;
   padding: 9px 12px;
-  border: 1px solid #dddddd;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #ffffff;
-  color: #000000;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .input:focus {
   outline: none;
-  border-color: #000000;
+  border-color: var(--text);
 }
 
 .submit,
@@ -76,22 +76,22 @@
 
 .submit {
   margin-top: 8px;
-  background: #000000;
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .submit:hover {
-  background: #2b2b2b;
+  background: var(--primary-hover);
 }
 
 .secondary {
   width: 100%;
-  background: #f1f1f1;
-  color: #000000;
+  background: var(--control);
+  color: var(--text);
 }
 
 .secondary:hover {
-  background: #d6d6d6;
+  background: var(--control-hover);
 }
 
 .submit:disabled,
@@ -103,38 +103,111 @@
 .other {
   margin: 24px 0 0;
   font-size: 14px;
-  color: #666666;
+  color: var(--muted);
 }
 
 .other a {
-  color: #000000;
+  color: var(--text);
   font-weight: 500;
   text-underline-offset: 3px;
 }
 
-.details {
-  margin: 0 0 24px;
-  padding: 4px 20px;
-  border: 1px solid #dddddd;
-  border-radius: 18px;
-  text-align: left;
-}
-
-.details dt {
-  padding-top: 12px;
-  font-size: 13px;
-  color: #666666;
-}
-
-.details dd {
-  margin: 0;
-  padding-bottom: 12px;
+/* The account page: a name, then rows divided by thin lines. */
+.title.name {
+  margin-bottom: 4px;
   overflow-wrap: anywhere;
-  border-bottom: 1px solid #eeeeee;
 }
 
-.details dd:last-child {
-  border-bottom: none;
+.email {
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.row {
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Closes off the last of a list. */
+.rows > :last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.line,
+.disclosure {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.disclosure {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The pages share one cell, so the height is the tallest one's. */
+.slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pane {
+  grid-area: 1 / 1;
+  transition:
+    transform 300ms ease,
+    opacity 300ms ease,
+    visibility 300ms;
+}
+
+.before {
+  transform: translateX(-100%);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.after {
+  transform: translateX(100%);
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane {
+    transition: none;
+  }
+}
+
+.chevron {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.status {
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+
+.status:empty {
+  display: none;
 }
 
 /* The form on the left, the app on the right, filling what the header leaves. */
@@ -142,21 +215,31 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-height: max(560px, 100dvh - 56px);
+  /* A page sliding out must not leave the window scrolling sideways. */
+  overflow-x: clip;
 }
 
 /* The header's logo is placed to match this column's left edge: see
    app-header.module.css. */
 .split .page {
+  /* Over the picture, for what slides out that way. */
+  position: relative;
+  z-index: 1;
   align-items: center;
   padding-block: 40px;
+}
+
+.split.fromTop .page {
+  align-items: flex-start;
+  padding-top: clamp(40px, 16vh, 160px);
 }
 
 .peek {
   position: relative;
   overflow: hidden;
   container-type: size;
-  background: hsl(0, 0%, 98%);
-  border-left: 1px solid #dddddd;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
 }
 
 /* The window's left edge is cut off at the divider, as if it ran on beneath the
@@ -176,7 +259,7 @@
   /* The picture's own size would otherwise be capped by the column. */
   max-width: none;
   transform: translateY(-50%);
-  border: 1px solid #dddddd;
+  border: 1px solid var(--border);
   border-radius: calc(0.0225 * var(--width));
   box-sizing: border-box;
 }

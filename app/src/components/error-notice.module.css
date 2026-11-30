@@ -2,9 +2,9 @@
   display: flex;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--error-border);
   border-radius: 12px;
-  background: #fef2f2;
+  background: var(--error-bg);
   text-align: left;
   font-size: 14px;
   line-height: 1.45;
@@ -19,12 +19,12 @@
 .title {
   margin: 0;
   font-weight: 700;
-  color: #7f1d1d;
+  color: var(--error-title);
 }
 
 .detail {
   margin: 2px 0 0;
-  color: #991b1b;
+  color: var(--error-text);
 }
 
 .detail a {

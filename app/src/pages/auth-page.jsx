@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from "react";
 import styles from "./auth-page.module.css";
 import { ErrorNotice } from "../components/error-notice";
-import { getUser, inMacApp, sendToMacApp, signIn, signUp } from "../lib/auth";
+import { SplitPage } from "../components/split-page";
+import {
+  getUser,
+  inMacApp,
+  passkeysSupported,
+  sendToMacApp,
+  signIn,
+  signInWithPasskey,
+  signUp,
+} from "../lib/auth";
 
 const email = {
   name: "email",
@@ -82,6 +91,24 @@ export const AuthPage = ({ mode }) => {
       .catch(() => {});
   }, []);
 
+  const usePasskey = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await signInWithPasskey();
+      window.location.assign("/account");
+    } catch (failure) {
+      // Dismissing the browser's prompt is not a failure.
+      if (failure.name !== "NotAllowedError") {
+        setError({
+          title: "That passkey didn’t work",
+          detail: "Log in with your password instead.",
+        });
+      }
+      setBusy(false);
+    }
+  };
+
   const onSubmit = async (event) => {
     event.preventDefault();
     setError(null);
@@ -100,9 +127,8 @@ export const AuthPage = ({ mode }) => {
     }
   };
 
-  const form = (
-    <div className={styles.page}>
-      <div className={`${styles.column} ${styles.flow}`}>
+  const content = (
+    <>
         {inMacApp && <img src="/app-icon.png" alt="" className={styles.icon} />}
         <h1 className={styles.title}>{title}</h1>
 
@@ -121,23 +147,29 @@ export const AuthPage = ({ mode }) => {
           <button type="submit" disabled={busy} className={styles.submit}>
             {action}
           </button>
+          {mode === "login" && passkeysSupported && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={usePasskey}
+              className={styles.secondary}
+            >
+              Log in with a passkey
+            </button>
+          )}
         </form>
 
         <p className={styles.other}>
           {other.prompt} <a href={other.href}>{other.label}</a>
         </p>
-      </div>
-    </div>
+    </>
   );
 
-  if (inMacApp) return <main>{form}</main>;
+  if (!inMacApp) return <SplitPage image="/screenshot-for-auth.png">{content}</SplitPage>;
 
   return (
-    <main className={styles.split}>
-      {form}
-      <div className={styles.peek}>
-        <img src="/screenshot-for-auth.png" alt="" className={styles.shot} />
-      </div>
+    <main className={styles.page}>
+      <div className={`${styles.column} ${styles.flow}`}>{content}</div>
     </main>
   );
 };
