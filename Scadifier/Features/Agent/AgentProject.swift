@@ -7,11 +7,22 @@ protocol AgentProject: AnyObject {
     var projectRevision: Int { get }
     var projectSelection: (lines: ClosedRange<Int>, text: String)? { get }
     func replaceProject(with text: String)
+    /// Where relative paths in the text start.
+    var projectDirectory: URL? { get }
+    /// The folder paths may not leave.
+    var projectRoot: URL? { get }
+}
+
+extension AgentProject {
+    var projectDirectory: URL? { nil }
+    var projectRoot: URL? { nil }
 }
 
 extension EditorController: AgentProject {
     var projectText: String { String(text) }
     var projectRevision: Int { version }
+    var projectDirectory: URL? { directory }
+    var projectRoot: URL? { rootDirectory }
 
     var projectSelection: (lines: ClosedRange<Int>, text: String)? {
         let range = textView.selectedRange()

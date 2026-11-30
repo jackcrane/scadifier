@@ -58,6 +58,12 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
     var compiler: (any CompilerBackend)? {
         didSet { compilerChanged() }
     }
+    /// Where relative `include` and `use` paths start; `nil` for nowhere.
+    var directory: URL? {
+        didSet { if directory != oldValue { recheck() } }
+    }
+    /// The project folder the file is being worked on in.
+    var rootDirectory: URL?
     var compilerDebounce: Duration = .milliseconds(600)
     /// Called after each change to the text.
     var onTextChange: (() -> Void)?
@@ -597,18 +603,24 @@ final class EditorController: NSObject, NSTextViewDelegate, NSTextStorageDelegat
         scheduleCheck(after: .milliseconds(50))
     }
 
+    /// Checks again, as when a file this one reads has been written.
+    func recheck() {
+        scheduleCheck(after: .milliseconds(50))
+    }
+
     private func scheduleCheck(after delay: Duration) {
         compileTask?.cancel()
         guard let compiler else { return }
         if status.compiler != .waiting { status.compiler = .waiting }
         let requested = version
+        let directory = directory
         compileTask = Task { [weak self] in
             do {
                 try await Task.sleep(for: delay)
                 guard let self, requested == self.version else { return }
                 self.status.compiler = .checking
                 let source = self.textStorage.mutableString.copy() as! String
-                let report = try await compiler.check(source: source, directory: nil)
+                let report = try await compiler.check(source: source, directory: directory)
                 // Results for text that has since changed are discarded.
                 guard requested == self.version, !Task.isCancelled else { return }
                 self.status.compiler = .finished

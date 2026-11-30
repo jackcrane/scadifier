@@ -82,6 +82,8 @@ struct OutlineRow: View {
         case .function: badge("F", .builtinFunction)
         case .variable: badge("V", .specialVariable)
         case .file: symbol("doc.text", theme.color(for: .preprocessor).color)
+        case .folder: symbol("folder", .secondary)
+        case .document: symbol("doc", .accentColor)
         case .shape: symbol(Self.symbolName(forShape: item.name), .accentColor)
         case .control: symbol(Self.symbolName(forControl: item.name), theme.color(for: .keyword).color)
         case .section: EmptyView()

@@ -14,6 +14,9 @@ nonisolated struct OutlineItem: Sendable, Equatable, Identifiable {
         case shape
         /// `for`, `if`, `else`, `let`, or bare braces.
         case control
+        /// In a project: a folder, and one of its files.
+        case folder
+        case document
     }
 
     /// Stable while the item is edited around, so it can stay expanded.
@@ -29,6 +32,8 @@ nonisolated struct OutlineItem: Sendable, Equatable, Identifiable {
     /// The `*`, `!`, `#` or `%` in front of a shape.
     var modifiers = ""
     var children: [OutlineItem] = []
+    /// In a project, the path of the file it is in, if that is saved.
+    var file: String?
 }
 
 nonisolated extension [OutlineItem] {

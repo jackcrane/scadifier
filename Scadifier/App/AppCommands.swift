@@ -72,7 +72,10 @@ struct AppCommands: Commands {
         CommandMenu("Evaluate") {
             Button("Wall Thickness") {
                 guard let source = viewer?.source() else { return }
-                openWindow(id: WallThicknessWindow.id, value: WallThicknessRequest(source: source))
+                openWindow(
+                    id: WallThicknessWindow.id,
+                    value: WallThicknessRequest(source: source, directory: viewer?.directory)
+                )
             }
             .disabled(viewer == nil)
         }

@@ -6,6 +6,8 @@ struct SidebarView: View {
     let outline: OutlineModel
     let editor: EditorController
     let agent: AgentModel
+    /// The window's files, for its project.
+    var workspace: Workspace?
     /// Brings the editor into the window, for a click that goes to a line.
     var showEditor: () -> Void = {}
 
@@ -38,10 +40,20 @@ struct SidebarView: View {
 
     @ViewBuilder private var panel: some View {
         switch selection {
-        case .outline: OutlineSidebarView(outline: outline)
+        case .outline:
+            if let workspace, let project = workspace.project {
+                ProjectOutlineView(workspace: workspace, project: project)
+                    // Another project, another view of it.
+                    .id(project.root)
+            } else {
+                OutlineSidebarView(outline: outline)
+            }
         case .errors:
             ErrorsSidebarView(status: editor.status, isFixDisabled: agent.isRunning) { problem in
-                guard problem.range != nil else { return }
+                guard problem.range != nil else {
+                    workspace?.show(problem)
+                    return
+                }
                 showEditor()
                 editor.select(problem)
             } fix: { problems in

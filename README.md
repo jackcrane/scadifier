@@ -55,8 +55,14 @@ file is in front it can be read but not written to. A first save keeps a file's
 conversations; Save As on a saved file makes a new file, without them.
 `Core/Files/FileIdentity.swift` tells files apart by path, on this Mac only.
 
-`include` and `use` of other files are not read yet: the compiler gets only the
-text in the editor.
+### Projects
+
+File ▸ Open Folder (⇧⌘O) makes a folder the window's project. The Outline then
+lists its `.scad` files, nested folders included, each opening to show what it
+declares. `include`, `use` and `import` paths start from the file's own folder, as
+in OpenSCAD, and from the project folder for a file not saved yet. They read
+what is on disk, so save a file for others to see its changes. Library folders
+outside the project are not read, and the assistant edits only the file in front.
 
 ## Code editor
 

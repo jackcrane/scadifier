@@ -85,9 +85,19 @@ struct CommandCatalog {
             command("file.open", "Open…", "File", shortcut: "⌘O") {
                 for url in Workspace.chooseFiles() { workspace.open(url) }
             },
+            command("file.openFolder", "Open Folder…", "File", keywords: "project", shortcut: "⇧⌘O") {
+                if let url = Workspace.chooseFolder() { workspace.open(url) }
+            },
             command("file.save", "Save", "File", shortcut: "⌘S") { workspace.save(tab) },
             command("file.saveAs", "Save As…", "File", shortcut: "⇧⌘S") { workspace.saveAs(tab) },
         ]
+        if workspace.project != nil {
+            result.append(
+                command("file.closeFolder", "Close Folder", "File", keywords: "project") {
+                    workspace.closeProject()
+                }
+            )
+        }
         if tab.url != nil {
             result.append(command("file.rename", "Rename…", "File") { workspace.saveOrRename(tab) })
         }
@@ -174,7 +184,10 @@ struct CommandCatalog {
     private var evaluateCommands: [PaletteCommand] {
         [
             command("evaluate.thickness", "Wall Thickness", "Evaluate", keywords: "check analyze section") {
-                openWindow(id: WallThicknessWindow.id, value: WallThicknessRequest(source: viewer.source()))
+                openWindow(
+                    id: WallThicknessWindow.id,
+                    value: WallThicknessRequest(source: viewer.source(), directory: viewer.directory)
+                )
             }
         ]
     }
@@ -316,7 +329,25 @@ struct CommandCatalog {
                 workspace.open(recent: entry)
             }
         }
+        result += projectFiles(in: workspace.project?.items ?? [])
         return result + symbols(in: editor.outline.items ?? [])
+    }
+
+    private func projectFiles(in items: [OutlineItem]) -> [PaletteCommand] {
+        items.flatMap { item -> [PaletteCommand] in
+            if item.kind == .folder { return projectFiles(in: item.children) }
+            return [
+                PaletteCommand(
+                    id: "project.\(item.id)",
+                    title: item.name,
+                    category: String(localized: "Go to File"),
+                    keywords: "project",
+                    isSearchOnly: true
+                ) {
+                    workspace.show(item)
+                }
+            ]
+        }
     }
 
     private func symbols(in items: [OutlineItem]) -> [PaletteCommand] {
@@ -335,7 +366,7 @@ struct CommandCatalog {
                     editor.jump(to: item)
                 }
                 return [found] + inner
-            case .file, .shape, .control:
+            case .file, .shape, .control, .folder, .document:
                 return inner
             }
         }

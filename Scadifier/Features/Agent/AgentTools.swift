@@ -51,6 +51,10 @@ final class AgentTools {
         baseline = project.projectText
     }
 
+    private var place: AgentCompiler.Place {
+        AgentCompiler.Place(directory: project.projectDirectory, root: project.projectRoot)
+    }
+
     /// Snapshots the project. Returns the checkpoint's id.
     @discardableResult
     func checkpoint() -> String {
@@ -176,7 +180,7 @@ final class AgentTools {
         var nudged = ""
         if let compiler {
             let started = Date.now
-            let output = try await compiler.evaluate(new)
+            let output = try await compiler.evaluate(new, in: place)
             traceStep("openscad.eval_check", since: started, compiled: output)
             result["diagnostics"] = .array(output.issues.map(\.json))
             if !output.echo.isEmpty { result["echo"] = .array(output.echo.map(JSONValue.string)) }
@@ -238,7 +242,7 @@ final class AgentTools {
         let compiler = try requireCompiler()
         let revision = project.projectRevision
         let started = Date.now
-        let output = try await compiler.compile(project.projectText, parameters: parameters)
+        let output = try await compiler.compile(project.projectText, parameters: parameters, in: place)
         traceStep("openscad.compile", since: started, compiled: output)
         // A build with other values says nothing about the file as written.
         if parameters.isEmpty {
@@ -301,7 +305,7 @@ final class AgentTools {
             guard let found = checkpoints.last(where: { $0.id == id }) else {
                 return .error("Checkpoint \(id) is not available on this Mac.")
             }
-            let output = try await compiler.compile(found.text)
+            let output = try await compiler.compile(found.text, in: place)
             guard let earlier = output.mesh else { return .error("Checkpoint \(id) does not compile.") }
             before = (id, found.text, earlier)
         }
@@ -353,7 +357,8 @@ final class AgentTools {
                         source.text,
                         axis: axis,
                         offset: offset,
-                        keepsAbove: keepsAbove
+                        keepsAbove: keepsAbove,
+                        in: place
                     )
                     guard let part = cut.mesh else {
                         return .error("The section at \(name)=\(offset) leaves nothing.")

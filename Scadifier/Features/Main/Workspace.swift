@@ -23,6 +23,12 @@ final class Workspace {
         }
     }
 
+    /// The folder open as a project, if one is.
+    private(set) var project: ProjectModel?
+    /// Projects since closed. Tabs may still need the sandbox's permission for
+    /// their files, so it is kept until the window goes.
+    @ObservationIgnored private var closedProjects: [ProjectModel] = []
+
     /// The window, once there is one.
     @ObservationIgnored private(set) weak var window: NSWindow?
     @ObservationIgnored private var compiler: (any CompilerBackend & ModelBackend)?
@@ -85,6 +91,7 @@ final class Workspace {
         activeTab.editor.dismissPopups()
         activeID = tab.id
         follow(tab, with: agent)
+        if tab.isStale { tab.rebuild() }
     }
 
     /// The tab `offset` places along, wrapping around.
@@ -131,6 +138,7 @@ final class Workspace {
     }
 
     private func configure(_ tab: DocumentTab) {
+        tab.projectRoot = project?.root
         tab.editor.tabSize = tabSize
         tab.editor.compiler = compiler
         tab.viewer.backend = compiler
@@ -152,15 +160,94 @@ final class Workspace {
         viewer.sendRequestedMarkup = { [weak agent] in agent?.sendMarkup() }
     }
 
+    // MARK: Projects
+
+    static func chooseFolder() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = String(localized: "Open Folder")
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    /// Takes the folder as this window's project; open tabs stay.
+    private func openFolder(_ url: URL) {
+        if let other = Self.all.first(where: { $0.project?.isFolder(at: url) == true }) {
+            other.window?.makeKeyAndOrderFront(nil)
+            return
+        }
+        closeProject()
+        let project = ProjectModel(root: url)
+        self.project = project
+        for tab in tabs {
+            tab.projectRoot = project.root
+        }
+        RecentFiles.shared.note(url)
+        Task { await project.rescan() }
+    }
+
+    func closeProject() {
+        guard let project else { return }
+        closedProjects.append(project)
+        self.project = nil
+        for tab in tabs {
+            tab.projectRoot = nil
+        }
+    }
+
+    /// Brings up what an entry of the project's outline stands for: opens its file,
+    /// and goes to it if it is something inside one.
+    func show(_ item: OutlineItem) {
+        if let file = item.file {
+            let url = URL(filePath: file)
+            open(url)
+            guard activeTab.isFile(at: url) else { return }
+        }
+        guard item.kind != .document else { return }
+        let tab = activeTab
+        showEditor()
+        // A tab only now made has to reach the window before it can be scrolled.
+        Task { tab.editor.jump(to: item) }
+    }
+
+    /// Opens the file a compiler report names, at its line.
+    func show(_ problem: Problem) {
+        guard let file = problem.file, let directory = activeTab.directory else { return }
+        let url = URL(filePath: file, relativeTo: directory).standardizedFileURL
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        open(url)
+        let tab = activeTab
+        guard tab.isFile(at: url), let line = problem.line else { return }
+        showEditor()
+        Task { tab.editor.jump(toLine: line) }
+    }
+
+    /// A file was written: what reads it is out of date.
+    private func filesChanged(except written: DocumentTab? = nil) {
+        for tab in tabs where tab !== written && tab.readsOtherFiles {
+            if tab.id == activeID { tab.rebuild() } else { tab.isStale = true }
+        }
+    }
+
+    private func rescanProject() {
+        guard let project else { return }
+        Task {
+            // Written by something else while the window was away.
+            if await project.rescan() { filesChanged() }
+        }
+    }
+
     // MARK: Files
 
     private static var fileTypes: [UTType] {
         [UTType(filenameExtension: "scad") ?? .plainText]
     }
 
-    /// What the user picks in the Open panel; nothing if they cancel.
+    /// What the user picks in the Open panel, files or a project folder; nothing if
+    /// they cancel.
     static func chooseFiles() -> [URL] {
         let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
         panel.allowedContentTypes = fileTypes + [.plainText]
         panel.allowsMultipleSelection = true
         return panel.runModal() == .OK ? panel.urls : []
@@ -168,6 +255,11 @@ final class Workspace {
 
     /// Shows the file, in the tab or window that already has it if one does.
     func open(_ url: URL) {
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue {
+            openFolder(url)
+            return
+        }
         for workspace in [self] + Self.all.filter({ $0 !== self }) {
             if let tab = workspace.tabs.first(where: { $0.isFile(at: url) }) {
                 workspace.select(tab)
@@ -250,12 +342,14 @@ final class Workspace {
         RecentFiles.shared.forget(path: old.path)
         RecentFiles.shared.note(now)
         follow(tab, with: agent)
+        filesChanged(except: tab)
+        rescanProject()
     }
 
     private func chooseDestination(for tab: DocumentTab, to panel: NSSavePanel) -> URL? {
         panel.allowedContentTypes = Self.fileTypes
         panel.nameFieldStringValue = tab.url?.lastPathComponent ?? "\(tab.name).scad"
-        panel.directoryURL = tab.url?.deletingLastPathComponent()
+        panel.directoryURL = tab.directory
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         // Two tabs on one file would overwrite each other.
         if let other = Self.all.flatMap(\.tabs).first(where: { $0.id != tab.id && $0.isFile(at: url) }) {
@@ -278,6 +372,8 @@ final class Workspace {
         RecentFiles.shared.note(url)
         // Saving may have given the file another identity.
         if tab.id == activeID { follow(tab, with: agent) }
+        filesChanged(except: tab)
+        rescanProject()
         return true
     }
 
@@ -324,6 +420,7 @@ final class Workspace {
     }
 
     func becameFrontmost() {
+        rescanProject()
         guard Self.all.last !== self else { return }
         Self.all.removeAll { $0 === self }
         Self.all.append(self)
@@ -331,6 +428,10 @@ final class Workspace {
 
     func windowClosed() {
         agent.stop()
+        project?.release()
+        for closed in closedProjects {
+            closed.release()
+        }
         Self.all.removeAll { $0 === self }
     }
 

@@ -35,7 +35,10 @@ final class OutlineModel {
     private var query: String { filter.trimmingCharacters(in: .whitespaces) }
 
     /// The visible entries, top to bottom. While filtering, everything found is open.
-    var rows: [Row] {
+    var rows: [Row] { rows(of: items ?? []) }
+
+    /// The same for entries kept elsewhere.
+    func rows(of all: [OutlineItem]) -> [Row] {
         var result: [Row] = []
         let searching = !query.isEmpty
         func add(_ items: [OutlineItem], depth: Int) {
@@ -45,7 +48,6 @@ final class OutlineModel {
                 if open { add(item.children, depth: depth + 1) }
             }
         }
-        let all = items ?? []
         add(searching ? all.matching(query) : all, depth: 0)
         return result
     }
@@ -55,6 +57,10 @@ final class OutlineModel {
         let path = (items ?? []).path(to: caret)
         let visible = Set(rows.map(\.id))
         return path.last { visible.contains($0.id) }?.id
+    }
+
+    func expand(_ ids: [String]) {
+        if !expanded.isSuperset(of: ids) { expanded.formUnion(ids) }
     }
 
     func toggle(_ item: OutlineItem) {

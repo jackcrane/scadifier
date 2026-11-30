@@ -69,25 +69,34 @@ actor AgentCompiler {
     }
 
     /// A quick check: the program is evaluated, but no geometry is built.
-    func evaluate(_ source: String) async throws -> CompileOutput {
-        try await run(source, defines: [], geometry: false)
+    func evaluate(_ source: String, in place: Place = Place()) async throws -> CompileOutput {
+        try await run(source, defines: [], geometry: false, in: place)
     }
 
-    func compile(_ source: String, parameters: [String: JSONValue] = [:]) async throws -> CompileOutput {
-        try await run(source, defines: try Self.defines(parameters), geometry: true)
+    func compile(
+        _ source: String,
+        parameters: [String: JSONValue] = [:],
+        in place: Place = Place()
+    ) async throws -> CompileOutput {
+        try await run(source, defines: try Self.defines(parameters), geometry: true, in: place)
     }
 
     /// The model with everything past a plane removed. OpenSCAD does the cutting,
     /// so the cut face is exact, and takes the cutter's color.
-    func section(_ source: String, axis: Int, offset: Double, keepsAbove: Bool) async throws -> CompileOutput
-    {
+    func section(
+        _ source: String,
+        axis: Int,
+        offset: Double,
+        keepsAbove: Bool,
+        in place: Place = Place()
+    ) async throws -> CompileOutput {
         let folder = try Self.scratchFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tree = folder.appending(path: "model.csg")
         let process = OpenSCADProcess(executable: executable, timeout: Self.timeout)
-        _ = try await process.run(["-o", tree.path, "-"], source: source, directory: nil)
+        _ = try await process.run(["-o", tree.path, "-"], source: source, directory: place.directory)
         guard let csg = try? String(contentsOf: tree, encoding: .utf8) else {
-            return try await compile(source)
+            return try await compile(source, in: place)
         }
         let far = 10_000.0
         var origin = [-far, -far, -far]
@@ -102,11 +111,16 @@ actor AgentCompiler {
                 color([1, 0.45, 0]) translate(\(origin)) cube(\(size));
             }
             """
-        return try await run(program, defines: [], geometry: true)
+        return try await run(program, defines: [], geometry: true, in: place)
     }
 
-    private func run(_ source: String, defines: [String], geometry: Bool) async throws -> CompileOutput {
-        if let reason = Self.forbiddenReference(in: source) {
+    private func run(
+        _ source: String,
+        defines: [String],
+        geometry: Bool,
+        in place: Place
+    ) async throws -> CompileOutput {
+        if let reason = Self.forbiddenReference(in: source, from: place) {
             return CompileOutput(issues: [
                 CompileIssue(severity: .error, message: reason, kind: "other")
             ])
@@ -114,14 +128,16 @@ actor AgentCompiler {
         let key =
             SHA256.hash(data: Data((source + "\u{0}" + defines.joined(separator: "\u{0}")).utf8))
             .description + (geometry ? "g" : "e")
-        if let cached = cache[key] { return cached }
+        // What reads other files may differ though its own text does not.
+        let isRepeatable = place.directory == nil || !source.contains(/\b(include|use|import|surface)\b/)
+        if isRepeatable, let cached = cache[key] { return cached }
 
         let folder = try Self.scratchFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let output = folder.appending(path: geometry ? "model.off" : "model.csg")
         let started = ContinuousClock.now
         let outcome = try await OpenSCADProcess(executable: executable, timeout: Self.timeout)
-            .run(["-o", output.path] + defines + ["-"], source: source, directory: nil)
+            .run(["-o", output.path] + defines + ["-"], source: source, directory: place.directory)
 
         var result = CompileOutput()
         result.issues = OpenSCADOutputParser.parse(outcome.log).map(CompileIssue.classify)
@@ -157,12 +173,12 @@ actor AgentCompiler {
             fail("OpenSCAD failed with status \(outcome.status).", "other")
         }
         if cache.count > 20 { cache = [:] }
-        cache[key] = result
+        if isRepeatable { cache[key] = result }
         return result
     }
 
     /// Why a program may not be run: it reads a file from outside the project.
-    nonisolated static func forbiddenReference(in source: String) -> String? {
+    nonisolated static func forbiddenReference(in source: String, from place: Place = Place()) -> String? {
         // Comments do not count.
         let code = source.replacing(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/, with: " ")
         var paths = code.matches(of: /\b(?:include|use)\s*<([^>]*)>/).map { String($0.1) }
@@ -175,9 +191,23 @@ actor AgentCompiler {
             paths.append(String(argument.dropFirst().dropLast()))
         }
         let outside = paths.first {
-            $0.hasPrefix("/") || $0.hasPrefix("~") || $0.split(separator: "/").contains("..")
+            $0.hasPrefix("/") || $0.hasPrefix("~")
+                || $0.split(separator: "/").contains("..") && !place.holds($0)
         }
         return outside.map { "Refused: “\($0)” is outside the project and the library path." }
+    }
+
+    /// Where a program is run from, and the project folder it belongs to.
+    nonisolated struct Place: Sendable {
+        var directory: URL?
+        var root: URL?
+
+        /// Whether a relative path written there stays inside the project.
+        func holds(_ path: String) -> Bool {
+            guard let directory, let root else { return false }
+            let target = directory.appending(path: path).standardizedFileURL.path
+            return target.hasPrefix(root.standardizedFileURL.path + "/")
+        }
     }
 
     /// `-D name=value` arguments for parameter overrides.

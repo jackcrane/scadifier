@@ -90,6 +90,7 @@ final class WallThicknessModel {
     /// each result as it is ready.
     func run(
         source: String,
+        directory: URL? = nil,
         backend: (any ModelBackend)? = CompilerAccess.backend(),
         levels: [Int] = ThicknessGrid.levels,
         interval: Duration = .milliseconds(500)
@@ -103,7 +104,7 @@ final class WallThicknessModel {
         defer { refinement = nil }
         do {
             if grid == nil { state = .rendering }
-            let model = try await backend.render(source: source, directory: nil)
+            let model = try await backend.render(source: source, directory: directory)
             if model.isFlat {
                 state = .failed(String(localized: "2D shapes have no wall thickness."))
                 return

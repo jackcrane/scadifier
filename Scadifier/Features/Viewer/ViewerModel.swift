@@ -83,6 +83,10 @@ final class ViewerModel {
             }
         }
     }
+    /// Where relative paths in the program start; `nil` for nowhere.
+    @ObservationIgnored var directory: URL? {
+        didSet { if directory != oldValue { invalidate() } }
+    }
     /// Reads the current text. Asked only when a render starts.
     @ObservationIgnored var source: () -> String = { "" }
     /// Marks up the text on its way to the renderer.
@@ -114,6 +118,12 @@ final class ViewerModel {
         start(after: debounce)
     }
 
+    /// The text may be the same, but what it reads is not.
+    func invalidate() {
+        renderedSource = nil
+        sourceChanged()
+    }
+
     /// Renders now, even if nothing changed.
     func render() {
         guard backend != nil else { return }
@@ -124,6 +134,7 @@ final class ViewerModel {
     }
 
     private func start(after delay: Duration) {
+        let directory = directory
         task = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self, let backend = self.backend else { return }
@@ -134,7 +145,7 @@ final class ViewerModel {
             }
             self.state = .rendering
             do {
-                let model = try await backend.render(source: source, directory: nil)
+                let model = try await backend.render(source: source, directory: directory)
                 guard !Task.isCancelled else { return }
                 self.renderedSource = source
                 self.model = model

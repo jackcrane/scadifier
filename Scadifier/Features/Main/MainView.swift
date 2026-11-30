@@ -21,6 +21,7 @@ struct MainView: View {
                 outline: tab.editor.outline,
                 editor: tab.editor,
                 agent: workspace.agent,
+                workspace: workspace,
                 showEditor: workspace.showEditor
             )
             // Wide enough to hold a conversation.
@@ -74,6 +75,12 @@ struct MainView: View {
             // Not for one already answered, seen again on coming back to its file.
             guard tab.editor.status.isRevealPending else { return }
             sidebarTab = .logs
+            columnVisibility = .all
+        }
+        // A folder just opened is looked at first.
+        .onChange(of: workspace.project?.root) {
+            guard workspace.project != nil else { return }
+            sidebarTab = .outline
             columnVisibility = .all
         }
         .onChange(of: tabSize, initial: true) {

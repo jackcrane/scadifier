@@ -22,6 +22,11 @@ struct FileCommands: Commands {
                 }
             }
             .keyboardShortcut("o")
+            Button("Open Folder…") {
+                if let url = Workspace.chooseFolder() { inWindow { $0.open(url) } }
+            }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("Close Folder") { workspace?.closeProject() }
             OpenRecentMenu { entry in inWindow { $0.open(recent: entry) } }
         }
         CommandGroup(replacing: .saveItem) {

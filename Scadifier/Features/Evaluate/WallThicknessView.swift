@@ -6,11 +6,14 @@ nonisolated struct WallThicknessRequest: Codable, Hashable {
     var id = UUID()
     /// The program as it was when the analysis was asked for.
     var source: String
+    /// Where relative paths in the source start.
+    var directory: URL?
 }
 
 /// Content of a wall thickness analysis window: the model in thickness colors and the section tools.
 struct WallThicknessView: View {
     let source: String
+    var directory: URL?
     @State private var model = WallThicknessModel()
     @State private var showsDetails = false
     @State private var isOverControls = false
@@ -23,7 +26,7 @@ struct WallThicknessView: View {
         }
         .frame(minWidth: 600, minHeight: 400)
         .navigationTitle("Check Wall Thickness")
-        .task { await model.run(source: source) }
+        .task { await model.run(source: source, directory: directory) }
         // For the Viewport menu's shortcuts, once there is something to look at.
         .focusedSceneValue(\.viewport, model.grid == nil ? nil : model.view)
     }
@@ -334,7 +337,7 @@ struct WallThicknessWindow: Scene {
     var body: some Scene {
         WindowGroup("Check Wall Thickness", id: Self.id, for: WallThicknessRequest.self) { $request in
             if let request {
-                WallThicknessView(source: request.source)
+                WallThicknessView(source: request.source, directory: request.directory)
                     .appliesAppAppearance()
             }
         }

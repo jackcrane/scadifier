@@ -14,6 +14,12 @@ final class DocumentTab: Identifiable {
     /// Which "Untitled" this is.
     let untitledNumber: Int
 
+    /// The window's project folder, from which an unsaved file's paths start.
+    @ObservationIgnored var projectRoot: URL? {
+        didSet { updateDirectory() }
+    }
+    /// Something it reads was written while it was out of sight.
+    @ObservationIgnored var isStale = false
     @ObservationIgnored private let initialText: String
     @ObservationIgnored private var savedText: String
     /// When the file was last changed, as of the last read or write.
@@ -29,6 +35,8 @@ final class DocumentTab: Identifiable {
             self?.viewer.sourceChanged()
         }
         editor.onHighlightChange = { [weak self] in self?.viewer.sourceChanged() }
+        editor.directory = directory
+        editor.rootDirectory = projectRoot
         return editor
     }()
 
@@ -36,6 +44,7 @@ final class DocumentTab: Identifiable {
         let viewer = ViewerModel()
         viewer.source = { [weak self] in self?.editor.text ?? "" }
         viewer.highlight = { [weak self] in self?.editor.addingHighlights(to: $0) ?? $0 }
+        viewer.directory = directory
         return viewer
     }()
 
@@ -69,6 +78,27 @@ final class DocumentTab: Identifiable {
         if let url { return url.lastPathComponent }
         return untitledNumber > 1
             ? String(localized: "Untitled \(untitledNumber)") : String(localized: "Untitled")
+    }
+
+    /// Where `include`, `use` and `import` paths in the text start.
+    var directory: URL? { url?.deletingLastPathComponent() ?? projectRoot }
+
+    /// Whether what it builds can change without its own text changing.
+    var readsOtherFiles: Bool {
+        editor.text.contains(/\b(include|use)\s*<|\b(import|surface)\s*\(/)
+    }
+
+    /// Checks and renders again, for a change in a file it reads.
+    func rebuild() {
+        isStale = false
+        editor.recheck()
+        viewer.invalidate()
+    }
+
+    private func updateDirectory() {
+        editor.directory = directory
+        editor.rootDirectory = projectRoot
+        viewer.directory = directory
     }
 
     /// Untitled and untouched, so an opened file may take its place.
@@ -106,6 +136,7 @@ final class DocumentTab: Identifiable {
         savedText = text
         savedDate = Self.modificationDate(of: destination)
         isEdited = false
+        updateDirectory()
     }
 
     /// Saves under another name and does away with the old one. It stays the same
@@ -137,6 +168,7 @@ final class DocumentTab: Identifiable {
         savedText = text
         savedDate = Self.modificationDate(of: destination)
         isEdited = false
+        updateDirectory()
         // Last, so that there is never no copy. The old permission is needed for it.
         defer {
             release()
