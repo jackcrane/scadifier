@@ -12,11 +12,17 @@ struct ScadifierApp: App {
     }
 
     var body: some Scene {
+        // First, so that it is what a launch or a click on the Dock icon brings up.
+        WelcomeScene()
+
         WindowGroup(id: Workspace.windowID) {
             MainView()
                 .appliesAppAppearance()
         }
         .defaultSize(width: 1000, height: 650)
+        // Only when something is chosen to work on, and not as left at the last quit.
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
         .commands {
             FileCommands()
             AppCommands()

@@ -8,6 +8,7 @@ struct MainView: View {
     // Each window remembers its own tab.
     @SceneStorage("sidebarTab") private var sidebarTab = SidebarTab.outline
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openSettings) private var openSettings
     @AppStorage(PreferenceKey.compilerPath) private var compilerPath = ""
     @AppStorage(PreferenceKey.tabSize) private var tabSize = TabSize.standard
@@ -59,6 +60,8 @@ struct MainView: View {
         .focusedSceneValue(\.viewport, workspace.hasOpenFile ? tab.viewer.view : nil)
         .focusedSceneValue(\.commandPalette, palette)
         .onAppear {
+            // Something is being worked on, however it was reached.
+            dismissWindow(id: WelcomeScene.id)
             palette.commands = {
                 CommandCatalog(
                     workspace: workspace,

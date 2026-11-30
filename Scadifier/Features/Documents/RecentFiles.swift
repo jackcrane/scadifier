@@ -13,7 +13,7 @@ final class RecentFiles {
     }
 
     static let shared = RecentFiles()
-    static let limit = 10
+    static let limit = 20
 
     private(set) var entries: [Entry]
     @ObservationIgnored private let defaults: UserDefaults

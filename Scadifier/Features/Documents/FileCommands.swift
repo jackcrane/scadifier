@@ -11,6 +11,9 @@ struct FileCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("New") { inWindow { $0.newDocument() } }
                 .keyboardShortcut("n")
+            Button("New Project…") {
+                if let folder = Workspace.chooseNewProject() { inWindow { $0.openNewProject(folder) } }
+            }
             Button("New Window") { openWindow(id: Workspace.windowID) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             Divider()
@@ -60,15 +63,8 @@ struct FileCommands: Commands {
         }
     }
 
-    /// Runs `action` on the frontmost window, making one first if there is none.
     private func inWindow(_ action: @escaping (Workspace) -> Void) {
-        if let workspace {
-            workspace.window?.makeKeyAndOrderFront(nil)
-            action(workspace)
-        } else {
-            Workspace.pending.append(action)
-            openWindow(id: Workspace.windowID)
-        }
+        Workspace.inWindow(openWindow, action)
     }
 }
 

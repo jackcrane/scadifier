@@ -1,4 +1,4 @@
-/// Shown in the first tab of a new window.
+/// A small model for previews and tests.
 enum SampleDocument {
     static let text = """
         $fn = 32;

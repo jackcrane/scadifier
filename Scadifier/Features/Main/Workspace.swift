@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// What one window works on: its open files, and one assistant that follows
@@ -11,8 +12,8 @@ final class Workspace {
     /// Never empty: with no file open it holds a blank one that is not shown, so
     /// that there is always an editor behind the window.
     private(set) var tabs: [DocumentTab]
-    /// `false` once the last tab is closed.
-    private(set) var hasOpenFile = true
+    /// `false` in a new window, and once the last tab is closed.
+    private(set) var hasOpenFile = false
     private var activeID: UUID
     /// Which panes the window shows. A new window starts as the last one was set.
     var layout =
@@ -47,9 +48,11 @@ final class Workspace {
     static var key: Workspace? { all.first { $0.window != nil && $0.window === NSApp.keyWindow } }
 
     init() {
-        let first = DocumentTab(text: Workspace.initialText())
+        let profiling = Workspace.profilingText()
+        let first = DocumentTab(text: profiling ?? "")
         tabs = [first]
         activeID = first.id
+        hasOpenFile = profiling != nil
     }
 
     var activeTab: DocumentTab { tabs.first { $0.id == activeID } ?? tabs[0] }
@@ -168,7 +171,49 @@ final class Workspace {
         viewer.sendRequestedMarkup = { [weak agent] in agent?.sendMarkup() }
     }
 
+    /// Runs `action` on the frontmost window, making one first if there is none.
+    static func inWindow(_ openWindow: OpenWindowAction, _ action: @escaping (Workspace) -> Void) {
+        if let frontmost {
+            frontmost.window?.makeKeyAndOrderFront(nil)
+            action(frontmost)
+        } else {
+            pending.append(action)
+            openWindow(id: windowID)
+        }
+    }
+
     // MARK: Projects
+
+    private static let newProjectText = "cube(10);\n"
+
+    /// Asks where a new project is to go and makes its folder; `nil` if the user
+    /// cancels or it cannot be made.
+    static func chooseNewProject() -> URL? {
+        let panel = NSSavePanel()
+        panel.title = String(localized: "New Project")
+        panel.nameFieldLabel = String(localized: "Project Name:")
+        panel.nameFieldStringValue = String(localized: "Untitled Project")
+        panel.prompt = String(localized: "Create")
+        guard panel.runModal() == .OK, let folder = panel.url else { return nil }
+        do {
+            // Never into, or over, something already there.
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            try Data(newProjectText.utf8).write(
+                to: folder.appending(path: "main.scad"),
+                options: .withoutOverwriting
+            )
+        } catch {
+            report(error)
+            return nil
+        }
+        return folder
+    }
+
+    /// Opens a project just made, with its first file in front.
+    func openNewProject(_ folder: URL) {
+        open(folder)
+        open(folder.appending(path: "main.scad"))
+    }
 
     static func chooseFolder() -> URL? {
         let panel = NSOpenPanel()
@@ -455,7 +500,7 @@ final class Workspace {
         Self.all.removeAll { $0 === self }
     }
 
-    private static func initialText() -> String {
+    private static func profilingText() -> String? {
         #if DEBUG
             // Lets a large file be loaded for profiling: SCADIFIER_OPEN=generate:5000
             if let request = ProcessInfo.processInfo.environment["SCADIFIER_OPEN"],
@@ -478,6 +523,6 @@ final class Workspace {
                 }.joined()
             }
         #endif
-        return SampleDocument.text
+        return nil
     }
 }

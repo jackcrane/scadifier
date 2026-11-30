@@ -87,6 +87,12 @@ struct CommandCatalog {
             command("file.open", "Open…", "File", shortcut: "⌘O") {
                 for url in Workspace.chooseFiles() { workspace.open(url) }
             },
+            command("file.newProject", "New Project…", "File", keywords: "folder create") {
+                if let folder = Workspace.chooseNewProject() { workspace.openNewProject(folder) }
+            },
+            command("file.welcome", "Show Welcome Window", "File", keywords: "recent start") {
+                openWindow(id: WelcomeScene.id)
+            },
             command("file.openFolder", "Open Folder…", "File", keywords: "project", shortcut: "⇧⌘O") {
                 if let url = Workspace.chooseFolder() { workspace.open(url) }
             },

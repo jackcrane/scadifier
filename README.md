@@ -45,6 +45,10 @@ commands belong in `Features/CommandPalette/CommandCatalog.swift` too.
 
 ## Files
 
+The app opens on a welcome window: New File, New Project and Open on one side,
+recent files and projects on the other. New Project makes a folder holding a
+`main.scad`.
+
 Each window holds several `.scad` files, as tabs in the title bar. The File menu
 has New (⌘N), New Window (⇧⌘N), Open (⌘O), Open Recent, Close (⌘W), Save (⌘S)
 and Save As (⇧⌘S); ⌃Tab moves between tabs. Closing the last tab leaves the window
