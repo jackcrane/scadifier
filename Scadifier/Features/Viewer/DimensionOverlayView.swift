@@ -14,8 +14,9 @@ final class DimensionOverlayView: NSView {
     private var task: Task<Void, Never>?
     /// Set when what is shown no longer matches the view.
     private var isStale = false
-    /// The corner the view's own controls take up.
-    private static let controls = CGSize(width: 130, height: 36)
+    /// The corner the view's own controls take up: the row, and the column under it.
+    private static let controlRow = CGSize(width: 130, height: 36)
+    private static let controlColumn = CGSize(width: 36, height: 106)
 
     init(theme: ViewerTheme) {
         self.theme = theme
@@ -92,12 +93,9 @@ final class DimensionOverlayView: NSView {
     private func layOut() async {
         let size = bounds.size
         let camera = camera
-        let reserved = CGRect(
-            x: size.width - Self.controls.width,
-            y: 0,
-            width: Self.controls.width,
-            height: Self.controls.height
-        )
+        let reserved = [Self.controlRow, Self.controlColumn].map {
+            CGRect(x: size.width - $0.width, y: 0, width: $0.width, height: $0.height)
+        }
         let measured: ModelDimensions
         if let dimensions {
             measured = dimensions
@@ -128,14 +126,14 @@ final class DimensionOverlayView: NSView {
         _ dimensions: ModelDimensions,
         camera: OrbitCamera,
         size: CGSize,
-        reserved: CGRect,
+        reserved: [CGRect],
         previous: [DimensionLayout.Annotation]
     ) async -> [DimensionLayout.Annotation] {
         DimensionLayout.annotations(
             for: dimensions,
             camera: camera,
             size: size,
-            reserved: [reserved],
+            reserved: reserved,
             previous: previous
         )
     }

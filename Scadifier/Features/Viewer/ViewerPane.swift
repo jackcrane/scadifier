@@ -21,7 +21,13 @@ struct ViewerPane: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .overlay(alignment: .topTrailing) { controls }
+            .overlay(alignment: .topTrailing) {
+                VStack(alignment: .trailing, spacing: 6) {
+                    controls
+                    viewToggles
+                }
+                .padding(6)
+            }
             .overlay(alignment: .bottom) {
                 if viewer.isMarkingUp { markupHint }
             }
@@ -36,21 +42,8 @@ struct ViewerPane: View {
                 viewer.zoomToFit()
             }
             .disabled(viewer.isMarkingUp)
-            Button {
-                // Only Done sends: the pencil just puts the pen away.
-                viewer.isMarkingUp.toggle()
-            } label: {
-                Image(systemName: "pencil.tip")
-                    .frame(width: 20, height: 18)
-                    .foregroundStyle(viewer.isMarkingUp ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                    .background {
-                        if viewer.isMarkingUp { RoundedRectangle(cornerRadius: 4).fill(Color.accentColor) }
-                    }
-            }
-            .buttonStyle(.borderless)
-            .help("Mark up the model")
-            .accessibilityLabel("Mark up the model")
-            .accessibilityAddTraits(viewer.isMarkingUp ? .isSelected : [])
+            // Only Done sends: the pencil just puts the pen away.
+            toggle("Mark up the model", "pencil.tip", isOn: $viewer.isMarkingUp)
             menu("Render style", "square.3.layers.3d") {
                 Picker("Render Style", selection: $viewer.style) {
                     ForEach(RenderStyle.allCases) { style in
@@ -66,10 +59,6 @@ struct ViewerPane: View {
                         .keyboardShortcut(preset.shortcut)
                 }
                 Divider()
-                Toggle("Orthographic", isOn: $viewer.isOrthographic)
-                Toggle("Grid and Axes", isOn: $viewer.showsGrid)
-                Toggle("Dimensions", isOn: $viewer.showsDimensions)
-                Divider()
                 Toggle("Render Automatically", isOn: $viewer.rendersAutomatically)
             }
             .disabled(viewer.isMarkingUp)
@@ -77,7 +66,23 @@ struct ViewerPane: View {
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-        .padding(6)
+    }
+
+    private var viewToggles: some View {
+        VStack(spacing: 2) {
+            toggle("Orthographic", "trapezoid.and.line.horizontal", isOn: $viewer.isOrthographic)
+            toggle("Grid and Axes", gridSymbol, isOn: $viewer.showsGrid)
+            toggle("Dimensions", "base.unit", isOn: $viewer.showsDimensions)
+        }
+        .disabled(viewer.isMarkingUp)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    /// `graph.3d` arrived with macOS 26.
+    private var gridSymbol: String {
+        if #available(macOS 26, *) { "graph.3d" } else { "move.3d" }
     }
 
     private var markupHint: some View {
@@ -113,10 +118,27 @@ struct ViewerPane: View {
         .accessibilityLabel(title)
     }
 
+    /// A button that stays lit while what it switches is on.
+    private func toggle(_ title: String, _ symbol: String, isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Image(systemName: symbol)
+                .frame(width: 20, height: 20)
+                .background {
+                    if isOn.wrappedValue { RoundedRectangle(cornerRadius: 4).fill(.primary.opacity(0.15)) }
+                }
+        }
+        .buttonStyle(.borderless)
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
+    }
+
     private func button(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(width: 20, height: 18)
+                .frame(width: 20, height: 20)
         }
         .buttonStyle(.borderless)
         .help(title)
