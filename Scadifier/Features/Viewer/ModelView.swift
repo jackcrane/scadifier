@@ -20,8 +20,13 @@ final class ModelView: MTKView, MTKViewDelegate {
             needsDisplay = true
             dimensionOverlay.look(through: camera)
             reportHover()
+            onCameraChange?(camera)
         }
     }
+    /// Told as the camera moves, for a view that is to move with this one.
+    var onCameraChange: ((OrbitCamera) -> Void)?
+    /// Off for a view whose framing is decided for it.
+    var fitsFirstModel = true
     /// Calls out the model's sizes over it.
     var showsDimensions: Bool {
         get { !dimensionOverlay.isHidden }
@@ -118,7 +123,7 @@ final class ModelView: MTKView, MTKViewDelegate {
         if !strokes.isEmpty, mesh != renderer.mesh { strokes = [] }
         renderer.show(mesh, thickness: thickness)
         dimensionOverlay.show(mesh, isFlat: isFlat)
-        if needsFit, !mesh.isEmpty, bounds.height > 0 {
+        if needsFit, fitsFirstModel, !mesh.isEmpty, bounds.height > 0 {
             fit()
             needsFit = false
         }
@@ -137,6 +142,17 @@ final class ModelView: MTKView, MTKViewDelegate {
         guard !isMarkingUp else { return }
         flight?.cancel()
         fit(&camera)
+    }
+
+    /// Frames a box, which need not be what this view shows.
+    func frame(minimum: SIMD3<Float>, maximum: SIMD3<Float>) {
+        flight?.cancel()
+        camera.fit(
+            center: (minimum + maximum) / 2,
+            radius: max(simd_distance(minimum, maximum) / 2, 0.001),
+            // Square until the view has been given a size.
+            aspect: bounds.width > 0 && bounds.height > 0 ? Float(bounds.width / bounds.height) : 1
+        )
     }
 
     private func fit(_ camera: inout OrbitCamera) {
@@ -203,7 +219,7 @@ final class ModelView: MTKView, MTKViewDelegate {
     override func layout() {
         super.layout()
         // A model can arrive before the view has a size.
-        if needsFit, !mesh.isEmpty, bounds.height > 0 {
+        if needsFit, fitsFirstModel, !mesh.isEmpty, bounds.height > 0 {
             fit()
             needsFit = false
         }

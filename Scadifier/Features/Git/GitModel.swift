@@ -17,10 +17,16 @@ final class GitModel {
     let repository: GitRepository
     private(set) var state = State.loading
     private(set) var isBusy = false
+    /// Goes up with every reading, as files may differ with the state unchanged.
+    private(set) var generation = 0
     /// The commit message being written.
     var message = ""
-    /// Changed files the next commit is to leave out.
-    var excluded: Set<String> = []
+    /// The message put there for a merge, to be taken away again after it.
+    @ObservationIgnored private var suggestion: String?
+    /// Every file the merge under way has had a conflict in, settled or not.
+    private(set) var conflictFiles: [String] = []
+    /// Choices made in a conflicted file but not yet saved, by its path.
+    var drafts: [String: GitConflictDraft] = [:]
 
     @ObservationIgnored private var last: Task<Void, Never>?
     @ObservationIgnored private var waiting = 0
@@ -32,18 +38,6 @@ final class GitModel {
 
     var snapshot: GitSnapshot? {
         if case .ready(let snapshot) = state { snapshot } else { nil }
-    }
-
-    /// Whether the next commit takes the changes at `path`.
-    subscript(includes path: String) -> Bool {
-        get { !excluded.contains(path) }
-        set {
-            if newValue {
-                excluded.remove(path)
-            } else {
-                excluded.insert(path)
-            }
-        }
     }
 
     /// Reads the repository again. A later call's answer wins over an earlier one's.
@@ -62,9 +56,40 @@ final class GitModel {
                 read = .failed(error.localizedDescription)
             }
         }
-        guard this == reading, read != state else { return }
+        guard this == reading else { return }
+        generation += 1
+        guard read != state else { return }
         state = read
-        if let snapshot { excluded.formIntersection(snapshot.changes.map(\.path)) }
+        if let snapshot {
+            follow(snapshot)
+        }
+    }
+
+    private func follow(_ snapshot: GitSnapshot) {
+        guard case .merge(let source) = snapshot.operation else {
+            if message == suggestion { message = "" }
+            suggestion = nil
+            conflictFiles = []
+            drafts = [:]
+            return
+        }
+        if suggestion == nil {
+            let proposed = "Merge \(source)"
+            suggestion = proposed
+            if message.isEmpty { message = proposed }
+        }
+        for change in snapshot.conflicts where !conflictFiles.contains(change.path) {
+            conflictFiles.append(change.path)
+        }
+    }
+
+    /// Fetches in the background, so that commits waiting on the remote are known of.
+    /// A failure says nothing: Fetch reports it when asked for.
+    func fetchQuietly() async {
+        guard !isBusy, snapshot?.remote != nil else { return }
+        // Not through `perform`: a slow server is not to hold up a commit.
+        try? await repository.fetch(quietly: true)
+        await refresh()
     }
 
     /// Does something to the repository, after whatever is already being done to it,

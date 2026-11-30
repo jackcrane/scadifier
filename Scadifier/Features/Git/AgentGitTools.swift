@@ -102,7 +102,7 @@ struct AgentGitTools {
             "branch": snapshot.branch.map(JSONValue.string) ?? "(detached HEAD)",
             "branches": .array(snapshot.localBranches.map { .string($0.name) }),
             "remote_branches": .array(snapshot.remoteBranches.map { .string($0.name) }),
-            "remotes": .array(snapshot.remotes.map { ["name": .string($0.name), "url": .string($0.url)] }),
+            "remote": snapshot.remote.map { .string($0.url) } ?? "(none)",
             "changes": .array(
                 snapshot.changes.prefix(200).map { change in
                     var value: [String: JSONValue] = [
@@ -287,23 +287,21 @@ struct AgentGitTools {
 
     private func remote(_ input: JSONValue) async throws -> Result {
         let action = try string(input, "action")
-        let name = try string(input, "name")
         switch action {
         case "add", "set_url":
             let url = try string(input, "url")
             guard
                 git.confirm(
-                    String(localized: "Let the assistant point “\(name)” at this address?"),
+                    String(localized: "Let the assistant point the remote at this address?"),
                     url,
                     button: String(localized: "Allow")
                 )
             else { throw Refusal(message: "The user declined.") }
             try await model.perform {
-                action == "add"
-                    ? try await $0.addRemote(name, url: url) : try await $0.setRemote(name, url: url)
+                action == "add" ? try await $0.addRemote(url: url) : try await $0.setRemote(url: url)
             }
         case "remove":
-            try await model.perform { try await $0.removeRemote(name) }
+            try await model.perform { try await $0.removeRemote() }
         default:
             throw Refusal(message: "`action` must be add, set_url or remove.")
         }
@@ -311,26 +309,23 @@ struct AgentGitTools {
     }
 
     private func sync(_ input: JSONValue) async throws -> Result {
-        let action = try string(input, "action")
-        let name = input["remote"]?.stringValue
-        switch action {
+        switch try string(input, "action") {
         case "fetch":
-            try await model.perform { try await $0.fetch(name) }
+            try await model.perform { try await $0.fetch() }
             return try await answer(["result": "fetched"])
         case "pull":
             try requireSaved()
-            return try await merged(try await model.perform { try await $0.pull(name) })
+            return try await merged(try await model.perform { try await $0.pull() })
         case "push":
             let current = try await snapshot()
-            let target = name ?? current.defaultRemote?.name ?? ""
             guard
                 git.confirm(
-                    String(localized: "Let the assistant push to “\(target)”?"),
-                    String(localized: "This sends the branch “\(current.branch ?? "")” to the server."),
+                    String(localized: "Let the assistant push?"),
+                    String(localized: "This sends the branch “\(current.branch ?? "")” to the remote."),
                     button: String(localized: "Push")
                 )
             else { throw Refusal(message: "The user declined to push.") }
-            try await model.perform { try await $0.push(name) }
+            try await model.perform { try await $0.push() }
             return try await answer(["result": "pushed"])
         default:
             throw Refusal(message: "`action` must be fetch, pull or push.")

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The repository in one folder, and what the app does with it. Only a folder with
-/// a `.git` of its own counts: the sandbox does not reach one further up.
+/// a `.git` of its own counts.
 nonisolated struct GitRepository: Sendable {
     enum MergeResult: Sendable, Equatable {
         case upToDate
@@ -19,8 +19,11 @@ nonisolated struct GitRepository: Sendable {
         case delete
     }
 
+    /// What a repository starts on. It stays by that name, and stays.
     static let defaultBranch = "main"
+    static let remoteName = "remote"
     private static let commitLimit = 100
+    private static let graphLimit = 500
 
     let root: URL
 
@@ -30,13 +33,19 @@ nonisolated struct GitRepository: Sendable {
 
     // MARK: Running
 
-    /// Settings that hold whatever the repository's own say. A folder from someone
-    /// else is not to run programs of its choosing.
-    private static let fixed = [
-        "core.hooksPath=/dev/null", "core.fsmonitor=false", "core.quotePath=false",
-        "init.defaultBranch=\(defaultBranch)", "commit.gpgSign=false", "tag.gpgSign=false",
-        "credential.helper=",
-    ]
+    /// Settings that hold whatever the user's and the repository's say. Hooks are
+    /// not run: a folder from someone else is not to run programs of its choosing.
+    private static var fixed: [String] {
+        var settings = [
+            "core.hooksPath=/dev/null", "core.fsmonitor=false", "core.quotePath=false",
+            "init.defaultBranch=\(defaultBranch)",
+        ]
+        // There is nothing to sign with where there is no git of the user's own.
+        if GitInstallation.current?.isBundled == true {
+            settings += ["commit.gpgSign=false", "tag.gpgSign=false"]
+        }
+        return settings
+    }
 
     private func execute(
         _ arguments: [String],
@@ -107,8 +116,14 @@ nonisolated struct GitRepository: Sendable {
         )
         // Fails, rightly, before the first commit.
         snapshot.commits = (try? await log(limit: Self.commitLimit)) ?? []
+        snapshot.graph = GitGraph((try? await graph()) ?? [])
         snapshot.remotes = GitSnapshot.remotes(from: try await git(["remote", "-v"]))
         snapshot.operation = operation()
+        // A branch not yet on the remote has no count of its own.
+        if snapshot.upstream == nil, !snapshot.remotes.isEmpty, !snapshot.commits.isEmpty {
+            let count = try? await git(["rev-list", "--count", "HEAD", "--not", "--remotes", "--"])
+            snapshot.ahead = count.flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
+        }
         return snapshot
     }
 
@@ -122,6 +137,10 @@ nonisolated struct GitRepository: Sendable {
             let message =
                 (try? String(contentsOf: folder.appending(path: "MERGE_MSG"), encoding: .utf8)) ?? ""
             let first = message.prefix { $0 != "\n" }
+            // A pull merges a branch of the same name as the one it goes into.
+            if first.contains("' of ") || first.contains("remote-tracking") {
+                return .merge(source: Self.remoteName)
+            }
             let quoted = first.split(separator: "'", omittingEmptySubsequences: false)
             return .merge(source: quoted.count > 2 ? String(quoted[1]) : String(first))
         }
@@ -132,11 +151,71 @@ nonisolated struct GitRepository: Sendable {
     }
 
     func log(limit: Int, revision: String? = nil, path: String? = nil) async throws -> [GitSnapshot.Commit] {
-        var arguments = ["log", "-n", "\(limit)", "--format=\(GitSnapshot.logFormat)"]
+        var arguments = ["log", "-n", "\(limit)", "--decorate=full", "--format=\(GitSnapshot.logFormat)"]
         if let revision { arguments.append(try checked(argument: revision)) }
         arguments.append("--")
         if let path { arguments.append(path) }
         return GitSnapshot.commits(from: try await git(arguments))
+    }
+
+    /// Every branch's and tag's commits, children before parents.
+    private func graph() async throws -> [GitSnapshot.Commit] {
+        GitSnapshot.commits(
+            from: try await git([
+                "log", "-n", "\(Self.graphLimit)", "--date-order", "--decorate=full",
+                "--format=\(GitSnapshot.logFormat)", "--branches", "--remotes", "--tags", "HEAD", "--",
+            ])
+        )
+    }
+
+    /// For diffs read by the app, whatever the repository would have them look like.
+    private static let patchOptions = [
+        "--no-ext-diff", "--no-textconv", "--no-color", "-M", "--src-prefix=a/", "--dst-prefix=b/",
+    ]
+
+    /// What has changed in the files since the last commit.
+    func patch(of changes: [GitSnapshot.Change]) async throws -> GitPatch {
+        let hasCommits = await succeeds(["rev-parse", "--verify", "-q", "HEAD"])
+        // Files git does not know yet are compared with nothing.
+        let isNew = { (change: GitSnapshot.Change) in change.kind == .untracked || !hasCommits }
+        var patch = GitPatch()
+        let tracked = changes.filter { !isNew($0) }
+        if !tracked.isEmpty {
+            let paths = tracked.flatMap { [$0.path] + ($0.original.map { [$0] } ?? []) }
+            let text = try await git(["diff"] + Self.patchOptions + ["HEAD", "--"] + paths)
+            patch.files = GitPatch(text).files
+        }
+        for change in changes where isNew(change) {
+            // Exits with one when there is a difference, which there always is.
+            let outcome = try await execute(
+                ["diff", "--no-index"] + Self.patchOptions + ["--", "/dev/null", change.path]
+            )
+            guard outcome.status <= 1 else { throw GitFailure.message(outcome.message) }
+            var files = GitPatch(outcome.output).files
+            // An empty file has no difference to print.
+            if files.isEmpty { files = [GitPatch.File(path: change.path, isNew: true)] }
+            patch.files += files
+        }
+        patch.files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        return patch
+    }
+
+    /// What a commit changed, from its first parent if it has several.
+    func patch(ofCommit revision: String) async throws -> GitPatch {
+        let revision = try checked(argument: revision)
+        return GitPatch(
+            try await git(
+                ["show", "-p", "--diff-merges=first-parent", "--format="] + Self.patchOptions + [
+                    revision, "--",
+                ]
+            )
+        )
+    }
+
+    /// A commit's whole message.
+    func message(of revision: String) async throws -> String {
+        try await git(["show", "-s", "--format=%B", try checked(argument: revision), "--"])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Changes not yet committed, or between two revisions, or from one to now.
@@ -158,11 +237,23 @@ nonisolated struct GitRepository: Sendable {
         await succeeds(["cat-file", "-e", "\(revision):./\(path)"])
     }
 
+    /// Writes out a commit's files, leaving the repository and its index alone.
+    func export(_ revision: String, to copy: GitTreeCopy) async throws {
+        let environment = ["GIT_INDEX_FILE": copy.scratch.appending(path: "index").path]
+        try await git(["read-tree", try checked(argument: revision)], environment: environment)
+        try await git(
+            ["checkout-index", "--all", "--force", "--prefix=\(copy.root.path)/"],
+            environment: environment
+        )
+    }
+
     // MARK: Committing
 
     func initialize() async throws {
         guard !exists else { return }
-        try await git(["init", "--template=", "--initial-branch=\(Self.defaultBranch)"])
+        // The bundled git has no templates to copy.
+        let template = GitInstallation.current?.isBundled == true ? ["--template="] : []
+        try await git(["init"] + template + ["--initial-branch=\(Self.defaultBranch)"])
         let ignore = root.appending(path: ".gitignore")
         if !FileManager.default.fileExists(atPath: ignore.path) {
             try Data(".DS_Store\n".utf8).write(to: ignore, options: .withoutOverwriting)
@@ -189,6 +280,43 @@ nonisolated struct GitRepository: Sendable {
             }
             try await git(["add", "-A"])
             try await git(["commit", "-m", message], environment: environment)
+        }
+    }
+
+    // MARK: Staging
+
+    func stage(_ paths: [String]) async throws {
+        guard !paths.isEmpty else { return }
+        try await git(["add", "-A", "--"] + paths)
+    }
+
+    func unstage(_ paths: [String]) async throws {
+        guard !paths.isEmpty else { return }
+        if await succeeds(["rev-parse", "--verify", "-q", "HEAD"]) {
+            try await git(["reset", "-q", "HEAD", "--"] + paths)
+        } else {
+            try await git(["rm", "--cached", "-q", "-r", "--"] + paths)
+        }
+    }
+
+    /// Commits what is staged, or everything if nothing is. A merge is always
+    /// committed whole.
+    func commitStaged(_ message: String) async throws {
+        let current = try await snapshot()
+        guard current.operation == nil, !current.stagedChanges.isEmpty else {
+            try await commit(message)
+            return
+        }
+        try await git(["commit", "-m", message], environment: try await identity())
+    }
+
+    /// Drops what is not staged: a file git knows goes back to how the index has it,
+    /// and one it does not goes to the Trash.
+    func discard(_ change: GitSnapshot.Change) async throws {
+        if change.unstaged == .untracked {
+            try FileManager.default.trashItem(at: root.appending(path: change.path), resultingItemURL: nil)
+        } else {
+            try await git(["restore", "--worktree", "--", change.path])
         }
     }
 
@@ -236,12 +364,22 @@ nonisolated struct GitRepository: Sendable {
         try await git(branch.isRemote ? ["switch", "--track", name] : ["switch", name])
     }
 
+    private func checkNotDefault(_ name: String) throws {
+        guard name != Self.defaultBranch else {
+            throw GitFailure.message(
+                String(localized: "“\(Self.defaultBranch)” can't be renamed or deleted.")
+            )
+        }
+    }
+
     func renameBranch(_ name: String, to new: String) async throws {
+        try checkNotDefault(name)
         try await git(["branch", "-m", try checked(argument: name), try await checked(branch: new)])
     }
 
     /// Without `force`, git keeps a branch whose commits are nowhere else.
     func deleteBranch(_ name: String, force: Bool = false) async throws {
+        try checkNotDefault(name)
         try await git(["branch", force ? "-D" : "-d", try checked(argument: name)])
     }
 
@@ -250,7 +388,7 @@ nonisolated struct GitRepository: Sendable {
     func merge(_ revision: String) async throws -> MergeResult {
         let revision = try checked(argument: revision)
         let environment = try await identity()
-        let outcome = try await execute(["merge", "--no-edit", revision], environment: environment)
+        let outcome = try await execute(["merge", "--ff", "--no-edit", revision], environment: environment)
         return try await result(of: outcome)
     }
 
@@ -278,7 +416,8 @@ nonisolated struct GitRepository: Sendable {
             try await git(["add", "--", path])
         case .resolved:
             let text = (try? String(contentsOf: root.appending(path: path), encoding: .utf8)) ?? ""
-            let lines = text.split(separator: "\n")
+            // Not `split`, which does not see lines that end with a carriage return.
+            let lines = text.components(separatedBy: "\n")
             if lines.contains(where: { $0.hasPrefix("<<<<<<< ") })
                 && lines.contains(where: { $0.hasPrefix(">>>>>>> ") })
             {
@@ -288,29 +427,43 @@ nonisolated struct GitRepository: Sendable {
         }
     }
 
+    /// Settles a conflict with the text the file is to have.
+    func resolve(_ path: String, text: String) async throws {
+        try Data(text.utf8).write(to: root.appending(path: path), options: .atomic)
+        try await git(["add", "--", path])
+    }
+
     // MARK: Remotes
 
     private func checked(url: String) throws -> String {
         let url = try checked(argument: url.trimmingCharacters(in: .whitespacesAndNewlines))
         let isLocal = url.hasPrefix("/") || url.hasPrefix("file://")
-        guard GitSettings.server(of: url) != nil || isLocal else {
-            throw GitFailure.message(
-                String(localized: "Use the remote's https address. SSH remotes aren't supported.")
-            )
+        // `user@host:path`, which is SSH without saying so.
+        let isShort = url.wholeMatch(of: /[\w.-]+@[\w.-]+:.+/) != nil
+        let isAddress = GitSettings.server(of: url) != nil || url.hasPrefix("ssh://") || isShort || isLocal
+        // `::` names a helper program to run.
+        guard isAddress, !url.contains("::") else {
+            throw GitFailure.message(String(localized: "Use the remote's https or SSH address."))
         }
         return url
     }
 
-    func addRemote(_ name: String, url: String) async throws {
-        try await git(["remote", "add", try checked(argument: name), try checked(url: url)])
+    /// The app keeps to one remote.
+    func addRemote(url: String) async throws {
+        guard try await snapshot().remotes.isEmpty else {
+            throw GitFailure.message(String(localized: "There is a remote already."))
+        }
+        try await git(["remote", "add", Self.remoteName, try checked(url: url)])
     }
 
-    func setRemote(_ name: String, url: String) async throws {
-        try await git(["remote", "set-url", try checked(argument: name), try checked(url: url)])
+    func setRemote(url: String) async throws {
+        let (_, remote) = try await remote()
+        try await git(["remote", "set-url", remote.name, try checked(url: url)])
     }
 
-    func removeRemote(_ name: String) async throws {
-        try await git(["remote", "remove", try checked(argument: name)])
+    func removeRemote() async throws {
+        let (_, remote) = try await remote()
+        try await git(["remote", "remove", remote.name])
     }
 
     /// Runs what talks to a remote, with the login kept for its server and no other.
@@ -323,15 +476,19 @@ nonisolated struct GitRepository: Sendable {
         var config: [String] = []
         let server = GitSettings.server(of: remote.url)
         if let server, let credential = GitSettings().credential(for: server) {
-            // The token goes by the environment, where other processes' listings
-            // do not show it.
+            // A login given to the app is used in place of any other. The token goes
+            // by the environment, where listings of processes do not show it.
             environment["SCADIFIER_GIT_USERNAME"] = credential.username
             environment["SCADIFIER_GIT_TOKEN"] = credential.token
-            config.append(
+            config += [
+                "credential.helper=",
                 "credential.\(server).helper=!f() { test \"$1\" = get && "
                     + "printf 'username=%s\\npassword=%s\\n' \"$SCADIFIER_GIT_USERNAME\" "
-                    + "\"$SCADIFIER_GIT_TOKEN\"; }; f"
-            )
+                    + "\"$SCADIFIER_GIT_TOKEN\"; }; f",
+            ]
+        } else if server == "https://github.com", let gh = GitInstallation.gh {
+            // Asked after the user's own helpers, if they have any.
+            config.append("credential.\(server ?? "").helper=!'\(gh.path)' auth git-credential")
         }
         let outcome = try await execute(
             arguments,
@@ -349,27 +506,30 @@ nonisolated struct GitRepository: Sendable {
         return outcome
     }
 
-    private func remote(named name: String?) async throws -> (GitSnapshot, GitSnapshot.Remote) {
+    private func remote() async throws -> (GitSnapshot, GitSnapshot.Remote) {
         let snapshot = try await snapshot()
-        let found = name.map { name in snapshot.remotes.first { $0.name == name } } ?? snapshot.defaultRemote
-        guard let found else {
-            throw GitFailure.message(
-                name.map { String(localized: "There is no remote named \($0).") }
-                    ?? String(localized: "There is no remote. Add one first.")
-            )
+        guard let remote = snapshot.remote else {
+            throw GitFailure.message(String(localized: "There is no remote. Add one first."))
         }
-        return (snapshot, found)
+        return (snapshot, remote)
     }
 
-    func fetch(_ name: String? = nil) async throws {
-        let (_, remote) = try await remote(named: name)
-        let outcome = try await connect(["fetch", "--prune", remote.name], to: remote)
+    /// `quietly` for a fetch nobody asked for, which is to bring up no window asking
+    /// for a login.
+    func fetch(quietly: Bool = false) async throws {
+        let (_, remote) = try await remote()
+        let silence = ["GCM_INTERACTIVE": "never", "GIT_ASKPASS": "", "SSH_ASKPASS": ""]
+        let outcome = try await connect(
+            ["fetch", "--prune", remote.name],
+            to: remote,
+            environment: quietly ? silence : [:]
+        )
         guard outcome.status == 0 else { throw GitFailure.message(outcome.message) }
     }
 
     /// Fetches the current branch from the remote and merges it in.
-    func pull(_ name: String? = nil) async throws -> MergeResult {
-        let (snapshot, remote) = try await remote(named: name)
+    func pull() async throws -> MergeResult {
+        let (snapshot, remote) = try await remote()
         guard let branch = snapshot.branch else {
             throw GitFailure.message(String(localized: "Switch to a branch first."))
         }
@@ -379,7 +539,7 @@ nonisolated struct GitRepository: Sendable {
             $0.hasPrefix(prefix) ? String($0.dropFirst(prefix.count)) : nil
         }
         let outcome = try await connect(
-            ["pull", "--no-rebase", "--no-edit", remote.name, followed ?? branch],
+            ["pull", "--no-rebase", "--ff", "--no-edit", remote.name, followed ?? branch],
             to: remote,
             environment: try await identity()
         )
@@ -387,8 +547,8 @@ nonisolated struct GitRepository: Sendable {
     }
 
     /// Sends the current branch, which follows the remote's from then on.
-    func push(_ name: String? = nil) async throws {
-        let (snapshot, remote) = try await remote(named: name)
+    func push() async throws {
+        let (snapshot, remote) = try await remote()
         guard let branch = snapshot.branch, !snapshot.commits.isEmpty else {
             throw GitFailure.message(String(localized: "There is nothing to push yet."))
         }

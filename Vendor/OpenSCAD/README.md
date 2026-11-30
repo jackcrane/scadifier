@@ -18,7 +18,7 @@ Intel-only and much older.
   Old snapshots are eventually removed from that server, so a pin that no longer
   downloads needs bumping.
 - **A custom build:** place it here as `OpenSCAD.app` and remove the fetch step,
-  or choose it in Settings › Compiler (it must be in `/Applications`).
+  or choose it in Settings › Compiler.
 - **A different kind of compiler:** conform to `CompilerBackend`.
 
 A replacement must accept `-o /dev/null --export-format csg -` with the program

@@ -19,13 +19,10 @@ struct CompilerSettingsView: View {
                 Button("Use Bundled") { CompilerAccess.reset() }
                     .disabled(path.isEmpty)
             }
-            Text(
-                "You can use another OpenSCAD app or executable instead. "
-                    + "Because Scadifier is sandboxed, it must be in the Applications folder."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+            Text("You can use another OpenSCAD app or executable instead.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if !path.isEmpty,
                 CompilerLocator.locate(preferred: path, environment: [:])?.path.hasPrefix(path) != true
             {

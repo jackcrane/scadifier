@@ -84,18 +84,40 @@ rewrite their paths (`Core/Project/ProjectReferences.swift`).
 
 ### Git
 
-The sidebar's Git panel keeps a project's history: initialize a repository
-(branch `main`), commit all or some of the changes, make, switch, merge, rename and
-delete branches, settle conflicts, and revert commits. Remotes such as GitHub are
-optional, over https with an access token; SSH is not supported. Settings ▸ Git holds
-the name and email for commits and the saved logins, which, like the account's
-tokens, are kept unencrypted in the app's preferences. The same commands are in ⇧⌘P,
-and the assistant has tools for them. Files on their own have no git yet.
+The sidebar's Git panel follows VS Code's Source Control. Above are the commit
+message, Commit (⌘↩, off while the message is blank), and the merge, staged and
+unstaged changes; below is the commit graph. Without anything staged, Commit takes
+every change. With nothing to commit and the branch ahead of or behind the remote,
+the button becomes Sync Changes; the panel fetches every three minutes while it is
+open to know. The branch menu and … menu hold the rest. There is at most one remote,
+named `remote` (one already called something else is used as it is). `main` cannot be
+renamed or deleted. The Outline colors files and folders by their git status.
 
-The app bundles its own git, so none has to be installed; see
-`Vendor/Git/README.md`. Repository hooks are not run, and only a repository whose
-`.git` is in the project folder itself is seen. `Core/Git` runs git;
-`Features/Git` holds the panel and the assistant's tools.
+Differences and history open in a Git tab beside the files. Clicking a changed file
+compares it with the last commit, as code to begin with; clicking a commit in the
+graph or history starts with Visual instead. Visual shows the model before and after
+in two views that turn together, and Code the lines. History draws every branch in a column
+of its own, with `main` first, and what each commit changed.
+
+A merge with conflicts opens the resolver in the same tab. Each conflict can accept
+the current side, the incoming one, both, or text edited by hand, with the result shown in
+3D beside both sides; the assistant can be asked to settle them. Nothing is final
+until the merge is finished, and it can be cancelled.
+
+The user's own git is used if there is one (Homebrew, MacPorts, Nix, Xcode or its
+command line tools, 2.31 or later), with their configuration, credential helpers,
+`gh` login and SSH keys. Otherwise the app runs the git it bundles; see
+`Vendor/Git/README.md`. Settings ▸ Git says which, and holds a fallback name and
+email and logins entered in the app, which, like the account's tokens, are kept
+unencrypted in its preferences. The same commands are in ⇧⌘P, and the assistant has
+tools for them. Files on their own have no git yet. Repository hooks are not run,
+and only a repository whose `.git` is in the project folder itself is seen.
+`Core/Git` runs git; `Features/Git` holds the panel and the assistant's tools.
+
+### No sandbox
+
+The app is not sandboxed, as the user's git could not run or read its settings from
+inside one. `App/SandboxMigration.swift` brings over what sandboxed builds saved.
 
 ## Code editor
 
@@ -180,7 +202,7 @@ AI provider's key; set `ANTHROPIC_API_KEY` in `api/.env`. Log in first. See
 Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;
 before building from Xcode on a fresh clone, run `make compiler` once. See
 `Vendor/OpenSCAD/README.md` for the pinned version and how to replace it.
-Git is bundled the same way (`make git`).
+A git for people without one is bundled the same way (`make git`).
 
 ### Test time limit
 
@@ -191,7 +213,7 @@ process and fails rather than hanging. A test that needs longer says so with
 ### Optional tests
 
 ```sh
-# Time large files in an optimized build; reports land in the app container's tmp.
+# Time large files in an optimized build; reports land in the temporary directory.
 TEST_RUNNER_SCADIFIER_PROFILE=1 xcodebuild test -project Scadifier.xcodeproj \
   -scheme Scadifier -configuration Release ENABLE_TESTABILITY=YES \
   ENABLE_HARDENED_RUNTIME=NO -only-testing:ScadifierTests/PerformanceTests

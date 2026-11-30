@@ -66,11 +66,12 @@ struct ProjectOutlineView: View {
             }
         } else {
             let current = currentID(in: rows)
+            let marks = marks
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(rows) { row in
-                            entry(row, isCurrent: row.id == current)
+                            entry(row, isCurrent: row.id == current, marks: marks)
                         }
                         if project.isTruncated {
                             Text("Only the first \(ProjectScan.maximumFiles) files are listed.")
@@ -89,12 +90,22 @@ struct ProjectOutlineView: View {
         }
     }
 
-    @ViewBuilder private func entry(_ row: OutlineModel.Row, isCurrent: Bool) -> some View {
+    @ViewBuilder private func entry(
+        _ row: OutlineModel.Row,
+        isCurrent: Bool,
+        marks: GitStatusMarks
+    ) -> some View {
         if row.item.kind == .section {
             OutlineSectionRow(name: row.item.name, depth: row.depth) { workspace.show(row.item) }
                 .id(row.id)
         } else {
-            OutlineRow(row: row, isCurrent: isCurrent, nameField: renameField(for: row.item)) {
+            OutlineRow(
+                row: row,
+                isCurrent: isCurrent,
+                nameField: renameField(for: row.item),
+                // Files and folders, not what is inside a file.
+                status: row.item.kind == .folder || row.item.kind == .document ? marks[row.item.file] : nil
+            ) {
                 if row.item.kind == .folder {
                     outline.toggle(row.item)
                 } else {
@@ -120,6 +131,10 @@ struct ProjectOutlineView: View {
                     .padding(.vertical, 2)
             }
         }
+    }
+
+    private var marks: GitStatusMarks {
+        GitStatusMarks(root: FileIdentity.path(of: project.root), snapshot: project.git.snapshot)
     }
 
     /// The field for the entry being renamed here, if this is it.

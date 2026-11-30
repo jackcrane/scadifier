@@ -7,6 +7,7 @@ struct ScadifierApp: App {
     init() {
         // Tests run inside the app, and must not touch the stored login or the server.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            SandboxMigration.run()
             Task { await AccountModel.shared.keepFresh() }
         }
     }

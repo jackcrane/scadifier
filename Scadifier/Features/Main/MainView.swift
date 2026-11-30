@@ -31,7 +31,9 @@ struct MainView: View {
         } detail: {
             // The rule between the title bar and the panes comes with the tabs.
             Group {
-                if workspace.hasOpenFile {
+                if let selection = workspace.gitView, let git = workspace.git {
+                    GitDetailView(workspace: workspace, git: git, selection: selection)
+                } else if workspace.hasOpenFile {
                     SplitPanes(
                         showsLeading: workspace.layout.showsEditor,
                         showsTrailing: workspace.layout.showsViewer
@@ -57,10 +59,14 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 820, minHeight: 450)
-        .focusedSceneValue(\.viewer, workspace.hasOpenFile ? tab.viewer : nil)
-        .focusedSceneValue(\.viewport, workspace.hasOpenFile ? tab.viewer.view : nil)
+        .focusedSceneValue(\.viewer, showsViewer ? tab.viewer : nil)
+        .focusedSceneValue(\.viewport, showsViewer ? tab.viewer.view : nil)
         .focusedSceneValue(\.commandPalette, palette)
         .onAppear {
+            workspace.showAssistant = {
+                sidebarTab = .ai
+                columnVisibility = .all
+            }
             // Something is being worked on, however it was reached.
             dismissWindow(id: WelcomeScene.id)
             palette.commands = {
@@ -105,6 +111,7 @@ struct MainView: View {
     }
 
     private var tab: DocumentTab { workspace.activeTab }
+    private var showsViewer: Bool { workspace.hasOpenFile && workspace.gitView == nil }
 }
 
 #Preview {

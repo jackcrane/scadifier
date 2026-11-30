@@ -728,7 +728,7 @@
   },
   {
     "name": "git_branch",
-    "description": "Create (and move to), switch to, rename or delete a branch. Switching changes the files on disk. Deleting keeps a branch with unmerged commits unless force is set, which asks the user.",
+    "description": "Create (and move to), switch to, rename or delete a branch. Switching changes the files on disk. The branch main cannot be renamed or deleted. Deleting keeps a branch with unmerged commits unless force is set, which asks the user.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -825,7 +825,7 @@
   },
   {
     "name": "git_remote",
-    "description": "Add, change or remove a remote. Only https addresses (for example a GitHub repository). Adding or changing one asks the user.",
+    "description": "Add, change or remove the project's one remote, which is named `remote`. https or SSH addresses (for example a GitHub repository). Adding or changing it asks the user.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -836,23 +836,18 @@
             "remove"
           ]
         },
-        "name": {
-          "type": "string",
-          "description": "For example origin."
-        },
         "url": {
           "type": "string"
         }
       },
       "required": [
-        "action",
-        "name"
+        "action"
       ]
     }
   },
   {
     "name": "git_sync",
-    "description": "Fetch from, pull (fetch and merge) from, or push the current branch to a remote. Push asks the user first.",
+    "description": "Fetch from, pull (fetch and merge) from, or push the current branch to the remote. Push asks the user first.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -862,10 +857,6 @@
             "pull",
             "push"
           ]
-        },
-        "remote": {
-          "type": "string",
-          "description": "Default the upstream, else origin."
         }
       },
       "required": [

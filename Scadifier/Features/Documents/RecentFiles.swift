@@ -64,11 +64,13 @@ final class RecentFiles {
     /// Where the entry's file is now, even if it has moved; `nil` if it is gone.
     func resolve(_ entry: Entry) -> URL? {
         var stale = false
-        return try? URL(
+        let resolved = try? URL(
             resolvingBookmarkData: entry.bookmark,
             options: .withSecurityScope,
             bookmarkDataIsStale: &stale
         )
+        // A bookmark made by a sandboxed build may not resolve any more.
+        return resolved ?? (FileManager.default.fileExists(atPath: entry.path) ? entry.url : nil)
     }
 
     func forget(path: String) {

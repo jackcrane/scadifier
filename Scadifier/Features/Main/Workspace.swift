@@ -29,6 +29,49 @@ final class Workspace {
         }
     }
 
+    /// What the git tab holds, if there is one.
+    private(set) var gitTab: GitViewSelection?
+    /// Whether the git tab is the one in front.
+    private var showsGitTab = false
+    /// Whether the git tab compares models rather than code. Set afresh by whatever
+    /// is opened, and by the user after that.
+    var gitComparesVisually = false
+
+    /// Changes, history or conflicts shown in place of the editor and viewer.
+    /// Setting one opens the git tab or brings it forward; `nil` leaves it for a
+    /// file, without closing it.
+    var gitView: GitViewSelection? {
+        get { showsGitTab ? gitTab : nil }
+        set {
+            if let newValue {
+                activeTab.editor.dismissPopups()
+                gitTab = newValue
+                // A commit is looked at as a model, uncommitted changes as code.
+                if case .history = newValue {
+                    gitComparesVisually = true
+                } else {
+                    gitComparesVisually = false
+                }
+            }
+            showsGitTab = newValue != nil
+        }
+    }
+
+    /// Brings the git tab forward as it was left.
+    func showGitTab() {
+        guard gitTab != nil else { return }
+        activeTab.editor.dismissPopups()
+        showsGitTab = true
+    }
+
+    func closeGitTab() {
+        showsGitTab = false
+        gitTab = nil
+    }
+
+    /// Brings the assistant into view, for something that has just asked it for help.
+    @ObservationIgnored var showAssistant: () -> Void = {}
+
     /// The folder open as a project, if one is.
     private(set) var project: ProjectModel?
     /// Projects since closed. Tabs may still need the sandbox's permission for
@@ -71,6 +114,10 @@ final class Workspace {
 
     /// Brings the editor back, for something that is about to act on it.
     func showEditor() {
+        if gitView != nil {
+            gitView = nil
+            window?.contentView?.layoutSubtreeIfNeeded()
+        }
         guard !layout.showsEditor else { return }
         layout = .both
         // The editor is to be in the window before it is acted on.
@@ -105,6 +152,7 @@ final class Workspace {
     // MARK: Tabs
 
     func select(_ tab: DocumentTab) {
+        gitView = nil
         guard tab.id != activeID else { return }
         activeTab.editor.dismissPopups()
         activeID = tab.id
@@ -115,7 +163,15 @@ final class Workspace {
     /// The tab `offset` places along, wrapping around.
     func selectNeighbor(_ offset: Int) {
         guard let index = tabs.firstIndex(where: { $0.id == activeID }) else { return }
-        select(tabs[(index + offset + tabs.count) % tabs.count])
+        guard gitTab != nil else {
+            select(tabs[(index + offset + tabs.count) % tabs.count])
+            return
+        }
+        // The git tab comes after the files.
+        let count = openTabs.count + 1
+        let current = gitView != nil ? count - 1 : index
+        let next = ((current + offset) % count + count) % count
+        if next == count - 1 { showGitTab() } else { select(tabs[next]) }
     }
 
     /// Puts a tab at `index` of the row, or at the nearest end of it.
@@ -168,6 +224,7 @@ final class Workspace {
     }
 
     private func add(_ tab: DocumentTab) {
+        gitView = nil
         configure(tab)
         activeTab.editor.dismissPopups()
         // The blank one gives up its place.
@@ -359,6 +416,7 @@ final class Workspace {
     func closeProject() {
         guard let project else { return }
         closedProjects.append(project)
+        closeGitTab()
         self.project = nil
         for tab in tabs {
             tab.projectRoot = nil

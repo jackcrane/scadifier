@@ -9,6 +9,10 @@ nonisolated struct GitSnapshot: Sendable, Equatable {
 
         var path: String
         var kind: Kind
+        /// How the index differs from the last commit, if it does.
+        var staged: Kind?
+        /// How the file differs from the index, if it does.
+        var unstaged: Kind?
         /// Where a renamed file was.
         var original: String?
         /// For a conflict, the two letters saying what each side did.
@@ -34,6 +38,9 @@ nonisolated struct GitSnapshot: Sendable, Equatable {
         var author: String
         var date: Date
         var subject: String
+        var parents: [String] = []
+        /// What points at it, as `HEAD -> refs/heads/main` or `tag: refs/tags/v1`.
+        var refs: [String] = []
 
         var id: String { hash }
     }
@@ -60,17 +67,34 @@ nonisolated struct GitSnapshot: Sendable, Equatable {
     var behind = 0
     var changes: [Change] = []
     var branches: [Branch] = []
+    /// The current branch's history.
     var commits: [Commit] = []
+    /// The history of every branch and tag, for drawing.
+    var graph = GitGraph()
     var remotes: [Remote] = []
     var operation: Operation?
 
     var conflicts: [Change] { changes.filter { $0.kind == .conflicted } }
+    var stagedChanges: [Change] { changes.filter { $0.staged != nil } }
+    var unstagedChanges: [Change] { changes.filter { $0.unstaged != nil } }
     var localBranches: [Branch] { branches.filter { !$0.isRemote } }
     var remoteBranches: [Branch] { branches.filter(\.isRemote) }
-    /// The remote that fetching and pushing go to unless another is named.
-    var defaultRemote: Remote? {
-        let tracked = upstream.flatMap { name in remotes.first { name.hasPrefix($0.name + "/") } }
-        return tracked ?? remotes.first { $0.name == "origin" } ?? remotes.first
+    /// The one remote the app works with. One it added is named `remote`; a
+    /// repository from elsewhere may call its own something else.
+    var remote: Remote? {
+        remotes.first { $0.name == GitRepository.remoteName }
+            ?? remotes.first { $0.name == "origin" } ?? remotes.first
+    }
+
+    /// What one letter of a status says.
+    private static func kind(of letter: Character) -> Change.Kind? {
+        switch letter {
+        case "M", "T": .modified
+        case "A", "C": .added
+        case "D": .deleted
+        case "R": .renamed
+        default: nil
+        }
     }
 
     // MARK: Parsing
@@ -99,40 +123,59 @@ nonisolated struct GitSnapshot: Sendable, Equatable {
                 }
             case "1":
                 let parts = field(8)
-                guard parts.count == 9 else { break }
+                guard parts.count == 9, let index = parts[1].first, let tree = parts[1].last else { break }
                 let code = parts[1]
                 let kind: Change.Kind =
                     code.contains("D") ? .deleted : code.hasPrefix("A") ? .added : .modified
-                changes.append(Change(path: parts[8], kind: kind))
+                changes.append(
+                    Change(
+                        path: parts[8],
+                        kind: kind,
+                        staged: Self.kind(of: index),
+                        unstaged: Self.kind(of: tree)
+                    )
+                )
             case "2":
                 let parts = field(9)
-                guard parts.count == 10 else { break }
-                changes.append(Change(path: parts[9], kind: .renamed, original: entries.popFirst()))
+                guard parts.count == 10, let index = parts[1].first, let tree = parts[1].last else { break }
+                changes.append(
+                    Change(
+                        path: parts[9],
+                        kind: .renamed,
+                        staged: Self.kind(of: index),
+                        unstaged: Self.kind(of: tree),
+                        original: entries.popFirst()
+                    )
+                )
             case "u":
                 let parts = field(10)
                 guard parts.count == 11 else { break }
                 changes.append(Change(path: parts[10], kind: .conflicted, code: parts[1]))
             case "?":
-                changes.append(Change(path: String(entry.dropFirst(2)), kind: .untracked))
+                changes.append(
+                    Change(path: String(entry.dropFirst(2)), kind: .untracked, unstaged: .untracked)
+                )
             default: break
             }
         }
         changes.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
-    static let logFormat = "%H%x1f%h%x1f%an%x1f%at%x1f%s%x1e"
+    static let logFormat = "%H%x1f%h%x1f%an%x1f%at%x1f%P%x1f%D%x1f%s%x1e"
 
     static func commits(from log: String) -> [Commit] {
         log.split(separator: "\u{1e}").compactMap { record in
             let parts = record.trimmingCharacters(in: .newlines)
                 .split(separator: "\u{1f}", omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 5, let time = TimeInterval(parts[3]) else { return nil }
+            guard parts.count == 7, let time = TimeInterval(parts[3]) else { return nil }
             return Commit(
                 hash: parts[0],
                 short: parts[1],
                 author: parts[2],
                 date: Date(timeIntervalSince1970: time),
-                subject: parts[4]
+                subject: parts[6],
+                parents: parts[4].split(separator: " ").map(String.init),
+                refs: parts[5].isEmpty ? [] : parts[5].components(separatedBy: ", ")
             )
         }
     }

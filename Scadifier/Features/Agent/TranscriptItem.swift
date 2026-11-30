@@ -163,7 +163,7 @@ extension TranscriptItem {
                 ? String(localized: "Aborted the merge") : String(localized: "Merged \(value("branch"))")
         case "git_resolve": return String(localized: "Resolved \(value("path"))")
         case "git_restore": return String(localized: "Restored \(value("path"))")
-        case "git_remote": return String(localized: "Updated the remote \(value("name"))")
+        case "git_remote": return String(localized: "Updated the remote")
         case "git_sync":
             return switch action {
             case "push": String(localized: "Pushed")

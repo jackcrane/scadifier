@@ -1,6 +1,7 @@
 # Bundled git
 
-Scadifier ships its own git, so that nobody has to install one. It is copied to
+Scadifier runs the user's own git if they have one. It also ships one, so that
+nobody has to install it. That is copied to
 `Scadifier.app/Contents/SharedSupport/Git` and signed with the app. The binaries
 come from [dugite-native](https://github.com/desktop/dugite-native), the git that
 GitHub Desktop bundles; `fetch.sh` downloads both architectures, checks their
@@ -16,8 +17,8 @@ checksums are published beside each download.
 
 ## What is left out
 
-Git LFS, Git Credential Manager and the script commands. Remotes are reached over
-https only, through the system's libcurl.
+Git LFS, Git Credential Manager and the script commands. https goes through the
+system's libcurl, and SSH through the system's ssh.
 
 ## License
 

@@ -414,6 +414,19 @@ final class AgentModel {
         start(.message(Problem.fixRequest(for: problems), images: []))
     }
 
+    /// Puts a request of the app's own making to the assistant, in the conversation
+    /// shown if it can be written to. `false` if it could not be sent.
+    func ask(_ text: String) async -> Bool {
+        guard account.isLoggedIn, !isRunning else { return false }
+        let file = fileID
+        await adoptAccount()
+        guard fileID == file, !isRunning else { return false }
+        if isFromOtherFile || runningElsewhere != nil { newChat() }
+        guard canSend else { return false }
+        start(.message(text, images: []))
+        return true
+    }
+
     func answer(_ answers: JSONValue) {
         guard canSend else { return }
         start(.answers(["answers": answers]))

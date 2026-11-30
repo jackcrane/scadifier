@@ -186,53 +186,52 @@ extension Workspace {
         }
     }
 
-    /// Commits the changes chosen in the panel, with its message.
-    func gitCommit() {
-        guard let git, let snapshot = git.snapshot, !snapshot.changes.isEmpty || snapshot.operation != nil
-        else { return }
-        var message = git.message.trimmingCharacters(in: .whitespacesAndNewlines)
-        if message.isEmpty {
-            let suggestion: String =
-                if case .merge(let source) = snapshot.operation {
-                    "Merge \(source)"
-                } else if snapshot.commits.isEmpty {
-                    "Initial commit"
-                } else {
-                    ""
-                }
-            guard
-                let values = Self.ask(
-                    String(localized: "Commit"),
-                    button: String(localized: "Commit"),
-                    fields: [(String(localized: "Message"), suggestion, false)]
-                )
-            else { return }
-            message = values[0]
-        }
-        guard saveBeforeGit() else { return }
-        let excluded = git.excluded
-        let text = message
-        withGit { repository in
-            var paths: [String]?
-            if !excluded.isEmpty {
-                // Read again: saving may have changed what there is.
-                paths = try await repository.snapshot().changes
-                    .filter { !excluded.contains($0.path) }
-                    .flatMap { [$0.path] + ($0.original.map { [$0] } ?? []) }
-            }
-            try await repository.commit(text, paths: paths)
-        } then: {
+    /// What is to follow a commit.
+    enum AfterCommit {
+        case nothing, push, sync
+    }
+
+    /// Whether there is a message and something for it to describe.
+    var canCommit: Bool {
+        guard let git, let snapshot = git.snapshot, !git.isBusy, snapshot.conflicts.isEmpty,
+            !git.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return false }
+        return !snapshot.changes.isEmpty || snapshot.operation != nil
+    }
+
+    /// Commits what is staged, or else everything, with the panel's message.
+    func gitCommit(then next: AfterCommit = .nothing) {
+        guard let git, canCommit, saveBeforeGit() else { return }
+        let message = git.message.trimmingCharacters(in: .whitespacesAndNewlines)
+        withGit {
+            try await $0.commitStaged(message)
+        } then: { [weak self] in
             git.message = ""
+            switch next {
+            case .nothing: break
+            case .push: self?.gitPush()
+            case .sync: self?.gitSync()
+            }
         }
+    }
+
+    func gitStage(_ changes: [GitSnapshot.Change]) {
+        let paths = changes.map(\.path)
+        withGit { try await $0.stage(paths) }
+    }
+
+    func gitUnstage(_ changes: [GitSnapshot.Change]) {
+        let paths = changes.flatMap { [$0.path] + ($0.original.map { [$0] } ?? []) }
+        withGit { try await $0.unstage(paths) }
     }
 
     func gitDiscard(_ change: GitSnapshot.Change) {
         guard
             Self.confirm(
                 String(localized: "Discard changes to “\(change.path)”?"),
-                change.kind == .untracked || change.kind == .added
+                change.unstaged == .untracked
                     ? String(localized: "The file will move to the Trash.")
-                    : String(localized: "It goes back to how it was last committed. This can't be undone."),
+                    : String(localized: "This can't be undone."),
                 button: String(localized: "Discard")
             )
         else { return }
@@ -242,10 +241,7 @@ extension Workspace {
                 tab.revertEdits()
             }
         }
-        withGit(changingFiles: true) { repository in
-            try await repository.restore(change.path)
-            if let original = change.original { try await repository.restore(original) }
-        }
+        withGit(changingFiles: true) { try await $0.discard(change) }
     }
 
     func gitNewBranch(from start: String? = nil) {
@@ -317,12 +313,8 @@ extension Workspace {
         switch result {
         case .upToDate: Self.tell(String(localized: "Already up to date."))
         case .merged: break
-        case .conflicts(let paths):
-            Self.tell(
-                String(localized: "The merge has conflicts"),
-                String(localized: "Settle each in the Git panel, or ask the assistant to, then commit.")
-                    + "\n" + paths.map { "• " + $0 }.joined(separator: "\n")
-            )
+        // Straight to where they are settled.
+        case .conflicts(let paths): gitView = .conflicts(path: paths.first)
         }
     }
 
@@ -371,43 +363,97 @@ extension Workspace {
         withGit { try await $0.push() }
     }
 
+    func gitResolve(_ path: String, text: String) {
+        withGit(changingFiles: true) { try await $0.resolve(path, text: text) }
+    }
+
+    /// Commits a merge whose conflicts are settled.
+    func gitFinishMerge() {
+        guard let git, case .merge(let source) = git.snapshot?.operation, saveBeforeGit() else { return }
+        let typed = git.message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let message = typed.isEmpty ? "Merge \(source)" : typed
+        withGit {
+            try await $0.commit(message)
+        } then: { [weak self] in
+            git.message = ""
+            self?.closeGitTab()
+        }
+    }
+
+    /// Pulls, then pushes.
+    func gitSync() {
+        withGit(changingFiles: true) { repository -> GitRepository.MergeResult in
+            try await repository.fetch()
+            let snapshot = try await repository.snapshot()
+            var result = GitRepository.MergeResult.upToDate
+            if let branch = snapshot.branch, let remote = snapshot.remote,
+                snapshot.remoteBranches.contains(where: { $0.name == "\(remote.name)/\(branch)" })
+            {
+                result = try await repository.pull()
+                if case .conflicts = result { return result }
+            }
+            try await repository.push()
+            return result
+        } then: { [weak self] result in
+            if case .conflicts = result { self?.report(result) }
+        }
+    }
+
+    /// Asks the assistant to settle the conflicts.
+    func gitAskAssistant(toResolve paths: [String]) {
+        guard saveBeforeGit() else { return }
+        let request =
+            "A git merge is under way with conflicts in: \(paths.joined(separator: ", ")). "
+            + "Resolve them, keeping what both sides intended, and check that the model still builds. "
+            + "Ask me where the two sides truly disagree, and do not commit until I agree."
+        showAssistant()
+        Task {
+            if await !agent.ask(request) {
+                Self.tell(
+                    String(localized: "The assistant couldn't be asked."),
+                    String(localized: "Log in and wait for anything it is doing to finish.")
+                )
+            }
+        }
+    }
+
     func gitAddRemote() {
-        let isFirst = git?.snapshot?.remotes.isEmpty != false
         guard
             let values = Self.ask(
                 String(localized: "Add Remote"),
-                String(localized: "The https address of a repository, for example on GitHub."),
+                String(localized: "The https or SSH address of a repository, for example on GitHub."),
                 button: String(localized: "Add"),
-                fields: [
-                    (String(localized: "Name"), isFirst ? "origin" : "", false),
-                    ("https://github.com/you/project.git", "", false),
-                ]
+                fields: [("https://github.com/you/project.git", "", false)]
             )
         else { return }
-        let (name, url) = (values[0], values[1])
-        withGit { try await $0.addRemote(name, url: url) }
+        let url = values[0]
+        withGit {
+            try await $0.addRemote(url: url)
+        } then: { [weak self] in
+            Task { await self?.git?.fetchQuietly() }
+        }
     }
 
     func gitEditRemote(_ remote: GitSnapshot.Remote) {
         guard
             let values = Self.ask(
-                String(localized: "Address of “\(remote.name)”"),
+                String(localized: "Remote URL"),
                 button: String(localized: "Save"),
-                fields: [(String(localized: "Address"), remote.url, false)]
+                fields: [(String(localized: "URL"), remote.url, false)]
             )
         else { return }
         let url = values[0]
-        withGit { try await $0.setRemote(remote.name, url: url) }
+        withGit { try await $0.setRemote(url: url) }
     }
 
     func gitRemoveRemote(_ remote: GitSnapshot.Remote) {
         guard
             Self.confirm(
-                String(localized: "Remove the remote “\(remote.name)”?"),
-                String(localized: "Nothing on the server changes."),
+                String(localized: "Remove the remote?"),
+                remote.url,
                 button: String(localized: "Remove")
             )
         else { return }
-        withGit { try await $0.removeRemote(remote.name) }
+        withGit { try await $0.removeRemote() }
     }
 }

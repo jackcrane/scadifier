@@ -11,7 +11,7 @@ nonisolated enum GitFailure: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: String(localized: "The bundled git is missing from this build.")
+        case .unavailable: String(localized: "No git was found, and none is included in this build.")
         case .needsIdentity: String(localized: "Set the name and email your commits are made under.")
         case .needsCredential(let server): String(localized: "\(server) needs you to log in.")
         case .message(let text): text

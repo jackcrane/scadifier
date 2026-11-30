@@ -16,6 +16,9 @@
     "“%@” already exists in this folder." : {
 
     },
+    "“%@” can't be renamed or deleted." : {
+
+    },
     "“%@” can't be used here." : {
 
     },
@@ -37,22 +40,25 @@
     "“%@” will move into this folder." : {
 
     },
+    "(nothing)" : {
+
+    },
+    "%@\n%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@\n%2$@ · %3$@"
+          }
+        }
+      }
+    },
     "%@ · %@ · %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@ · %3$@"
-          }
-        }
-      }
-    },
-    "%@ (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ (%2$@)"
           }
         }
       }
@@ -127,6 +133,29 @@
         }
       }
     },
+    "%lld more files are too long to show here." : {
+
+    },
+    "%lld of %lld files resolved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld files resolved"
+          }
+        }
+      }
+    },
+    "%lld of %lld resolved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld resolved"
+          }
+        }
+      }
+    },
     "%lld spaces" : {
 
     },
@@ -135,6 +164,16 @@
     },
     "• and %lld more" : {
 
+    },
+    "↓%lld ↑%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "↓%1$lld ↑%2$lld"
+          }
+        }
+      }
     },
     "1 image" : {
 
@@ -149,6 +188,12 @@
 
     },
     "A %@ is in progress. Finish it with the tool that started it." : {
+
+    },
+    "A binary file: accept one side." : {
+
+    },
+    "A binary file: its contents can't be compared here." : {
 
     },
     "A name can't start with a dot or contain “/” or “:”." : {
@@ -169,6 +214,24 @@
     "Aborted the merge" : {
 
     },
+    "Accept All Current" : {
+
+    },
+    "Accept All Incoming" : {
+
+    },
+    "Accept Both" : {
+
+    },
+    "Accept Current" : {
+
+    },
+    "Accept Deletion" : {
+
+    },
+    "Accept Incoming" : {
+
+    },
     "Access token" : {
 
     },
@@ -184,13 +247,10 @@
     "Add Remote…" : {
 
     },
-    "Address" : {
-
-    },
-    "Address of “%@”" : {
-
-    },
     "AI Assistant" : {
+
+    },
+    "All conflicts resolved." : {
 
     },
     "Allow" : {
@@ -215,6 +275,9 @@
 
     },
     "Archive" : {
+
+    },
+    "Ask AI to Resolve" : {
 
     },
     "Ask the assistant to fix these problems" : {
@@ -262,7 +325,7 @@
     "Cancel" : {
 
     },
-    "Change Address…" : {
+    "Change Remote URL…" : {
 
     },
     "Changes" : {
@@ -320,6 +383,12 @@
     "Close Folder" : {
 
     },
+    "Close Git" : {
+
+    },
+    "Close Git Tab" : {
+
+    },
     "Close it first, or save under another name." : {
 
     },
@@ -327,6 +396,9 @@
 
     },
     "Close Window" : {
+
+    },
+    "Code" : {
 
     },
     "Collapse %@" : {
@@ -347,19 +419,25 @@
     "Commit" : {
 
     },
-    "Commit message" : {
+    "Commit & Push" : {
 
     },
-    "Commit to finish the merge." : {
-
-    },
-    "Commit…" : {
+    "Commit & Sync" : {
 
     },
     "Commits that are only on this branch may be lost." : {
 
     },
     "Committed: %@" : {
+
+    },
+    "Compare" : {
+
+    },
+    "Compare Code" : {
+
+    },
+    "Compare Visually" : {
 
     },
     "Compared changes" : {
@@ -379,6 +457,19 @@
     },
     "Compiler output" : {
 
+    },
+    "Complete Merge" : {
+
+    },
+    "Conflict %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Conflict %1$lld of %2$lld"
+          }
+        }
+      }
     },
     "Conflicts" : {
 
@@ -416,6 +507,9 @@
     "Create" : {
 
     },
+    "Create Branch…" : {
+
+    },
     "Created the branch %@" : {
 
     },
@@ -426,6 +520,12 @@
 
     },
     "Cubes left" : {
+
+    },
+    "current" : {
+
+    },
+    "Current" : {
 
     },
     "Dark" : {
@@ -458,6 +558,15 @@
     "Delete…" : {
 
     },
+    "Deleted" : {
+
+    },
+    "Deleted in current, modified in incoming." : {
+
+    },
+    "Deleted or renamed by both." : {
+
+    },
     "Deleted the branch %@" : {
 
     },
@@ -471,6 +580,9 @@
 
     },
     "Describe a part or a change" : {
+
+    },
+    "detached HEAD" : {
 
     },
     "Details" : {
@@ -492,6 +604,9 @@
     "Discard" : {
 
     },
+    "Discard Changes" : {
+
+    },
     "Discard changes to “%@”?" : {
 
     },
@@ -508,6 +623,9 @@
 
     },
     "Done" : {
+
+    },
+    "Drag any view to turn all three." : {
 
     },
     "Draw on the model" : {
@@ -532,6 +650,9 @@
 
     },
     "Earlier" : {
+
+    },
+    "Edit" : {
 
     },
     "Edited" : {
@@ -640,6 +761,9 @@
     "Git works with what is on disk. These files have unsaved changes:" : {
 
     },
+    "Git:" : {
+
+    },
     "Git: that didn't work" : {
 
     },
@@ -653,6 +777,9 @@
 
     },
     "Go to Symbol" : {
+
+    },
+    "Graph" : {
 
     },
     "Grid and Axes" : {
@@ -673,7 +800,13 @@
     "History" : {
 
     },
-    "Include in commit" : {
+    "Included with Scadifier" : {
+
+    },
+    "incoming" : {
+
+    },
+    "Incoming" : {
 
     },
     "Increase Text Size" : {
@@ -686,9 +819,6 @@
 
     },
     "Interrupted" : {
-
-    },
-    "It goes back to how it was last committed. This can't be undone." : {
 
     },
     "It will be as it was at %@." : {
@@ -706,10 +836,10 @@
     "Let the assistant overwrite “%@”?" : {
 
     },
-    "Let the assistant point “%@” at this address?" : {
+    "Let the assistant point the remote at this address?" : {
 
     },
-    "Let the assistant push to “%@”?" : {
+    "Let the assistant push?" : {
 
     },
     "Light" : {
@@ -740,7 +870,13 @@
     "Log in again to use the assistant." : {
 
     },
+    "Log in and wait for anything it is doing to finish." : {
+
+    },
     "Log in to %@" : {
+
+    },
+    "Log In to Remote…" : {
 
     },
     "Log in to use the assistant." : {
@@ -770,7 +906,7 @@
     "Make a folder for several files" : {
 
     },
-    "Mark as Resolved" : {
+    "Mark Resolved" : {
 
     },
     "Mark Up the Model" : {
@@ -788,22 +924,50 @@
     "Merge %@" : {
 
     },
-    "Merge into “%@”" : {
+    "Merge Branch" : {
+
+    },
+    "Merge Changes" : {
 
     },
     "Merged %@" : {
 
     },
-    "Merging %@" : {
-
+    "Merging %@ into %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merging %1$@ into %2$@"
+          }
+        }
+      }
     },
     "Message" : {
+
+    },
+    "Message (⌘↩ to commit on “%@”)" : {
+
+    },
+    "Message (⌘↩ to commit)" : {
 
     },
     "Met" : {
 
     },
     "Model" : {
+
+    },
+    "Model:" : {
+
+    },
+    "Modified in current, deleted in incoming." : {
+
+    },
+    "More Actions" : {
+
+    },
+    "More commit actions" : {
 
     },
     "Move “%@” to the Trash?" : {
@@ -897,10 +1061,7 @@
     "Next" : {
 
     },
-    "No branch" : {
-
-    },
-    "No changes since the last commit." : {
+    "No changes to its text." : {
 
     },
     "No compiler — nothing to preview" : {
@@ -912,10 +1073,19 @@
     "No compiler. Choose one in Settings." : {
 
     },
+    "No conflict markers are left in this file." : {
+
+    },
     "No conversations yet." : {
 
     },
+    "No file" : {
+
+    },
     "No File Open" : {
+
+    },
+    "No git was found, and none is included in this build." : {
 
     },
     "No matching commands" : {
@@ -954,9 +1124,6 @@
     "Nothing is chosen to commit." : {
 
     },
-    "Nothing on the server changes." : {
-
-    },
     "Nothing to show" : {
 
     },
@@ -975,6 +1142,15 @@
     "Open a file to use the assistant" : {
 
     },
+    "Open All Changes" : {
+
+    },
+    "Open Changes" : {
+
+    },
+    "Open File" : {
+
+    },
     "Open Folder" : {
 
     },
@@ -984,7 +1160,13 @@
     "Open Folder…" : {
 
     },
+    "Open History" : {
+
+    },
     "Open in Bambu Studio" : {
+
+    },
+    "Open in Editor" : {
 
     },
     "Open Recent" : {
@@ -1006,9 +1188,6 @@
 
     },
     "OpenSCAD:" : {
-
-    },
-    "Optional. Add one, such as a GitHub repository, to share or back up your work." : {
 
     },
     "Orthographic" : {
@@ -1086,16 +1265,10 @@
     "Pull" : {
 
     },
-    "Pull ↓%lld" : {
-
-    },
     "Pulled" : {
 
     },
     "Push" : {
-
-    },
-    "Push ↑%lld" : {
 
     },
     "Pushed" : {
@@ -1113,13 +1286,13 @@
     "Recent" : {
 
     },
-    "Recorded with each commit, unless a repository sets its own." : {
-
-    },
     "Redo" : {
 
     },
     "Refining…" : {
+
+    },
+    "Refresh" : {
 
     },
     "Remaining" : {
@@ -1128,7 +1301,7 @@
     "Remote Branches" : {
 
     },
-    "Remotes" : {
+    "Remote URL" : {
 
     },
     "Remove" : {
@@ -1140,19 +1313,19 @@
     "Remove Markup" : {
 
     },
-    "Remove the remote “%@”?" : {
+    "Remove Remote…" : {
 
     },
-    "Remove…" : {
+    "Remove the remote?" : {
 
     },
     "Rename" : {
 
     },
-    "Rename “%@”…" : {
+    "Rename Branch" : {
 
     },
-    "Rename Branch" : {
+    "Rename Branch…" : {
 
     },
     "Rename Conversation" : {
@@ -1189,16 +1362,22 @@
     "Rendering model…" : {
 
     },
-    "Resolve" : {
+    "Resolve Conflicts" : {
 
     },
     "Resolve the conflicts first." : {
+
+    },
+    "Resolved" : {
 
     },
     "Resolved %@" : {
 
     },
     "Restored %@" : {
+
+    },
+    "Result" : {
 
     },
     "Retrying…" : {
@@ -1226,6 +1405,9 @@
 
     },
     "Save" : {
+
+    },
+    "Save & Stage" : {
 
     },
     "Save Anyway" : {
@@ -1270,12 +1452,6 @@
     "Settings…" : {
 
     },
-    "Settle each in the Git panel, or ask the assistant to, then commit." : {
-
-    },
-    "Settle the conflicts, then commit." : {
-
-    },
     "Settled conflicts and unsaved changes in this project are lost." : {
 
     },
@@ -1294,16 +1470,31 @@
     "Shift Right" : {
 
     },
+    "Show" : {
+
+    },
     "Show %@" : {
 
     },
+    "Show All Changes" : {
+
+    },
     "Show archived" : {
+
+    },
+    "Show Changes" : {
+
+    },
+    "Show Changes in %@" : {
 
     },
     "Show Completions" : {
 
     },
     "Show estimated cost" : {
+
+    },
+    "Show History" : {
 
     },
     "Show in Finder" : {
@@ -1339,6 +1530,18 @@
     "Slice Only" : {
 
     },
+    "Source Control" : {
+
+    },
+    "Stage All Changes" : {
+
+    },
+    "Stage Changes" : {
+
+    },
+    "Staged Changes" : {
+
+    },
     "Start a single .scad file" : {
 
     },
@@ -1369,7 +1572,7 @@
     "Submit" : {
 
     },
-    "Switch To" : {
+    "Switch Branch" : {
 
     },
     "Switch to %@" : {
@@ -1382,6 +1585,12 @@
 
     },
     "Switched to %@" : {
+
+    },
+    "Sync" : {
+
+    },
+    "Sync: pull, then push" : {
 
     },
     "Syntax" : {
@@ -1399,13 +1608,13 @@
     "The answer was cut off." : {
 
     },
+    "The assistant couldn't be asked." : {
+
+    },
     "The assistant is busy" : {
 
     },
     "The assistant is busy. Try again in a moment." : {
-
-    },
-    "The bundled git is missing from this build." : {
 
     },
     "The bundled OpenSCAD is missing. Run Vendor/OpenSCAD/fetch.sh and rebuild." : {
@@ -1414,13 +1623,13 @@
     "The conversation changed elsewhere." : {
 
     },
+    "The file built on both sides" : {
+
+    },
     "The file will move to the Trash." : {
 
     },
-    "The https address of a repository, for example on GitHub." : {
-
-    },
-    "The merge has conflicts" : {
+    "The https or SSH address of a repository, for example on GitHub." : {
 
     },
     "The model declined to answer." : {
@@ -1441,7 +1650,7 @@
     "The views do not fit at this scale." : {
 
     },
-    "There is no remote named %@." : {
+    "There is a remote already." : {
 
     },
     "There is no remote. Add one first." : {
@@ -1459,10 +1668,22 @@
     "These include or use it:" : {
 
     },
+    "This can't be undone." : {
+
+    },
     "This chat is from a different file" : {
 
     },
     "This conversation is full. Start a new one." : {
+
+    },
+    "This file didn't exist yet." : {
+
+    },
+    "This file has unsaved changes. Save it (⌘S) to carry on here." : {
+
+    },
+    "This file was deleted." : {
 
     },
     "This Mac cannot draw 3D previews." : {
@@ -1471,7 +1692,7 @@
     "This permanently deletes the conversation and its images." : {
 
     },
-    "This sends the branch “%@” to the server." : {
+    "This sends the branch “%@” to the remote." : {
 
     },
     "Title" : {
@@ -1490,6 +1711,9 @@
 
     },
     "Toggle Highlight on Current Line" : {
+
+    },
+    "Too long to show here." : {
 
     },
     "Too thin to measure" : {
@@ -1531,6 +1755,12 @@
     "Unsaved changes in its open tabs will be lost." : {
 
     },
+    "Unstage All Changes" : {
+
+    },
+    "Unstage Changes" : {
+
+    },
     "Untitled" : {
 
     },
@@ -1552,7 +1782,10 @@
     "Updated the plan" : {
 
     },
-    "Updated the remote %@" : {
+    "Updated the remote" : {
+
+    },
+    "URL" : {
 
     },
     "Use an access token as the password. On GitHub, make one in Settings ▸ Developer settings." : {
@@ -1561,19 +1794,10 @@
     "Use Bundled" : {
 
     },
-    "Use Ours (Current Branch)" : {
+    "Use the remote's https or SSH address." : {
 
     },
-    "Use Ours (Delete File)" : {
-
-    },
-    "Use the remote's https address. SSH remotes aren't supported." : {
-
-    },
-    "Use Theirs (Delete File)" : {
-
-    },
-    "Use Theirs (Merged Branch)" : {
+    "Used only where git's own configuration has no name and email." : {
 
     },
     "Username" : {
@@ -1588,10 +1812,16 @@
     "View" : {
 
     },
+    "View Merge" : {
+
+    },
     "Viewport" : {
 
     },
     "Viewport Only" : {
+
+    },
+    "Visual" : {
 
     },
     "Wait for the assistant to finish, or stop it first." : {
@@ -1634,6 +1864,9 @@
 
     },
     "You can adjust" : {
+
+    },
+    "You can use another OpenSCAD app or executable instead." : {
 
     },
     "You decide" : {

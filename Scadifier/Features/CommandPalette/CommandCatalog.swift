@@ -131,7 +131,7 @@ struct CommandCatalog {
                     PrintJob.run(for: workspace, startsPrinting: true)
                 },
                 command("file.close", "Close Tab", "File", keywords: "file", shortcut: "⌘W") {
-                    workspace.close(tab)
+                    if workspace.gitView != nil { workspace.closeGitTab() } else { workspace.close(tab) }
                 },
             ]
         }
@@ -194,10 +194,78 @@ struct CommandCatalog {
         guard let snapshot = git.snapshot, !git.isBusy else { return [] }
         // What rewrites files waits for the assistant, and for a merge to be over.
         let canChange = workspace.canChangeFilesWithGit && snapshot.operation == nil
-        var result: [PaletteCommand] = []
-        if !snapshot.changes.isEmpty || snapshot.operation != nil, snapshot.conflicts.isEmpty {
+        var result = [
+            entry("changes", String(localized: "Show Changes"), "diff compare") {
+                workspace.gitView = .changes(path: nil)
+            },
+            entry("history", String(localized: "Show History"), "log graph commits") {
+                workspace.gitView = .history(commit: nil)
+            },
+        ]
+        for (isVisual, title) in [
+            (true, String(localized: "Compare Visually")), (false, String(localized: "Compare Code")),
+        ] {
             result.append(
-                entry("commit", String(localized: "Commit…"), "save version") { workspace.gitCommit() }
+                entry(isVisual ? "visual" : "code", title, "diff changes 3d model") {
+                    if let tab = workspace.gitTab {
+                        workspace.gitView = tab
+                    } else {
+                        workspace.gitView = .changes(path: nil)
+                    }
+                    // After opening, which picks one of its own.
+                    workspace.gitComparesVisually = isVisual
+                }
+            )
+        }
+        if workspace.gitTab != nil {
+            result.append(
+                entry("close", String(localized: "Close Git Tab"), "done back editor diff history") {
+                    workspace.closeGitTab()
+                }
+            )
+        }
+        if !snapshot.conflicts.isEmpty {
+            result.append(
+                entry("resolve", String(localized: "Resolve Conflicts"), "merge fix settle") {
+                    workspace.gitView = .conflicts(path: nil)
+                }
+            )
+        }
+        for change in snapshot.changes {
+            result.append(
+                entry(
+                    "diff.\(change.path)",
+                    String(localized: "Show Changes in \(change.path)"),
+                    "diff compare",
+                    searchOnly: true
+                ) { workspace.gitView = .changes(path: change.path) }
+            )
+        }
+        if workspace.canCommit {
+            result.append(entry("commit", String(localized: "Commit"), "⌘↩") { workspace.gitCommit() })
+            if snapshot.remote != nil {
+                result += [
+                    entry("commitPush", String(localized: "Commit & Push")) {
+                        workspace.gitCommit(then: .push)
+                    },
+                    entry("commitSync", String(localized: "Commit & Sync")) {
+                        workspace.gitCommit(then: .sync)
+                    },
+                ]
+            }
+        }
+        if !snapshot.unstagedChanges.isEmpty {
+            result.append(
+                entry("stageAll", String(localized: "Stage All Changes"), "add") {
+                    workspace.gitStage(snapshot.unstagedChanges)
+                }
+            )
+        }
+        if !snapshot.stagedChanges.isEmpty {
+            result.append(
+                entry("unstageAll", String(localized: "Unstage All Changes"), "reset") {
+                    workspace.gitUnstage(snapshot.stagedChanges)
+                }
             )
         }
         if canChange {
@@ -232,16 +300,23 @@ struct CommandCatalog {
                 }
             )
         }
-        result.append(
-            entry("addRemote", String(localized: "Add Remote…"), "github origin") { workspace.gitAddRemote() }
-        )
-        if !snapshot.remotes.isEmpty {
-            result.append(entry("fetch", String(localized: "Fetch")) { workspace.gitFetch() })
+        guard let remote = snapshot.remote else {
+            result.append(
+                entry("addRemote", String(localized: "Add Remote…"), "github") { workspace.gitAddRemote() }
+            )
+            return result
+        }
+        result += [
+            entry("fetch", String(localized: "Fetch")) { workspace.gitFetch() },
+            entry("removeRemote", String(localized: "Remove Remote…")) { workspace.gitRemoveRemote(remote) },
+        ]
+        if canChange {
+            result.append(entry("pull", String(localized: "Pull"), "download") { workspace.gitPull() })
+        }
+        if !snapshot.commits.isEmpty {
+            result.append(entry("push", String(localized: "Push"), "upload") { workspace.gitPush() })
             if canChange {
-                result.append(entry("pull", String(localized: "Pull"), "download") { workspace.gitPull() })
-            }
-            if !snapshot.commits.isEmpty {
-                result.append(entry("push", String(localized: "Push"), "upload") { workspace.gitPush() })
+                result.append(entry("sync", String(localized: "Sync"), "pull push") { workspace.gitSync() })
             }
         }
         return result

@@ -8,12 +8,19 @@ struct GitSidebarView: View {
         if let workspace, let git = workspace.git {
             panel(workspace, git)
                 // Another project, another reading of it.
-                .task(id: git.repository.root) { await git.refresh() }
+                .task(id: git.repository.root) {
+                    await git.refresh()
+                    // For as long as the panel is on show.
+                    while !Task.isCancelled {
+                        await git.fetchQuietly()
+                        try? await Task.sleep(for: .seconds(180))
+                    }
+                }
         } else {
             OutlineEmptyState(
                 symbol: "arrow.triangle.branch",
                 title: "No Project Open",
-                message: "Git keeps the history of a project folder.",
+                message: "Open a folder to use git.",
                 actionTitle: String(localized: "Open Folder…")
             ) {
                 if let url = Workspace.chooseFolder() { workspace?.open(url) }
@@ -31,13 +38,13 @@ struct GitSidebarView: View {
             OutlineEmptyState(
                 symbol: "exclamationmark.triangle",
                 title: "Git Is Missing",
-                message: "The bundled git is missing from this build."
+                message: "No git was found, and none is included in this build."
             )
         case .noRepository:
             OutlineEmptyState(
                 symbol: "arrow.triangle.branch",
                 title: "No Repository",
-                message: "Keep versions of this project, try ideas on branches and go back when you need to.",
+                message: "This project has no git repository.",
                 actionTitle: String(localized: "Initialize Repository")
             ) {
                 workspace.gitInitialize()

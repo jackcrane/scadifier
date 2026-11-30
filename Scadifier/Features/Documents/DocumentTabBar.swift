@@ -93,7 +93,7 @@ struct DocumentTabBar: View {
                 DocumentTabItem(
                     workspace: workspace,
                     tab: tab,
-                    isSelected: tab.id == workspace.activeTab.id,
+                    isSelected: tab.id == workspace.activeTab.id && workspace.gitView == nil,
                     select: { workspace.select(tab) },
                     rename: { workspace.saveOrRename(tab) },
                     close: { workspace.close(tab) }
@@ -107,6 +107,9 @@ struct DocumentTabBar: View {
                 .offset(x: offset(of: tab))
                 .zIndex(drag?.id == tab.id ? 1 : 0)
                 .simultaneousGesture(reordering(tab), isEnabled: workspace.renaming == nil)
+            }
+            if workspace.gitTab != nil {
+                GitTabItem(workspace: workspace)
             }
         }
         .coordinateSpace(.named(Self.row))

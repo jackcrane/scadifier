@@ -6,6 +6,8 @@ struct OutlineRow: View {
     let isCurrent: Bool
     /// Takes the name's place while it is being changed.
     var nameField: RenameField?
+    /// How git has the file or folder, if it has changed.
+    var status: GitSnapshot.Change.Kind?
     let jump: () -> Void
     let toggle: () -> Void
 
@@ -44,6 +46,7 @@ struct OutlineRow: View {
                 Text(item.name)
                     .font(.system(size: 12))
                     .strikethrough(item.modifiers.contains("*"))
+                    .foregroundStyle(status?.color ?? .primary)
                     .lineLimit(1)
                     .layoutPriority(1)
                 if !item.modifiers.isEmpty {
@@ -58,6 +61,13 @@ struct OutlineRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
+                // A folder only takes the color of what is in it.
+                if let status, item.kind == .document {
+                    Text(status.letter)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(status.color)
+                        .help(status.rawValue)
+                }
             }
             .opacity(item.modifiers.contains("*") ? 0.5 : 1)
             .frame(maxHeight: .infinity)

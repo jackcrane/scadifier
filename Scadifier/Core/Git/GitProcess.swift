@@ -1,6 +1,6 @@
 import Foundation
 
-/// One run of the bundled git.
+/// One run of git.
 nonisolated struct GitProcess: Sendable {
     struct Outcome: Sendable {
         var output: String
@@ -16,14 +16,30 @@ nonisolated struct GitProcess: Sendable {
 
     private static let maximumBytes = 4_000_000
 
-    /// Where the app keeps its git: the binaries side by side, as git expects its
-    /// helpers to be.
-    static var installation: URL {
-        Bundle.main.bundleURL.appending(path: "Contents/SharedSupport/Git")
-    }
+    static var isAvailable: Bool { GitInstallation.current != nil }
 
-    static var isAvailable: Bool {
-        FileManager.default.isExecutableFile(atPath: installation.appending(path: "git").path)
+    /// What git is run with: the user's own environment, less anything that would
+    /// point it elsewhere or stop it to ask a question.
+    private static func environment(for git: GitInstallation, in directory: URL) -> [String: String] {
+        var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
+        var path = GitInstallation.searchPath + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+        if git.isBundled {
+            let folder = git.executable.deletingLastPathComponent().path
+            path.insert(folder, at: 0)
+            environment["GIT_EXEC_PATH"] = folder
+            environment["GIT_CONFIG_NOSYSTEM"] = "1"
+        }
+        environment["PATH"] = path.joined(separator: ":")
+        // Messages are read by the app.
+        environment["LC_ALL"] = "en_US.UTF-8"
+        environment["GIT_TERMINAL_PROMPT"] = "0"
+        environment["SSH_ASKPASS_REQUIRE"] = "never"
+        environment["GIT_OPTIONAL_LOCKS"] = "0"
+        environment["GIT_EDITOR"] = "true"
+        environment["GIT_PAGER"] = "cat"
+        // A repository further up is not this project's.
+        environment["GIT_CEILING_DIRECTORIES"] = directory.deletingLastPathComponent().path
+        return environment
     }
 
     /// Throws `CancellationError`, stopping git, if the task is cancelled.
@@ -34,28 +50,12 @@ nonisolated struct GitProcess: Sendable {
         environment: [String: String] = [:],
         timeout: Duration = .seconds(60)
     ) async throws -> Outcome {
-        guard isAvailable else { throw GitFailure.unavailable }
+        guard let git = GitInstallation.current else { throw GitFailure.unavailable }
         let process = Process()
-        process.executableURL = installation.appending(path: "git")
+        process.executableURL = git.executable
         process.arguments = arguments
         process.currentDirectoryURL = directory
-        // Nothing of the user's shell or of any git they installed.
-        process.environment = [
-            "HOME": NSHomeDirectory(),
-            "TMPDIR": NSTemporaryDirectory(),
-            "PATH": "\(installation.path):/usr/bin:/bin",
-            "LC_ALL": "en_US.UTF-8",
-            "GIT_EXEC_PATH": installation.path,
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-            "GIT_TERMINAL_PROMPT": "0",
-            "GIT_OPTIONAL_LOCKS": "0",
-            "GIT_EDITOR": "true",
-            "GIT_PAGER": "cat",
-            "GIT_ALLOW_PROTOCOL": "https:http:file",
-            // The sandbox has nothing for us above the project, and it is not ours.
-            "GIT_CEILING_DIRECTORIES": directory.deletingLastPathComponent().path,
-        ].merging(environment) { $1 }
+        process.environment = Self.environment(for: git, in: directory).merging(environment) { $1 }
 
         let output = Pipe()
         let errors = Pipe()
