@@ -28,16 +28,22 @@ struct MainView: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 520)
         } detail: {
             // The rule between the title bar and the panes comes with the tabs.
-            SplitPanes(
-                showsLeading: workspace.layout.showsEditor,
-                showsTrailing: workspace.layout.showsViewer
-            ) {
-                // Each file has its own views, swapped whole.
-                EditorPane(controller: tab.editor)
-                    .id(tab.id)
-            } trailing: {
-                ViewerPane(viewer: tab.viewer)
-                    .id(tab.id)
+            Group {
+                if workspace.hasOpenFile {
+                    SplitPanes(
+                        showsLeading: workspace.layout.showsEditor,
+                        showsTrailing: workspace.layout.showsViewer
+                    ) {
+                        // Each file has its own views, swapped whole.
+                        EditorPane(controller: tab.editor)
+                            .id(tab.id)
+                    } trailing: {
+                        ViewerPane(viewer: tab.viewer)
+                            .id(tab.id)
+                    }
+                } else {
+                    EmptyWorkspaceView(workspace: workspace)
+                }
             }
             // Takes the title bar's own line with it, which came and went and doubled ours.
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -49,8 +55,8 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 820, minHeight: 450)
-        .focusedSceneValue(\.viewer, tab.viewer)
-        .focusedSceneValue(\.viewport, tab.viewer.view)
+        .focusedSceneValue(\.viewer, workspace.hasOpenFile ? tab.viewer : nil)
+        .focusedSceneValue(\.viewport, workspace.hasOpenFile ? tab.viewer.view : nil)
         .focusedSceneValue(\.commandPalette, palette)
         .onAppear {
             palette.commands = {

@@ -33,6 +33,8 @@ final class AgentModel {
     private(set) var runningFileID: String?
     /// The file in front.
     private(set) var fileID: String?
+    /// Every tab is closed, so there is nothing to work on.
+    private(set) var hasNoFile = false
 
     var draft = ""
     var attachments: [Attachment] = []
@@ -58,11 +60,15 @@ final class AgentModel {
     }
 
     /// Turns to another file, or to the same one under a new identity.
-    func attach(project: any AgentProject, fileID: String, viewer: ViewerModel) {
+    func attach(project: any AgentProject, fileID: String?, viewer: ViewerModel) {
+        hasNoFile = fileID == nil
         self.project = project
         self.fileID = fileID
         self.viewer = viewer
     }
+
+    /// The conversation can be read but not added to.
+    var isLocked: Bool { hasNoFile || isFromOtherFile }
 
     /// The conversation shown was begun on another file than the one in front.
     var isFromOtherFile: Bool {
@@ -97,7 +103,7 @@ final class AgentModel {
     }
 
     var canSend: Bool {
-        account.isLoggedIn && !isRunning && runningElsewhere == nil && model != nil && !isFromOtherFile
+        account.isLoggedIn && !isRunning && runningElsewhere == nil && model != nil && !isLocked
     }
 
     var question: ToolUse? {
@@ -113,7 +119,7 @@ final class AgentModel {
     }
 
     var canUndoRun: Bool {
-        guard !isRunning, !isFromOtherFile, let thread, let id = thread.runStartCheckpoint,
+        guard !isRunning, !isLocked, let thread, let id = thread.runStartCheckpoint,
             let checkpoint = thread.checkpoints.first(where: { $0.id == id })
         else { return false }
         return checkpoint.text != project.projectText
@@ -121,7 +127,7 @@ final class AgentModel {
 
     /// Puts the code back as it was before the last run, and says so in the conversation.
     func undoRun() {
-        guard !isRunning, !isFromOtherFile, var local = thread, let id = local.runStartCheckpoint,
+        guard !isRunning, !isLocked, var local = thread, let id = local.runStartCheckpoint,
             let checkpoint = local.checkpoints.first(where: { $0.id == id })
         else { return }
         project.replaceProject(with: checkpoint.text)
@@ -311,7 +317,7 @@ final class AgentModel {
 
     /// Turns the pen on, for a question that asks for it.
     func startMarkup() {
-        guard !isFromOtherFile else { return }
+        guard !isLocked else { return }
         viewer?.isMarkingUp = true
     }
 
@@ -403,7 +409,7 @@ final class AgentModel {
 
     /// Takes a picture or a PDF for the next message.
     func attach(_ data: Data, named name: String) {
-        guard !isFromOtherFile else { return }
+        guard !isLocked else { return }
         guard attachments.count < 4 else {
             failure = String(localized: "Four attachments is the most one message takes.")
             return

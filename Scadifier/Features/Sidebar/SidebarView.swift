@@ -32,7 +32,7 @@ struct SidebarView: View {
             .modifier(
                 AttachmentDrop(
                     model: agent,
-                    isActive: selection == .ai && agent.account.isLoggedIn && !agent.isFromOtherFile
+                    isActive: selection == .ai && agent.account.isLoggedIn && !agent.isLocked
                 )
             )
             .focusedSceneValue(\.sidebarTab, $selection)
@@ -45,6 +45,12 @@ struct SidebarView: View {
                 ProjectOutlineView(workspace: workspace, project: project)
                     // Another project, another view of it.
                     .id(project.root)
+            } else if workspace?.hasOpenFile == false {
+                OutlineEmptyState(
+                    symbol: "list.bullet.indent",
+                    title: "No File Open",
+                    message: "Open a file to see its outline."
+                )
             } else {
                 OutlineSidebarView(outline: outline)
             }

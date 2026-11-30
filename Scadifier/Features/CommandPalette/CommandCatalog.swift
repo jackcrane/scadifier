@@ -15,8 +15,10 @@ struct CommandCatalog {
     private var viewer: ViewerModel { tab.viewer }
 
     var commands: [PaletteCommand] {
-        sidebarCommands + layoutCommands + fileCommands + viewportCommands + evaluateCommands + editorCommands
-            + assistantCommands + appCommands + namedCommands
+        // What acts on a file is offered only with one open.
+        let onFile = workspace.hasOpenFile ? viewportCommands + evaluateCommands + editorCommands : []
+        return sidebarCommands + layoutCommands + fileCommands + onFile + assistantCommands + appCommands
+            + namedCommands
     }
 
     // MARK: Sidebar
@@ -88,8 +90,6 @@ struct CommandCatalog {
             command("file.openFolder", "Open Folder…", "File", keywords: "project", shortcut: "⇧⌘O") {
                 if let url = Workspace.chooseFolder() { workspace.open(url) }
             },
-            command("file.save", "Save", "File", shortcut: "⌘S") { workspace.save(tab) },
-            command("file.saveAs", "Save As…", "File", shortcut: "⇧⌘S") { workspace.saveAs(tab) },
         ]
         if workspace.project != nil {
             result.append(
@@ -98,17 +98,23 @@ struct CommandCatalog {
                 }
             )
         }
-        if tab.url != nil {
+        if workspace.hasOpenFile, tab.url != nil {
             result.append(command("file.rename", "Rename…", "File") { workspace.saveOrRename(tab) })
         }
-        result += [
-            command("file.close", "Close Tab", "File", keywords: "file", shortcut: "⌘W") {
-                workspace.close(tab)
-            },
+        if workspace.hasOpenFile {
+            result += [
+                command("file.save", "Save", "File", shortcut: "⌘S") { workspace.save(tab) },
+                command("file.saveAs", "Save As…", "File", shortcut: "⇧⌘S") { workspace.saveAs(tab) },
+                command("file.close", "Close Tab", "File", keywords: "file", shortcut: "⌘W") {
+                    workspace.close(tab)
+                },
+            ]
+        }
+        result.append(
             command("file.closeWindow", "Close Window", "File", shortcut: "⇧⌘W") {
                 workspace.window?.performClose(nil)
-            },
-        ]
+            }
+        )
         if workspace.tabs.count > 1 {
             result += [
                 command("file.next", "Show Next File", "File", keywords: "tab", shortcut: "⌃⇥") {
@@ -330,7 +336,7 @@ struct CommandCatalog {
             }
         }
         result += projectFiles(in: workspace.project?.items ?? [])
-        return result + symbols(in: editor.outline.items ?? [])
+        return result + symbols(in: workspace.hasOpenFile ? editor.outline.items ?? [] : [])
     }
 
     private func projectFiles(in items: [OutlineItem]) -> [PaletteCommand] {

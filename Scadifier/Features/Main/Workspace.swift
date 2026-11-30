@@ -8,8 +8,11 @@ import UniformTypeIdentifiers
 final class Workspace {
     static let windowID = "main"
 
-    /// Never empty.
+    /// Never empty: with no file open it holds a blank one that is not shown, so
+    /// that there is always an editor behind the window.
     private(set) var tabs: [DocumentTab]
+    /// `false` once the last tab is closed.
+    private(set) var hasOpenFile = true
     private var activeID: UUID
     /// Which panes the window shows. A new window starts as the last one was set.
     var layout =
@@ -50,6 +53,8 @@ final class Workspace {
     }
 
     var activeTab: DocumentTab { tabs.first { $0.id == activeID } ?? tabs[0] }
+    /// The tabs to show.
+    var openTabs: [DocumentTab] { hasOpenFile ? tabs : [] }
     var hasUnsavedChanges: Bool { tabs.contains(where: \.isEdited) }
 
     @ObservationIgnored private(set) lazy var agent: AgentModel = {
@@ -104,21 +109,22 @@ final class Workspace {
         add(DocumentTab(untitledNumber: nextUntitledNumber()))
     }
 
-    /// Closes a tab, asking first about unsaved changes. The last takes the window with it.
+    /// Closes a tab, asking first about unsaved changes. Closing the last leaves the
+    /// window empty.
     func close(_ tab: DocumentTab) {
-        guard confirmClosing(tab), let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        guard hasOpenFile, confirmClosing(tab), let index = tabs.firstIndex(where: { $0.id == tab.id })
+        else { return }
         // The assistant is not to go on working on a file out of sight for good.
         if agent.runningFileID == tab.fileID { agent.stop() }
         tab.editor.dismissPopups()
         tab.release()
         if tabs.count == 1 {
-            let empty = DocumentTab()
-            configure(empty)
-            tabs = [empty]
-            activeID = empty.id
-            follow(empty, with: agent)
-            windowClosed()
-            window?.close()
+            let blank = DocumentTab()
+            configure(blank)
+            tabs = [blank]
+            activeID = blank.id
+            hasOpenFile = false
+            follow(blank, with: agent)
             return
         }
         tabs.remove(at: index)
@@ -132,7 +138,9 @@ final class Workspace {
     private func add(_ tab: DocumentTab) {
         configure(tab)
         activeTab.editor.dismissPopups()
-        tabs.append(tab)
+        // The blank one gives up its place.
+        if hasOpenFile { tabs.append(tab) } else { tabs = [tab] }
+        hasOpenFile = true
         activeID = tab.id
         follow(tab, with: agent)
     }
@@ -145,13 +153,13 @@ final class Workspace {
     }
 
     private func nextUntitledNumber() -> Int {
-        let used = Set(tabs.filter { $0.url == nil }.map(\.untitledNumber))
+        let used = Set(openTabs.filter { $0.url == nil }.map(\.untitledNumber))
         return (1...).first { !used.contains($0) } ?? 1
     }
 
     private func follow(_ tab: DocumentTab, with agent: AgentModel) {
         let viewer = tab.viewer
-        agent.attach(project: tab.editor, fileID: tab.fileID, viewer: viewer)
+        agent.attach(project: tab.editor, fileID: hasOpenFile ? tab.fileID : nil, viewer: viewer)
         // A different model altogether wants framing afresh.
         agent.onRewrite = { [weak viewer] in viewer?.fitNextRender() }
         viewer.isMarkupRequested = { [weak agent] in
@@ -307,6 +315,7 @@ final class Workspace {
     /// `false` if nothing was written.
     @discardableResult
     func save(_ tab: DocumentTab) -> Bool {
+        guard hasOpenFile else { return false }
         guard let url = tab.url else { return saveAs(tab) }
         guard confirmReplacingChanges(to: tab) else { return false }
         return write(tab, to: url)
@@ -325,12 +334,13 @@ final class Workspace {
 
     @discardableResult
     func saveAs(_ tab: DocumentTab) -> Bool {
-        guard let url = chooseDestination(for: tab, to: NSSavePanel()) else { return false }
+        guard hasOpenFile, let url = chooseDestination(for: tab, to: NSSavePanel()) else { return false }
         return write(tab, to: url)
     }
 
     /// A double click on a tab: a first save, or else a new name for the file.
     func saveOrRename(_ tab: DocumentTab) {
+        guard hasOpenFile else { return }
         select(tab)
         guard let old = tab.url else {
             saveAs(tab)

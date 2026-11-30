@@ -13,11 +13,15 @@ struct ComposerView: View {
 
     private var box: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if model.isFromOtherFile {
-                Label("This chat is from a different file", systemImage: "exclamationmark.triangle.fill")
-                    .font(ChatStyle.detail)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
+            if model.isLocked {
+                Label(
+                    model.hasNoFile
+                        ? "Open a file to use the assistant" : "This chat is from a different file",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(ChatStyle.detail)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
             }
             if model.hasMarkup {
                 HStack {
@@ -29,7 +33,7 @@ struct ComposerView: View {
                 }
                 .font(ChatStyle.detail)
                 .foregroundStyle(.secondary)
-                .disabled(model.isFromOtherFile)
+                .disabled(model.isLocked)
             }
             if !model.attachments.isEmpty {
                 ScrollView(.horizontal) {
@@ -48,7 +52,7 @@ struct ComposerView: View {
                         }
                     }
                 }
-                .disabled(model.isFromOtherFile)
+                .disabled(model.isLocked)
             }
             ComposerTextView(text: $model.draft) { model.send() }
                 .fixedSize(horizontal: false, vertical: true)
@@ -60,15 +64,15 @@ struct ComposerView: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .disabled(model.isFromOtherFile)
+                .disabled(model.isLocked)
             HStack(spacing: 8) {
                 Button("Attach Image or PDF", systemImage: "paperclip") { isChoosingImage = true }
                     .labelStyle(.iconOnly)
                     .buttonStyle(GhostButtonStyle())
                     .help("Attach an image or PDF")
-                    .disabled(model.isFromOtherFile)
+                    .disabled(model.isLocked)
                 picker
-                    .disabled(model.isFromOtherFile)
+                    .disabled(model.isLocked)
                 Spacer()
                 if model.isRunning {
                     Button("Stop", systemImage: "stop.circle.fill") { model.stop() }

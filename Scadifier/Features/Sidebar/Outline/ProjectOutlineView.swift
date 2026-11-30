@@ -121,14 +121,14 @@ struct ProjectOutlineView: View {
     /// ahead of it when it is not part of the folder.
     private func tree(from items: [OutlineItem]) -> [OutlineItem] {
         var tree = items
-        for open in workspace.tabs {
+        for open in workspace.openTabs {
             guard let url = open.url, let live = open.editor.outline.items else { continue }
             let path = FileIdentity.path(of: url)
             let id = ProjectScan.documentID(path)
             let document = ProjectScan.document(name: open.name, file: path, id: id, symbols: live)
             tree = tree.replacing(documentID: id, with: document)
         }
-        if tree.trail(to: documentID).isEmpty {
+        if workspace.hasOpenFile, tree.trail(to: documentID).isEmpty {
             let document = ProjectScan.document(
                 name: tab.name,
                 file: tab.url.map(FileIdentity.path(of:)),

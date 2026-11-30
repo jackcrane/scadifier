@@ -47,7 +47,8 @@ commands belong in `Features/CommandPalette/CommandCatalog.swift` too.
 
 Each window holds several `.scad` files, as tabs in the title bar. The File menu
 has New (⌘N), New Window (⇧⌘N), Open (⌘O), Open Recent, Close (⌘W), Save (⌘S)
-and Save As (⇧⌘S); ⌃Tab moves between tabs. Coming back to a window reloads any
+and Save As (⇧⌘S); ⌃Tab moves between tabs. Closing the last tab leaves the window
+open and empty. Coming back to a window reloads any
 tab whose file another application has written, unless the tab has unsaved changes;
 saving one of those asks first. Double-clicking a tab saves a new file,
 or renames a saved one, which keeps its conversations.

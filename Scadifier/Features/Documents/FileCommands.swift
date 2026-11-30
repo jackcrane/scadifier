@@ -32,7 +32,7 @@ struct FileCommands: Commands {
         CommandGroup(replacing: .saveItem) {
             // ⌘W closes a tab here, and the window anywhere else.
             Button("Close") {
-                if let workspace = Workspace.key {
+                if let workspace = Workspace.key, workspace.hasOpenFile {
                     workspace.close(workspace.activeTab)
                 } else {
                     NSApp.keyWindow?.performClose(nil)

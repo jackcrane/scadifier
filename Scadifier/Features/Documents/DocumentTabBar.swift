@@ -51,7 +51,7 @@ struct DocumentTabBar: View {
     // By their bottoms: centering would lift the selected tab off the rule.
     private var tabs: some View {
         HStack(alignment: .bottom, spacing: 2) {
-            ForEach(workspace.tabs) { tab in
+            ForEach(workspace.openTabs) { tab in
                 DocumentTabItem(
                     tab: tab,
                     isSelected: tab.id == workspace.activeTab.id,
