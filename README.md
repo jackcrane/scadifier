@@ -182,8 +182,9 @@ argument first (`Core/Diagnostics/EchoInstrumentation.swift`).
 
 ### Account
 
-Settings ▸ Account ▸ Log In… shows the web app in [`api/`](api/README.md) in a
-sheet, so start that server first. The sheet closes once you log in. A refresh
+Settings ▸ Account ▸ Log In… shows the web app's login page in a sheet. The
+server in [`api/`](api/README.md) serves it, so build `app/` and start that
+server first. The sheet closes once you log in. A refresh
 token and a short-lived access token are kept, unencrypted, in the app's
 preferences until you log out.
 The app renews them at launch and every five minutes after, so a login only ends

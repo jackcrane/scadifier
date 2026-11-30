@@ -58,7 +58,7 @@ struct AccountSettingsView: View {
         .padding()
         .task { await account.refresh() }
         .sheet(isPresented: $isShowingLogin) {
-            if let url = AccountPage.url {
+            if let url = AccountPage.loginURL {
                 LoginSheet(url: url) { token in
                     Task { await account.logIn(refreshToken: token) }
                 }

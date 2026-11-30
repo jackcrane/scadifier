@@ -1,0 +1,34 @@
+.notice {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.title {
+  margin: 0;
+  font-weight: 700;
+  color: #7f1d1d;
+}
+
+.detail {
+  margin: 2px 0 0;
+  color: #991b1b;
+}
+
+.detail a {
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}

@@ -1,17 +1,23 @@
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { agent } from "./agent/index.js";
 import { auth } from "./auth.js";
 import { traceRequests } from "./telemetry/http.js";
 import { telemetry } from "./telemetry/relay.js";
 
-const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+// The web app in app/, as `npm run build` leaves it. The Dockerfile puts it at
+// the same place relative to this file.
+const web = fileURLToPath(new URL("../../app/dist", import.meta.url));
+// The paths app/src/App.jsx draws.
+const pages = ["/", "/login", "/register", "/account"];
 
 export const app = new Hono();
 
 app.use("*", traceRequests);
-app.get("/", (c) => c.html(page));
 app.get("/health", (c) => c.json({ ok: true }));
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/v1/agent", agent);
 app.route("/v1/telemetry", telemetry);
+app.on("GET", pages, serveStatic({ path: `${web}/index.html` }));
+app.get("*", serveStatic({ root: web }));

@@ -1,0 +1,10 @@
+# Paths are from the repository root, the build context.
+*
+!api/package.json
+!api/package-lock.json
+!api/drizzle
+!api/src
+!app
+app/node_modules
+app/dist
+**/.env

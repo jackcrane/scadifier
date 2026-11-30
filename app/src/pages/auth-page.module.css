@@ -1,0 +1,214 @@
+/* A single narrow column, centered under the header. */
+.page {
+  display: flex;
+  justify-content: center;
+  padding: clamp(40px, 12vh, 128px) var(--gutter) 40px;
+}
+
+.column {
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+}
+
+/* Login and registration read from the left; the account page stays centered. */
+.flow {
+  text-align: left;
+}
+
+.icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+}
+
+.title {
+  margin: 0 0 32px;
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  /* 16px keeps iOS from zooming in on focus. */
+  font-size: 16px;
+  font-weight: 400;
+  padding: 9px 12px;
+  border: 1px solid #dddddd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #000000;
+}
+
+.submit,
+.secondary {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 20px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.submit {
+  margin-top: 8px;
+  background: #000000;
+  color: #ffffff;
+}
+
+.submit:hover {
+  background: #2b2b2b;
+}
+
+.secondary {
+  width: 100%;
+  background: #f1f1f1;
+  color: #000000;
+}
+
+.secondary:hover {
+  background: #d6d6d6;
+}
+
+.submit:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.other {
+  margin: 24px 0 0;
+  font-size: 14px;
+  color: #666666;
+}
+
+.other a {
+  color: #000000;
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+
+.details {
+  margin: 0 0 24px;
+  padding: 4px 20px;
+  border: 1px solid #dddddd;
+  border-radius: 18px;
+  text-align: left;
+}
+
+.details dt {
+  padding-top: 12px;
+  font-size: 13px;
+  color: #666666;
+}
+
+.details dd {
+  margin: 0;
+  padding-bottom: 12px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.details dd:last-child {
+  border-bottom: none;
+}
+
+/* The form on the left, the app on the right, filling what the header leaves. */
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: max(560px, 100dvh - 56px);
+}
+
+/* The header's logo is placed to match this column's left edge: see
+   app-header.module.css. */
+.split .page {
+  align-items: center;
+  padding-block: 40px;
+}
+
+.peek {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  background: hsl(0, 0%, 98%);
+  border-left: 1px solid #dddddd;
+}
+
+/* The window's left edge is cut off at the divider, as if it ran on beneath the
+   form. It is as large as fits the height, and the width with that much
+   cut. */
+.shot {
+  --cut: 0.35;
+  /* 2330 / 1716 is the picture's shape. */
+  --width: min(
+    (100cqw - 40px) / (1 - var(--cut)),
+    (100cqh - 80px) * 2330 / 1716
+  );
+  position: absolute;
+  top: 50%;
+  left: calc(-1 * var(--cut) * var(--width));
+  width: var(--width);
+  /* The picture's own size would otherwise be capped by the column. */
+  max-width: none;
+  transform: translateY(-50%);
+  border: 1px solid #dddddd;
+  border-radius: calc(0.0225 * var(--width));
+  box-sizing: border-box;
+}
+
+/* Too narrow to share: the form takes the whole page. */
+@media (max-width: 800px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .peek {
+    display: none;
+  }
+}
+
+/* The Mac app's login sheet is small and has no header. */
+@media (max-height: 600px) {
+  .page {
+    padding-top: 24px;
+    padding-bottom: 16px;
+  }
+
+  .title {
+    margin-bottom: 20px;
+    font-size: 24px;
+  }
+
+  .form {
+    gap: 10px;
+  }
+
+  .other {
+    margin-top: 16px;
+  }
+}

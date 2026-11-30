@@ -12,7 +12,16 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000 to register and log in.
+The pages come from the web app in `app/`. Build it first, then open
+http://localhost:3000/login:
+
+```sh
+npm --prefix ../app install
+npm --prefix ../app run build
+```
+
+While working on the pages, `npm start` in `app/` reloads them as you edit and
+passes `/api` on to this server.
 
 ## Test
 
@@ -20,13 +29,14 @@ Then open http://localhost:3000 to register and log in.
 npm test
 ```
 
-Needs a running Postgres, where it creates a throwaway database and drops it
+Needs the web app built, and a running Postgres, where it creates a throwaway database and drops it
 afterward. It uses `postgres://localhost:5432/postgres` unless
 `TEST_DATABASE_URL` says otherwise, and never reads `.env`.
 
 ## Deploy
 
-Build the `Dockerfile` in this folder. The container applies pending migrations,
+Build the `Dockerfile` in this folder from the repository root, so it can build
+`app/` too: `docker build -f api/Dockerfile .`. The container applies pending migrations,
 then serves on `PORT` (default 3000). Set:
 
 | Variable             | Value                                 |
@@ -39,7 +49,7 @@ then serves on `PORT` (default 3000). Set:
 
 | Request                        | Body                      |
 | ------------------------------ | ------------------------- |
-| `GET /` (web page)             |                           |
+| `GET /`, `/login`, `/register`, `/account` (web pages) |                           |
 | `POST /api/auth/sign-up/email` | `name`, `email`, `password` |
 | `POST /api/auth/sign-in/email` | `email`, `password`       |
 | `GET /api/auth/get-session`    |                           |

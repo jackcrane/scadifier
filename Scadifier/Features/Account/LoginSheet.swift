@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The account page in a popup, which closes itself once someone logs in.
+/// The login page in a popup, which closes itself once someone logs in.
 struct LoginSheet: View {
     let url: URL
     /// Receives the new session's token.
@@ -41,6 +41,6 @@ struct LoginSheet: View {
             }
             .padding()
         }
-        .frame(width: 300, height: 390)
+        .frame(width: 360, height: 520)
     }
 }

@@ -20,6 +20,22 @@
   justify-content: space-between;
 }
 
+/* On login and registration the header spans the page, and the logo lines up
+   with the form's inputs: a column of at most 340px, centered in the left half
+   (pages/auth-page.module.css). */
+.split .inner {
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: max(var(--gutter), 25% - 170px) var(--gutter);
+}
+
+/* The form has the whole width. */
+@media (max-width: 800px) {
+  .split .inner {
+    padding-left: max(var(--gutter), 50% - 170px);
+  }
+}
+
 /* Keeps page content clear of the fixed header. */
 .offset {
   padding-top: 56px;
@@ -29,6 +45,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .icon {
@@ -53,6 +71,7 @@
   border-radius: 8px;
   background: #f1f1f1;
   color: #000000;
+  text-decoration: none;
   cursor: pointer;
 }
 

@@ -60,11 +60,14 @@ function assertDaysFromNow(date, days) {
 }
 
 describe("pages", () => {
-  it("serves the account page", async () => {
-    const response = await request("/");
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get("content-type"), /text\/html/);
-    assert.match(await response.text(), /id="login"/);
+  // Needs the web app built: npm run build in app/.
+  it("serves the web app at each of its pages", async () => {
+    for (const path of ["/", "/login", "/register", "/account"]) {
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("content-type"), /text\/html/);
+      assert.match(await response.text(), /id="root"/);
+    }
   });
 
   it("answers the health check", async () => {
