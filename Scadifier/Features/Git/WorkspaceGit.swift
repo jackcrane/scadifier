@@ -67,6 +67,15 @@ extension Workspace {
                 if changingFiles { syncAfterGit() }
                 done(value)
             } catch GitFailure.needsIdentity {
+                // The user's own git is theirs to set up, not the app's.
+                guard GitInstallation.current?.isBundled == true else {
+                    Self.tell(
+                        String(localized: "Git doesn't know who you are."),
+                        String(localized: "Set your name and email in Terminal, then try again:") + "\n\n"
+                            + GitInstallation.identityCommands
+                    )
+                    return
+                }
                 if askIdentity() { withGit(changingFiles: changingFiles, operation, then: done) }
             } catch GitFailure.needsCredential(let server) {
                 if askCredential(for: server) { withGit(changingFiles: changingFiles, operation, then: done) }

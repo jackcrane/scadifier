@@ -2,10 +2,10 @@ import SwiftUI
 
 /// What has changed since the last commit, in one file or all of them.
 struct GitChangesView: View {
+    let workspace: Workspace
     let git: GitModel
     let snapshot: GitSnapshot
     let path: String?
-    let isVisual: Bool
     let open: (String) -> Void
 
     @State private var patch: GitPatch?
@@ -41,10 +41,15 @@ struct GitChangesView: View {
                     title: "No Changes",
                     message: "Nothing differs from the last commit."
                 )
-            } else if isVisual {
-                GitComparisonView(git: git, request: request, titles: ("HEAD", "Working Tree"))
             } else if let patch {
-                GitPatchView(patch: patch, open: open)
+                GitComparisonView(
+                    workspace: workspace,
+                    git: git,
+                    request: request,
+                    titles: ("HEAD", "Working Tree"),
+                    patch: patch,
+                    open: open
+                )
             } else {
                 ProgressView()
                     .controlSize(.small)

@@ -4,6 +4,10 @@ struct GitSettingsView: View {
     @AppStorage(PreferenceKey.gitName) private var name = ""
     @AppStorage(PreferenceKey.gitEmail) private var email = ""
     @State private var servers = GitSettings().servers
+    /// What the user's own git has for a name and email.
+    @State private var configured: (name: String?, email: String?)
+
+    private var isBundled: Bool { GitInstallation.current?.isBundled != false }
 
     private var installation: String {
         guard let git = GitInstallation.current else { return String(localized: "Not found") }
@@ -16,11 +20,15 @@ struct GitSettingsView: View {
                 Text(installation)
                     .textSelection(.enabled)
             }
-            TextField("Name:", text: $name)
-            TextField("Email:", text: $email)
-            Text("Used only where git's own configuration has no name and email.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            if isBundled {
+                TextField("Name:", text: $name)
+                TextField("Email:", text: $email)
+                note("Used only where git's own configuration has no name and email.")
+            } else {
+                LabeledContent("Name:") { value(configured.name) }
+                LabeledContent("Email:") { value(configured.email) }
+                note("From your git configuration. Change them with git config.")
+            }
             LabeledContent("Logins:") {
                 VStack(alignment: .leading) {
                     if servers.isEmpty {
@@ -41,6 +49,22 @@ struct GitSettingsView: View {
         }
         .padding()
         .onAppear { servers = GitSettings().servers }
+        .task {
+            guard !isBundled, let git = GitInstallation.current else { return }
+            configured = (await git.globalSetting("user.name"), await git.globalSetting("user.email"))
+        }
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+    }
+
+    private func value(_ text: String?) -> some View {
+        Text(text ?? String(localized: "Not set"))
+            .foregroundStyle(text == nil ? .secondary : .primary)
+            .textSelection(.enabled)
     }
 }
 

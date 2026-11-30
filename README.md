@@ -95,8 +95,12 @@ renamed or deleted. The Outline colors files and folders by their git status.
 
 Differences and history open in a Git tab beside the files. Clicking a changed file
 compares it with the last commit, as code to begin with; clicking a commit in the
-graph or history starts with Visual instead. Visual shows the model before and after
-in two views that turn together, and Code the lines. History draws every branch in a column
+graph or history starts with Visual instead. Visual shows the model before and after,
+with a view between them that is gray where they are the same solid and red where
+they differ, all turning together; Code shows the lines. The Model picker groups the
+files by whether their geometry, code, both or neither changed. A part whose solid
+is the same shows as code instead, and where no part's solid differs there is only
+code, with no Visual to choose. History draws every branch in a column
 of its own, with `main` first, and what each commit changed.
 
 A merge with conflicts opens the resolver in the same tab. Each conflict can accept
@@ -107,8 +111,9 @@ until the merge is finished, and it can be cancelled.
 The user's own git is used if there is one (Homebrew, MacPorts, Nix, Xcode or its
 command line tools, 2.31 or later), with their configuration, credential helpers,
 `gh` login and SSH keys. Otherwise the app runs the git it bundles; see
-`Vendor/Git/README.md`. Settings ▸ Git says which, and holds a fallback name and
-email and logins entered in the app, which, like the account's tokens, are kept
+`Vendor/Git/README.md`. Settings ▸ Git says which. With their own git, the name and
+email are only shown, as git has them; with the bundled one they are entered there.
+Logins entered in the app, which, like the account's tokens, are kept
 unencrypted in its preferences. The same commands are in ⇧⌘P, and the assistant has
 tools for them. Files on their own have no git yet. Repository hooks are not run,
 and only a repository whose `.git` is in the project folder itself is seen.
@@ -203,6 +208,12 @@ Scadifier bundles an official OpenSCAD build for diagnostics. `make` fetches it;
 before building from Xcode on a fresh clone, run `make compiler` once. See
 `Vendor/OpenSCAD/README.md` for the pinned version and how to replace it.
 A git for people without one is bundled the same way (`make git`).
+
+### Git tests
+
+The git tests run real repositories in temporary folders, with your git and with the
+bundled one (run `make git` first), apart from your settings, logins and Trash.
+Remotes are local folders, and logins are checked against a server inside the test.
 
 ### Test time limit
 

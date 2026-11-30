@@ -45,7 +45,7 @@ struct GitDetailView: View {
                     .controlSize(.small)
             }
             Spacer(minLength: 0)
-            if mode.wrappedValue != .conflicts {
+            if mode.wrappedValue != .conflicts, !workspace.gitHasOnlyCode {
                 Picker("Compare", selection: Bindable(workspace).gitComparesVisually) {
                     Text("Visual").tag(true)
                     Text("Code").tag(false)
@@ -81,10 +81,10 @@ struct GitDetailView: View {
             switch selection {
             case .changes(let path):
                 GitChangesView(
+                    workspace: workspace,
                     git: git,
                     snapshot: snapshot,
                     path: path,
-                    isVisual: workspace.gitComparesVisually,
                     open: open
                 )
                 // Not showing one file's changes while another's are read.
@@ -97,7 +97,6 @@ struct GitDetailView: View {
                     git: git,
                     snapshot: snapshot,
                     selected: commit,
-                    isVisual: workspace.gitComparesVisually,
                     open: open
                 )
             }

@@ -35,19 +35,23 @@ nonisolated struct GitConflictText: Sendable, Equatable {
         var side = Side.common
         var common: [String] = []
         var block = Block()
+        // The block being read, as written, in case it is never closed.
+        var open: [String] = []
         // Not `split`, and carriage returns are kept, so the file goes back as it was.
         for line in text.components(separatedBy: "\n") {
             let bare = line.hasSuffix("\r") ? String(line.dropLast()) : line
+            if side != .common { open.append(line) }
             if side == .common, bare.hasPrefix("<<<<<<< ") {
-                parts.append(.common(common))
-                common = []
                 block = Block()
+                open = [line]
                 side = .ours
             } else if side == .ours, bare.hasPrefix("||||||| ") {
                 side = .base
             } else if side == .ours || side == .base, bare == "=======" {
                 side = .theirs
             } else if side == .theirs, bare.hasPrefix(">>>>>>> ") {
+                parts.append(.common(common))
+                common = []
                 parts.append(.conflict(block))
                 side = .common
             } else {
@@ -59,6 +63,8 @@ nonisolated struct GitConflictText: Sendable, Equatable {
                 }
             }
         }
+        // Markers half edited away are only text: nothing of them may be lost.
+        if side != .common { common += open }
         parts.append(.common(common))
     }
 

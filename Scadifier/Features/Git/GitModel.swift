@@ -32,8 +32,12 @@ final class GitModel {
     @ObservationIgnored private var waiting = 0
     @ObservationIgnored private var reading = 0
 
-    init(root: URL) {
-        repository = GitRepository(root: root)
+    convenience init(root: URL) {
+        self.init(repository: GitRepository(root: root))
+    }
+
+    init(repository: GitRepository) {
+        self.repository = repository
     }
 
     var snapshot: GitSnapshot? {

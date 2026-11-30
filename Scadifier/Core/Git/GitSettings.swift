@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Logins are kept in the app's preferences, as the account's tokens are: see
 /// `CredentialStore` for why not the Keychain.
-nonisolated struct GitSettings {
+nonisolated struct GitSettings: Sendable {
     struct Identity: Sendable, Equatable {
         var name: String
         var email: String
@@ -15,7 +15,8 @@ nonisolated struct GitSettings {
         var token: String
     }
 
-    var defaults: UserDefaults = .standard
+    // Safe to use from any thread, though not marked so.
+    nonisolated(unsafe) var defaults: UserDefaults = .standard
 
     var identity: Identity? {
         get {

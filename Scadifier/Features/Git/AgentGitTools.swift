@@ -44,12 +44,11 @@ struct AgentGitTools {
         } catch let refusal as Refusal {
             return Result(answer: .error(refusal.message))
         } catch GitFailure.needsIdentity {
-            return Result(
-                answer: .error(
-                    "No name and email are set for commits. Ask the user to set them in Settings ▸ Git, "
-                        + "or to make one commit from the Git panel."
-                )
-            )
+            let how =
+                model.repository.installation?.isBundled == true
+                ? "Ask the user to set them in Settings ▸ Git, or to make one commit from the Git panel."
+                : "Ask the user to run these in Terminal:\n\(GitInstallation.identityCommands)"
+            return Result(answer: .error("No name and email are set for commits. " + how))
         } catch GitFailure.needsCredential(let server) {
             return Result(
                 answer: .error(

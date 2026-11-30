@@ -6,6 +6,24 @@ nonisolated struct GitInstallation: Sendable, Equatable {
     var executable: URL
     var isBundled: Bool
 
+    /// How to say who commits, where the app is not to.
+    static let identityCommands = """
+        git config --global user.name "Your Name"
+        git config --global user.email "you@example.com"
+        """
+
+    /// A setting of the user's, outside any repository.
+    func globalSetting(_ key: String, environment: [String: String] = [:]) async -> String? {
+        let outcome = try? await GitProcess.run(
+            self,
+            ["config", "--global", "--includes", "--get", key],
+            in: FileManager.default.homeDirectoryForCurrentUser,
+            environment: environment
+        )
+        guard let outcome, outcome.status == 0 else { return nil }
+        return outcome.output.trimmingCharacters(in: .newlines)
+    }
+
     /// Found once, the first time it is asked for.
     static let current: GitInstallation? = installed() ?? bundled()
 
@@ -37,7 +55,7 @@ nonisolated struct GitInstallation: Sendable, Equatable {
             .map { GitInstallation(executable: $0, isBundled: false) }
     }
 
-    private static func bundled() -> GitInstallation? {
+    static func bundled() -> GitInstallation? {
         let url = Bundle.main.bundleURL.appending(path: "Contents/SharedSupport/Git/git")
         guard FileManager.default.isExecutableFile(atPath: url.path) else { return nil }
         return GitInstallation(executable: url, isBundled: true)

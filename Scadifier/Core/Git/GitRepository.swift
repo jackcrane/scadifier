@@ -26,6 +26,14 @@ nonisolated struct GitRepository: Sendable {
     private static let graphLimit = 500
 
     let root: URL
+    // The rest are here for tests to stand in for.
+    var installation = GitInstallation.current
+    /// Added to what git is run with.
+    var environment: [String: String] = [:]
+    var settings = GitSettings()
+    var trash: @Sendable (URL) throws -> Void = {
+        try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+    }
 
     var exists: Bool {
         FileManager.default.fileExists(atPath: root.appending(path: ".git").path)
@@ -35,13 +43,13 @@ nonisolated struct GitRepository: Sendable {
 
     /// Settings that hold whatever the user's and the repository's say. Hooks are
     /// not run: a folder from someone else is not to run programs of its choosing.
-    private static var fixed: [String] {
+    private var fixed: [String] {
         var settings = [
             "core.hooksPath=/dev/null", "core.fsmonitor=false", "core.quotePath=false",
-            "init.defaultBranch=\(defaultBranch)",
+            "init.defaultBranch=\(Self.defaultBranch)",
         ]
         // There is nothing to sign with where there is no git of the user's own.
-        if GitInstallation.current?.isBundled == true {
+        if installation?.isBundled == true {
             settings += ["commit.gpgSign=false", "tag.gpgSign=false"]
         }
         return settings
@@ -53,11 +61,12 @@ nonisolated struct GitRepository: Sendable {
         environment: [String: String] = [:],
         timeout: Duration = .seconds(60)
     ) async throws -> GitProcess.Outcome {
-        let settings = (Self.fixed + config).flatMap { ["-c", $0] }
+        let settings = (fixed + config).flatMap { ["-c", $0] }
         return try await GitProcess.run(
+            installation,
             settings + ["--literal-pathspecs"] + arguments,
             in: root,
-            environment: environment,
+            environment: self.environment.merging(environment) { $1 },
             timeout: timeout
         )
     }
@@ -74,21 +83,25 @@ nonisolated struct GitRepository: Sendable {
         (try? await execute(arguments))?.status == 0
     }
 
-    /// Who to commit as: the repository's own setting if it has one, or else the
-    /// one set in the app.
+    /// Who to commit as. The user's own git says, by its configuration; only the
+    /// bundled one, which may have none, takes what was entered in the app.
     private func identity() async throws -> [String: String] {
         let named = await succeeds(["config", "--get", "user.name"])
         let mailed = await succeeds(["config", "--get", "user.email"])
         if named, mailed { return [:] }
-        guard let identity = GitSettings().identity else { throw GitFailure.needsIdentity }
+        guard installation?.isBundled == true, let identity = settings.identity else {
+            throw GitFailure.needsIdentity
+        }
         return [
             "GIT_AUTHOR_NAME": identity.name, "GIT_AUTHOR_EMAIL": identity.email,
             "GIT_COMMITTER_NAME": identity.name, "GIT_COMMITTER_EMAIL": identity.email,
         ]
     }
 
-    /// A name given by someone, kept from being read as an option.
+    /// A name given by someone, with dashes for its spaces, which git does not
+    /// allow, and kept from being read as an option.
     private func checked(branch name: String) async throws -> String {
+        let name = name.split(whereSeparator: \.isWhitespace).joined(separator: "-")
         guard !name.hasPrefix("-"), await succeeds(["check-ref-format", "--branch", name]) else {
             throw GitFailure.message(String(localized: "“\(name)” is not a valid branch name."))
         }
@@ -252,7 +265,7 @@ nonisolated struct GitRepository: Sendable {
     func initialize() async throws {
         guard !exists else { return }
         // The bundled git has no templates to copy.
-        let template = GitInstallation.current?.isBundled == true ? ["--template="] : []
+        let template = installation?.isBundled == true ? ["--template="] : []
         try await git(["init"] + template + ["--initial-branch=\(Self.defaultBranch)"])
         let ignore = root.appending(path: ".gitignore")
         if !FileManager.default.fileExists(atPath: ignore.path) {
@@ -314,7 +327,7 @@ nonisolated struct GitRepository: Sendable {
     /// and one it does not goes to the Trash.
     func discard(_ change: GitSnapshot.Change) async throws {
         if change.unstaged == .untracked {
-            try FileManager.default.trashItem(at: root.appending(path: change.path), resultingItemURL: nil)
+            try trash(root.appending(path: change.path))
         } else {
             try await git(["restore", "--worktree", "--", change.path])
         }
@@ -344,7 +357,7 @@ nonisolated struct GitRepository: Sendable {
             try await git(["rm", "--cached", "-q", "-f", "--ignore-unmatch", "--", path])
             let url = root.appending(path: path)
             if FileManager.default.fileExists(atPath: url.path) {
-                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                try trash(url)
             }
         }
     }
@@ -475,7 +488,7 @@ nonisolated struct GitRepository: Sendable {
         var environment = environment
         var config: [String] = []
         let server = GitSettings.server(of: remote.url)
-        if let server, let credential = GitSettings().credential(for: server) {
+        if let server, let credential = settings.credential(for: server) {
             // A login given to the app is used in place of any other. The token goes
             // by the environment, where listings of processes do not show it.
             environment["SCADIFIER_GIT_USERNAME"] = credential.username

@@ -6,7 +6,6 @@ struct GitHistoryView: View {
     let git: GitModel
     let snapshot: GitSnapshot
     let selected: String?
-    let isVisual: Bool
     let open: (String) -> Void
 
     @State private var patch: GitPatch?
@@ -105,12 +104,17 @@ struct GitHistoryView: View {
                 .padding(10)
                 Divider()
             }
-            if isVisual, let commit, let patch {
-                GitComparisonView(git: git, request: request(commit, patch), titles: ("Before", "After"))
-                    // Each commit is looked at afresh.
-                    .id(commit.hash)
-            } else if let patch {
-                GitPatchView(patch: patch, open: open)
+            if let commit, let patch {
+                GitComparisonView(
+                    workspace: workspace,
+                    git: git,
+                    request: request(commit, patch),
+                    titles: ("Before", "After"),
+                    patch: patch,
+                    open: open
+                )
+                // Each commit is looked at afresh.
+                .id(commit.hash)
             } else {
                 Color.clear
             }

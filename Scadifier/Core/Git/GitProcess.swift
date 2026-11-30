@@ -45,12 +45,13 @@ nonisolated struct GitProcess: Sendable {
     /// Throws `CancellationError`, stopping git, if the task is cancelled.
     @concurrent
     static func run(
+        _ installation: GitInstallation? = .current,
         _ arguments: [String],
         in directory: URL,
         environment: [String: String] = [:],
         timeout: Duration = .seconds(60)
     ) async throws -> Outcome {
-        guard let git = GitInstallation.current else { throw GitFailure.unavailable }
+        guard let git = installation else { throw GitFailure.unavailable }
         let process = Process()
         process.executableURL = git.executable
         process.arguments = arguments

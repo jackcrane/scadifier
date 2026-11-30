@@ -36,6 +36,8 @@ final class Workspace {
     /// Whether the git tab compares models rather than code. Set afresh by whatever
     /// is opened, and by the user after that.
     var gitComparesVisually = false
+    /// What is open has no solid that differs, so there is only its code to show.
+    var gitHasOnlyCode = false
 
     /// Changes, history or conflicts shown in place of the editor and viewer.
     /// Setting one opens the git tab or brings it forward; `nil` leaves it for a
@@ -45,6 +47,7 @@ final class Workspace {
         set {
             if let newValue {
                 activeTab.editor.dismissPopups()
+                if newValue != gitTab { gitHasOnlyCode = false }
                 gitTab = newValue
                 // A commit is looked at as a model, uncommitted changes as code.
                 if case .history = newValue {
