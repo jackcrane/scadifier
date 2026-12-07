@@ -247,7 +247,8 @@ To open a generated large file in a Debug build, set `SCADIFIER_OPEN=generate:50
 
 ## Signing
 
-The app is signed to run locally. To use your own team, create
+Releases are signed and notarized by GitHub Actions; see
+[docs/RELEASING.md](docs/RELEASING.md). Locally, the app is signed to run locally. To use your own team, create
 `Config/Local.xcconfig` (git-ignored):
 
 ```
